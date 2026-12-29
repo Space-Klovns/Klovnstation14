@@ -115,6 +115,20 @@ public sealed partial class KsRaidOverrideSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    ///     The only way the stage changes, so what the raid's players are shown of it can't fall behind.
+    /// </summary>
+    private void SetStage(Entity<KsRaidOverrideStateComponent> map, KsRaidOverrideStage stage)
+    {
+        map.Comp.Stage = stage;
+        _consoleSystem.SetNotice(map.Owner, stage switch
+        {
+            KsRaidOverrideStage.WindingUp => KsRaidResonatorControlStage.WindingUp,
+            KsRaidOverrideStage.Running => KsRaidResonatorControlStage.Running,
+            _ => KsRaidResonatorControlStage.Idle,
+        });
+    }
+
     private void RaiseChanged(Entity<KsRaidOverrideStateComponent> map, KsExtractionRuleComponent ruleComponent)
     {
         var ev = new KsRaidOverrideChangedEvent(map.Comp.RuleUid, map.Owner, map.Comp.Stage, ruleComponent.PhaseEnd);

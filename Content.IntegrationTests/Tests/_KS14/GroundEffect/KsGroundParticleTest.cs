@@ -15,6 +15,9 @@ using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.GroundEffect;
@@ -225,6 +228,44 @@ public sealed class KsGroundParticleTest : GameTest
             }
 
             Assert.That(emitted, Is.GreaterThan(0), "in view, it emits");
+        });
+    }
+
+    /// <summary>
+    ///     A hull in the air touches nothing, and one that stood still has lost its speed, so neither emits as if it had
+    ///         kept driving.
+    /// </summary>
+    [Test]
+    public async Task FlyingEmitsNothingAndStandingStillForgetsTheSpeed()
+    {
+        await OverrideCVar(Side.Client, KsCCVars.ParticlesGroundCull, false);
+        var testMap = await CreateStripAsync();
+        var hullUid = await SpawnHullAsync(testMap, _hull);
+
+        await Client.WaitAssertion(() =>
+        {
+            var fullSpeed = SnowEffectPrototype.FullSpeed;
+            var state = CEntMan.GetComponent<KsGroundEffectStateComponent>(hullUid);
+            var physicsSystem = CEntMan.System<SharedPhysicsSystem>();
+            var physicsComponent = CEntMan.EnsureComponent<PhysicsComponent>(hullUid);
+
+            Drive(hullUid, -6f, -0.01f, fullSpeed);
+            physicsSystem.SetBodyStatus(hullUid, physicsComponent, BodyStatus.InAir);
+            Assert.That(Drive(hullUid, 0f, StripLength / 2f, fullSpeed), Is.Zero, "in the air");
+            physicsSystem.SetBodyStatus(hullUid, physicsComponent, BodyStatus.OnGround);
+            Assert.That(Drive(hullUid, StripLength / 2f, StripLength, fullSpeed), Is.GreaterThan(0), "back on the ground");
+            Assert.That(state.Contacts[0].Speed, Is.GreaterThan(0f));
+
+            // Longer than any gap between two network states, in which a moving hull holds still too.
+            var frames = (int)MathF.Ceiling(KsGroundEffectSystem.StillTimeout / Dt);
+            Frame();
+            Assert.That(state.Contacts[0].Speed, Is.GreaterThan(0f), "one still frame is not a stop");
+            for (var i = 0; i < frames; i++)
+            {
+                Frame();
+            }
+
+            Assert.That(state.Contacts[0].Speed, Is.Zero, "stopped");
         });
     }
 

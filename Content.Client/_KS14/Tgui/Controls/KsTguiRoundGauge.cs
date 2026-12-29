@@ -78,7 +78,7 @@ public sealed class KsTguiRoundGauge : Control
 
     private readonly KsTguiAnimatedNumber _text = new() { Align = Robust.Client.UserInterface.Controls.Label.AlignMode.Center };
     private readonly List<(KsTguiColor Color, float Min, float Max)> _ranges = new();
-    private readonly List<DrawVertexUV2DColor> _vertices = new(512);
+    private readonly KsTguiVertexBuilder _builder = new();
 
     // The window theme's, from style properties; the default theme's where the sheet doesn't say.
     private Color _ring = KsTguiColors.Shade(KsTguiColor.Default, 0f);
@@ -475,7 +475,7 @@ public sealed class KsTguiRoundGauge : Control
         var origin = new Vector2((PixelSize.X - dialWidth) / 2f, 0f);
         var fringe = Fringe / unit;
 
-        _vertices.Clear();
+        _builder.Clear(handle.Modulate);
 
         var active = AlertActive;
         if (AlertAfter != null || AlertBefore != null)
@@ -499,8 +499,8 @@ public sealed class KsTguiRoundGauge : Control
 
         AppendNeedle(origin, unit, fringe);
 
-        if (_vertices.Count > 0)
-            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, Texture.White, _vertices.ToArray());
+        if (_builder.Count > 0)
+            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, Texture.White, _builder.Vertices.AsSpan());
     }
 
     private static Vector2 Point(Vector2 origin, float unit, Vector2 viewBox)
@@ -533,9 +533,9 @@ public sealed class KsTguiRoundGauge : Control
             var innerFringeA = Point(origin, unit, centre + directionA * (innerRadius - fringe));
             var innerFringeB = Point(origin, unit, centre + directionB * (innerRadius - fringe));
 
-            AppendQuad(innerA, color, outerA, color, outerB, color, innerB, color);
-            AppendQuad(outerA, color, outerFringeA, clear, outerFringeB, clear, outerB, color);
-            AppendQuad(innerFringeA, clear, innerA, color, innerB, color, innerFringeB, clear);
+            _builder.AppendQuad(innerA, color, outerA, color, outerB, color, innerB, color);
+            _builder.AppendQuad(outerA, color, outerFringeA, clear, outerFringeB, clear, outerB, color);
+            _builder.AppendQuad(innerFringeA, clear, innerA, color, innerB, color, innerFringeB, clear);
         }
     }
 
@@ -579,7 +579,7 @@ public sealed class KsTguiRoundGauge : Control
 
         foreach (var piece in KsTguiAlertGlyph.Pieces)
         {
-            AppendQuad(
+            _builder.AppendQuad(
                 Point(origin, unit, Squash(piece.A)), fill,
                 Point(origin, unit, Squash(piece.B)), fill,
                 Point(origin, unit, Squash(piece.C)), fill,
@@ -598,7 +598,7 @@ public sealed class KsTguiRoundGauge : Control
             var next = (i + 1) % squashed.Length;
             var outA = squashed[i] + Vector2.Normalize(squashed[i] - middle) * fringe;
             var outB = squashed[next] + Vector2.Normalize(squashed[next] - middle) * fringe;
-            AppendQuad(
+            _builder.AppendQuad(
                 Point(origin, unit, squashed[i]), fill,
                 Point(origin, unit, outA), clear,
                 Point(origin, unit, outB), clear,
@@ -629,28 +629,15 @@ public sealed class KsTguiRoundGauge : Control
         for (var i = 0; i < points.Length; i++)
         {
             var next = (i + 1) % points.Length;
-            AppendTriangle(Point(origin, unit, middle), color, Point(origin, unit, points[i]), color, Point(origin, unit, points[next]), color);
+            _builder.AppendTriangle(Point(origin, unit, middle), color, Point(origin, unit, points[i]), color, Point(origin, unit, points[next]), color);
 
             var outA = points[i] + Vector2.Normalize(points[i] - middle) * fringe;
             var outB = points[next] + Vector2.Normalize(points[next] - middle) * fringe;
-            AppendQuad(
+            _builder.AppendQuad(
                 Point(origin, unit, points[i]), color,
                 Point(origin, unit, outA), clear,
                 Point(origin, unit, outB), clear,
                 Point(origin, unit, points[next]), color);
         }
-    }
-
-    private void AppendTriangle(Vector2 a, XColor colorA, Vector2 b, XColor colorB, Vector2 c, XColor colorC)
-    {
-        _vertices.Add(new DrawVertexUV2DColor(a, colorA));
-        _vertices.Add(new DrawVertexUV2DColor(b, colorB));
-        _vertices.Add(new DrawVertexUV2DColor(c, colorC));
-    }
-
-    private void AppendQuad(Vector2 a, XColor colorA, Vector2 b, XColor colorB, Vector2 c, XColor colorC, Vector2 d, XColor colorD)
-    {
-        AppendTriangle(a, colorA, b, colorB, c, colorC);
-        AppendTriangle(a, colorA, c, colorC, d, colorD);
     }
 }

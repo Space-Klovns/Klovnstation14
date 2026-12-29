@@ -1,7 +1,5 @@
 using Content.Client._KS14.PredictedSpawning;
 using Content.Shared._KS14.Atmos.FoamBlanket;
-using Content.Shared.Atmos;
-using Content.Shared.Atmos.Components;
 using Content.Client.DisplacementMap;
 using Robust.Client.GameObjects;
 using Robust.Shared.Map;
@@ -11,9 +9,9 @@ using Robust.Shared.Timing;
 namespace Content.Client._KS14.Atmos.FoamBlanket;
 
 /// <summary>
-///     Lets the client predict the blanket: it keeps the blanket cache, answers whether something burns from the
-///         appearance data it is sent, fades the blanket with its foam, and hands the tile over to the server's
-///         blanket from the placeholder its player's own vapor laid there (<see cref="KsTilePlaceholderComponent"/>).
+///     Lets the client predict the blanket: it keeps the blanket cache, fades the blanket with its foam, and hands the
+///         tile over to the server's blanket from the placeholder its player's own vapor laid there
+///         (<see cref="KsTilePlaceholderComponent"/>).
 /// </summary>
 public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
 {
@@ -27,7 +25,6 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
     /// </summary>
     private const float MaximumAlpha = 0.85f;
 
-    [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private DisplacementMapSystem _displacementMapSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -39,12 +36,6 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
     ///     The sprite layer the dissolve mask is applied to.
     /// </summary>
     private const string FoamLayerKey = "foam";
-
-    protected override bool IsBurning(Entity<FlammableComponent> flammable)
-        => _appearanceSystem.TryGetData<bool>(flammable.Owner, FireVisuals.OnFire, out var onFire) && onFire;
-
-    protected override bool IsPlaceholderBlanket(EntityUid blanketUid)
-        => _tilePlaceholderSystem.IsPlaceholder(blanketUid);
 
     protected override EntityUid SpawnPlaceholderBlanket(EntProtoId prototypeId, EntityCoordinates coordinates)
     {

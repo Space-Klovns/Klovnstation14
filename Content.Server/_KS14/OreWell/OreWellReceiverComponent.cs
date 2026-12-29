@@ -21,6 +21,12 @@ public sealed partial class OreWellReceiverComponent : Component
     public bool Enabled = false;
 
     /// <summary>
+    ///     Whether it gets a share of each delivery: powered, enabled and not paused.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Active;
+
+    /// <summary>
     ///     Sound played when receiving ore.
     /// </summary>
     [DataField]

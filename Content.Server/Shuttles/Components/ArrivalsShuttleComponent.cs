@@ -3,7 +3,7 @@ using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Server.Shuttles.Components;
 
-[RegisterComponent, Access(typeof(ArrivalsSystem)), AutoGenerateComponentPause]
+[RegisterComponent, Access(typeof(ArrivalsSystem), typeof(Content.Server._KS14.Arrivals.KsOnDemandArrivalsSystem) /* KS14: added */), AutoGenerateComponentPause]
 public sealed partial class ArrivalsShuttleComponent : Component
 {
     [DataField("station")]

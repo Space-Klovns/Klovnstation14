@@ -4426,3 +4426,59 @@ Entries:
         place.
   id: 361
   time: '2026-12-29T01:36:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The Flood's AI fighters now guard its nests by need: they are called
+        from further away, watch the ways in, and answer attacks on the nest.
+    - type: Tweak
+      message: >-
+        AI Flood fighters that aren't needed at a nest leave it to look for
+        hosts, and guards turn back when led too far away.
+    - type: Fix
+      message: AI Flood no longer keep turning back for a weapon they can't pick up.
+  id: 362
+  time: '2026-12-29T01:58:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Anomaly scanners can show some data as unknown again.
+  id: 363
+  time: '2026-12-29T08:54:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The extraction EXFIL panel is more compact, sits beside the chat or
+        sidebar, and folds down to just the pulse timer.
+    - type: Add
+      message: >-
+        The EXFIL panel shows the distance and direction to exits you have
+        found, highlights the nearest usable one, and flashes when an exit's
+        status changes.
+    - type: Add
+      message: >-
+        The EXFIL panel warns you while a damping override is requested or
+        active, and tells you when it is withdrawn.
+    - type: Tweak
+      message: A room with several escape pods counts as one exit on the EXFIL panel.
+  id: 364
+  time: '2026-12-29T11:52:58.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The gases around an anomaly now change how often and how hard it pulses.
+        Tritium and zipion make it worse; frezon, carbon dioxide and nitrous
+        oxide calm it.
+  id: 365
+  time: '2026-12-29T12:26:10.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Explosions are no longer stopped by doors and walls that are broken but
+        still standing.
+  id: 366
+  time: '2026-12-29T14:56:30.0000000+00:00'

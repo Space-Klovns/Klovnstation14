@@ -1,3 +1,4 @@
+using Content.Server._KS14.Fluids.FlameSpread;
 using Content.Shared._KS14.Fluids.Components;
 using Content.Shared._KS14.TileEffects;
 using Content.Shared.FixedPoint;
@@ -9,6 +10,7 @@ namespace Content.Server.Fluids.EntitySystems;
 public sealed partial class PuddleSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsPuddleFlameSpreadSystem _flameSpreadSystem = default!;
     [Dependency] private KsTileEffectSystem _tileEffectSystem = default!;
 
     /// <summary>
@@ -35,8 +37,6 @@ public sealed partial class PuddleSystem
     {
         InitialisePuddleTileCache();
 
-        Subs.CVar(_configurationManager, Content.Shared._KS14.CCVar.KsCCVars.AtmosFlameSpreadRate,
-            value => _flameSpreadRate = value, invokeImmediately: true);
         Subs.CVar(_configurationManager, Content.Shared._KS14.CCVar.KsCCVars.AtmosPuddleTileEffectInterval,
             value => _tileEffectUpdateInterval = TimeSpan.FromSeconds(Math.Max(value, MinimumTileEffectUpdateInterval.TotalSeconds)),
             invokeImmediately: true);
@@ -73,7 +73,7 @@ public sealed partial class PuddleSystem
 
         _nextTileEffectUpdate = curTime + _tileEffectUpdateInterval;
 
-        UpdateFlameSpread(curTime);
+        _flameSpreadSystem.UpdateFlameSpread(curTime, _tileEffectUpdateInterval);
 
         _runningScheduledTileEffects = true;
         try
@@ -150,7 +150,7 @@ public sealed partial class PuddleSystem
     {
         var hotThingTemperature = _ksHotPuddleSystem.GetFlameTemperature(puddleUid);
         return _runningScheduledTileEffects
-            ? MaxFlame(hotThingTemperature, GetSpreadFlameTemperature(puddleUid))
+            ? MaxFlame(hotThingTemperature, _flameSpreadSystem.GetFlameTemperature(puddleUid))
             : hotThingTemperature;
     }
 

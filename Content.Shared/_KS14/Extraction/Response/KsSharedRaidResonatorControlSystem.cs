@@ -42,6 +42,19 @@ public sealed partial class KsSharedRaidResonatorControlSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Tells everyone on the raid map how far its override has got. Server only.
+    /// </summary>
+    public void SetNotice(EntityUid mapUid, KsRaidResonatorControlStage stage)
+    {
+        var noticeComponent = EnsureComp<KsRaidOverrideNoticeComponent>(mapUid);
+        if (noticeComponent.Stage == stage)
+            return;
+
+        noticeComponent.Stage = stage;
+        Dirty(mapUid, noticeComponent);
+    }
+
+    /// <summary>
     ///     Sets whether any of the crew stands near enough to keep a contractor off, if that changed.
     /// </summary>
     public void SetDefended(Entity<KsRaidResonatorControlComponent> console, bool defended)

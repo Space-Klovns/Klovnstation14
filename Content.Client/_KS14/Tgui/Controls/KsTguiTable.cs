@@ -14,7 +14,8 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///         proportion. A row with <see cref="KsTguiTableRow.Candystripe"/> is striped across the table's width when it is an
 ///         odd row. <see cref="Collapsing"/> keeps the table to its columns' width.
 /// </summary>
-public sealed class KsTguiTable : Control
+[Virtual]
+public class KsTguiTable : Control
 {
     private const float CellPadding = 3f;
     private const float HeaderSpace = 6f;

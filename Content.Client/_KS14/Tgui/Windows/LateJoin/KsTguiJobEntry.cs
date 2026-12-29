@@ -61,13 +61,13 @@ public sealed class KsTguiJobEntry : ContainerButton
             _unavailableText = BaronUnavailableText;
             _normalBox = MakeBox(BaronNormal, departmentColor);
             _hoveredBox = MakeBox(BaronHovered, departmentColor);
-            _disabledBox = MakeBox(BaronUnavailable, KsTguiLateJoinWindow.Darken(departmentColor, 60f));
+            _disabledBox = MakeBox(BaronUnavailable, KsTguiLateJoinCard.Darken(departmentColor, 60f));
         }
         else
         {
             _text = textColor;
             _unavailableText = UnavailableText;
-            _normalBox = MakeBox(KsTguiLateJoinWindow.Darken(departmentColor, 10f));
+            _normalBox = MakeBox(KsTguiLateJoinCard.Darken(departmentColor, 10f));
             _hoveredBox = MakeBox(departmentColor);
             _disabledBox = MakeBox(UnavailableBackground);
         }

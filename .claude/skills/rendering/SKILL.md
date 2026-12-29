@@ -169,7 +169,7 @@ the whole area you test in (a `stencil_clear.swsl` shader with `ref: 0`, your bi
 then write the mask, then draw. Use a bit no one else writes (`writeMask`/`readMask`), so you neither depend on nor
 disturb the others.
 
-**Case study: a closing closet's contents spilled out of its doorway.** `KsClosetDoorOverlay` masked the doorway into
+**Case study: a closing closet's contents spilled out of its doorway.** `KsClosetDoorBackOverlay` masked the doorway into
 bit 2 and drew the contents with an `Equal` test on bit 2. The mask was in the right place, but the contents drew
 everywhere: the AO pass before it had left the stencil at `0xFF`, so bit 2 was already set across the screen and the
 test always passed. Clearing bit 2 over the view first (`KsStencilResetSecondBit`) fixed it. A headless test can't
