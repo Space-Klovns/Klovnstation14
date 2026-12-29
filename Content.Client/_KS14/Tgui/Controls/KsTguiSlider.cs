@@ -54,18 +54,6 @@ public sealed class KsTguiSlider : KsTguiDragValueControl
     public const float CursorWidth = 2.04f;
 
     /// <summary>
-    ///     The pointer under the cursor: a 2.04px square turned 45 degrees, shifted down by half its side and scaled by 4,
-    ///         so a triangle with a half base of this and the same height again, the base below the bar.
-    /// </summary>
-    public const float PointerHalfBase = CursorWidth * 1.41421356f / 2f * 4f;
-
-    /// <summary>
-    ///     How far below the bar's padding box the pointer's base is: the square's centre starts half a side above the
-    ///         box's bottom, and is moved down by half a side, scaled by 4, which is 1.5 sides in all.
-    /// </summary>
-    public const float PointerBaseDrop = CursorWidth * 1.5f;
-
-    /// <summary>
     ///     <c>top: -2em</c> of the popup, from the top of the padding box.
     /// </summary>
     private const float PopupRise = 24f;
@@ -84,7 +72,7 @@ public sealed class KsTguiSlider : KsTguiDragValueControl
     private readonly KsTguiStyleBox _border = new(XColor.Black.WithAlpha(0f), 2f) { BorderThickness = new Thickness(1f) };
     private readonly KsTguiStyleBox _cursorBox = new(XColor.White, CursorWidth / 2f);
 
-    private readonly DrawVertexUV2DColor[] _pointer = new DrawVertexUV2DColor[PointerVertexCount];
+    private readonly DrawVertexUV2DColor[] _pointer = new DrawVertexUV2DColor[KsTguiSliderPointer.VertexCount];
 
     // The window theme's, from style properties; the default theme's where the sheet doesn't say.
     private XColor _defaultElement = KsTguiColors.Element(KsTguiColor.Default);
@@ -93,10 +81,10 @@ public sealed class KsTguiSlider : KsTguiDragValueControl
 
     // Each transition runs from what was shown when its target changed, as a CSS transition does. The fills' width and colour
     //      use CSS's default timing function (ease), the border's colour ease-out; nothing transitions during a drag.
-    private Eased _mainFill;
-    private Eased _wideFill;
-    private EasedColor _fillColor = new(KsTguiProgressBar.EaseDefault);
-    private EasedColor _borderColor = new(KsTguiProgressBar.EaseOut);
+    private KsTguiEased<float> _mainFill = new(MathHelper.Lerp, KsTguiProgressBar.EaseDefault, TransitionSeconds);
+    private KsTguiEased<float> _wideFill = new(MathHelper.Lerp, KsTguiProgressBar.EaseDefault, TransitionSeconds);
+    private KsTguiEased<XColor> _fillColor = new(KsTguiEased.LerpColor, KsTguiProgressBar.EaseDefault, TransitionSeconds);
+    private KsTguiEased<XColor> _borderColor = new(KsTguiEased.LerpColor, KsTguiProgressBar.EaseOut, TransitionSeconds);
     private bool _framed;
 
     private bool _animated;
@@ -428,166 +416,10 @@ public sealed class KsTguiSlider : KsTguiDragValueControl
             return;
 
         // Its pointer, an upright triangle with its base below the bar.
-        var baseY = inner.Bottom + PointerBaseDrop * UIScale;
-        var apexY = baseY - PointerHalfBase * UIScale;
-        var halfBase = PointerHalfBase * UIScale;
-        WritePointer(_pointer, new Vector2(cursorX, apexY), halfBase, baseY, XColor.White * handle.Modulate);
+        var baseY = inner.Bottom + KsTguiSliderPointer.BaseDrop * UIScale;
+        var apexY = baseY - KsTguiSliderPointer.HalfBase * UIScale;
+        var halfBase = KsTguiSliderPointer.HalfBase * UIScale;
+        KsTguiSliderPointer.Write(_pointer, new Vector2(cursorX, apexY), halfBase, baseY, XColor.White * handle.Modulate);
         handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, Texture.White, _pointer);
-    }
-
-    /// <summary>
-    ///     How far the pointer's soft edge reaches either side of its true outline, in device pixels: the same one-pixel fringe
-    ///         as <see cref="KsTguiStyleBox"/>'s corners.
-    /// </summary>
-    public const float PointerSoftness = 0.5f;
-
-    /// <summary>
-    ///     The solid triangle, then three quads (two triangles each) between its edge and the soft edge.
-    /// </summary>
-    public const int PointerVertexCount = 3 + 3 * 6;
-
-    /// <summary>
-    ///     The pointer as triangles, anti-aliased as the style box's rounded corners are: the solid triangle is inset by
-    ///         <see cref="PointerSoftness"/> from the true outline, and a strip fades from full alpha there to none
-    ///         <see cref="PointerSoftness"/> outside it, so the edge is a one-pixel ramp centred on the outline. Both loops are
-    ///         the true triangle scaled about its incentre, which moves every edge by the same distance.
-    /// </summary>
-    /// <param name="vertices">At least <see cref="PointerVertexCount"/> long.</param>
-    /// <param name="apex">The top of the upright triangle.</param>
-    /// <param name="halfBase">Half its base.</param>
-    /// <param name="baseY">Where the base is.</param>
-    /// <param name="color">The colour, already carrying the draw's modulate.</param>
-    public static void WritePointer(DrawVertexUV2DColor[] vertices, Vector2 apex, float halfBase, float baseY, XColor color)
-    {
-        var height = baseY - apex.Y;
-        var leg = MathF.Sqrt(halfBase * halfBase + height * height);
-        var inradius = halfBase * height / (halfBase + leg);
-
-        // Too small to inset: a plain triangle, with the rest of the array degenerate.
-        var inset = inradius > PointerSoftness ? (inradius - PointerSoftness) / inradius : 1f;
-        var outset = (inradius + PointerSoftness) / inradius;
-        var incentre = new Vector2(apex.X, baseY - inradius);
-
-        // Not arrays: this runs every frame.
-        Vector2 Corner(int i, float scale)
-        {
-            var corner = i switch
-            {
-                0 => apex,
-                1 => new Vector2(apex.X + halfBase, baseY),
-                _ => new Vector2(apex.X - halfBase, baseY),
-            };
-            return incentre + (corner - incentre) * scale;
-        }
-
-        var clear = color.WithAlpha(0f);
-        var written = 0;
-        for (var i = 0; i < 3; i++)
-            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
-
-        for (var i = 0; i < 3; i++)
-        {
-            var next = (i + 1) % 3;
-            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
-            vertices[written++] = new DrawVertexUV2DColor(Corner(i, outset), Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(Corner(next, outset), Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
-            vertices[written++] = new DrawVertexUV2DColor(Corner(next, outset), Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(Corner(next, inset), Vector2.Zero, color);
-        }
-    }
-
-    /// <summary>
-    ///     A number that eases to its target over <see cref="TransitionSeconds"/>, from what it showed when the target changed.
-    /// </summary>
-    private struct Eased
-    {
-        private float _from;
-        private float _to;
-        private float _elapsed;
-        private bool _set;
-
-        public readonly bool Running => _elapsed < TransitionSeconds;
-
-        public readonly float Displayed =>
-            Running ? _from + (_to - _from) * KsTguiProgressBar.EaseDefault(_elapsed / TransitionSeconds) : _to;
-
-        public void Set(float target, bool animated)
-        {
-            if (!_set || !animated)
-            {
-                _set = true;
-                _from = _to = target;
-                _elapsed = TransitionSeconds;
-                return;
-            }
-
-            if (target == _to)
-                return;
-
-            _from = Displayed;
-            _to = target;
-            _elapsed = 0f;
-        }
-
-        public void Advance(float seconds)
-        {
-            if (Running)
-                _elapsed = MathF.Min(TransitionSeconds, _elapsed + seconds);
-        }
-    }
-
-    private struct EasedColor
-    {
-        private readonly Func<float, float> _ease;
-        private XColor _from;
-        private XColor _to;
-        private float _elapsed;
-        private bool _set;
-
-        public EasedColor(Func<float, float> ease)
-        {
-            _ease = ease;
-        }
-
-        public readonly bool Running => _elapsed < TransitionSeconds;
-
-        public readonly XColor Displayed
-        {
-            get
-            {
-                if (!Running)
-                    return _to;
-
-                // CSS interpolates colours component by component, in sRGB.
-                var t = (_ease ?? KsTguiProgressBar.EaseDefault)(_elapsed / TransitionSeconds);
-                return new XColor(_from.R + (_to.R - _from.R) * t, _from.G + (_to.G - _from.G) * t,
-                    _from.B + (_to.B - _from.B) * t, _from.A + (_to.A - _from.A) * t);
-            }
-        }
-
-        public void Set(XColor target, bool animated)
-        {
-            if (!_set || !animated)
-            {
-                _set = true;
-                _from = _to = target;
-                _elapsed = TransitionSeconds;
-                return;
-            }
-
-            if (target == _to)
-                return;
-
-            _from = Displayed;
-            _to = target;
-            _elapsed = 0f;
-        }
-
-        public void Advance(float seconds)
-        {
-            if (Running)
-                _elapsed = MathF.Min(TransitionSeconds, _elapsed + seconds);
-        }
     }
 }
