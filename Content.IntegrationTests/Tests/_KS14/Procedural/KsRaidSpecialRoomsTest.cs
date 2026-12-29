@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.Procedural;
 ///     Content: the turret control room of the special-rooms atlas (<c>Tools/_KS14/Extraction/special_rooms.ascii</c>, a
 ///         placeholder the owner remaps by hand). Whatever the mapper draws, the room must keep what a raid relies on:
 ///         its prototype loads, exactly one turret console stands in its rect, the tile behind its one south door is free
-///         floor, the raid adds nothing to it, and its rules accept that door at turn 0 and nothing else.
+///         floor, the raid adds nothing to it, and its rules accept that door at turn 0.
 /// </summary>
 [TestFixture]
 public sealed class KsRaidSpecialRoomsTest : GameTest
@@ -35,7 +35,7 @@ public sealed class KsRaidSpecialRoomsTest : GameTest
     private DungeonRoomPrototype Room => SProtoMan.Index(_controlRoom);
 
     [Test]
-    public void ControlRoomDeclaresOneSouthDoorAndNoRaidFill()
+    public void ControlRoomDeclaresOneSouthDoorItsRulesAcceptAndNoRaidFill()
     {
         var room = Room;
         Assert.That(room.KsDoors, Is.Not.Null, "the room declares its doors");
@@ -45,17 +45,9 @@ public sealed class KsRaidSpecialRoomsTest : GameTest
         Assert.That(room.KsFill, Is.Not.Null, "the raid fill is declared");
         Assert.That(room.KsFill!.Npcs || room.KsFill.Loot || room.KsFill.Lights || room.KsFill.Hazards || room.KsFill.Points, Is.False,
             "the raid places nothing in the room");
-    }
 
-    [Test]
-    public void ControlRoomRulesAcceptOnlyItsOwnDoor()
-    {
-        var room = Room;
-        var door = room.KsDoors![0];
-        Assert.That(KsRoomRules.Satisfies(room, 0, new[] { door }), Is.True, "its own door at turn 0");
-        Assert.That(KsRoomRules.Satisfies(room, 0, new[] { new KsConnectorDoor { Side = Direction.North, Offset = door.Offset } }), Is.False, "a door on another side");
-        Assert.That(KsRoomRules.Satisfies(room, 0, new[] { new KsConnectorDoor { Side = door.Side, Offset = door.Offset + 1 } }), Is.False, "a door on another tile");
-        Assert.That(KsRoomRules.Satisfies(room, 0, new[] { door, new KsConnectorDoor { Side = Direction.East, Offset = 1 } }), Is.False, "a second door");
+        // What the rules refuse is KsRoomRulesTest's job.
+        Assert.That(KsRoomRules.Satisfies(room, 0, new[] { room.KsDoors[0] }), Is.True, "the room's rules accept its own door at turn 0");
     }
 
     [Test]

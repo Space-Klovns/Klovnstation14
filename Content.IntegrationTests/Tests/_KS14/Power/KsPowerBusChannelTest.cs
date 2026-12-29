@@ -214,13 +214,6 @@ public sealed class KsPowerBusChannelTest : GameTest
     }
 
     [Test]
-    public async Task AChannelWithNoSourceIsDeadWhileOthersAreLive()
-    {
-        var rig = await BuildRig(plantTwo: false);
-        await AssertLit(rig, plain: true, one: true, two: false, "with no plant on channel 2");
-    }
-
-    [Test]
     public async Task ALateLoadFollowsTheChannelItIsGiven()
     {
         var rig = await BuildRig();
@@ -276,7 +269,7 @@ public sealed class KsPowerBusChannelTest : GameTest
     public async Task ASourceCanBeMovedToAnotherChannelWhileLive()
     {
         var rig = await BuildRig(plantTwo: false);
-        await AssertLit(rig, plain: true, one: true, two: false, "before the move");
+        await AssertLit(rig, plain: true, one: true, two: false, "before the move, with no plant on channel 2");
 
         // Plant 1's injector goes to channel 2: channel 1 loses its only source, channel 2 gains one.
         await Server.WaitPost(() =>

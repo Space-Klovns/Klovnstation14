@@ -42,6 +42,9 @@ public sealed class PipeNodeTeleporterTest : GameTest
     private const string BeaconNodeName = "inlet";
     private const string RecipientNodeName = "outlet";
 
+    /// <summary>A generous cap on the wait for reagents to arrive.</summary>
+    private const int MaxFlowTicks = 1800;
+
     /// <summary>
     ///     Linking a beacon to a recipient must merge the two plumbing networks, and unlinking must split them again.
     /// </summary>
@@ -98,82 +101,62 @@ public sealed class PipeNodeTeleporterTest : GameTest
     }
 
     /// <summary>
-    ///     The player-facing symptom: reagents poured in next to a beacon must come out next to the recipient.
+    ///     The player-facing symptom: reagents poured in next to a beacon must come out next to the recipient. Teleporters
+    ///         have no range limit and are not bound to a grid, so a beacon must feed a recipient on another grid too.
     /// </summary>
     [Test]
     public async Task TestReagentsFlowAcrossLink()
     {
-        var pair = Pair;
-        var server = pair.Server;
-
+        var server = Pair.Server;
         var entityMan = server.EntMan;
         var deviceListSystem = entityMan.System<DeviceListSystem>();
         var solutionSystem = entityMan.System<SharedSolutionContainerSystem>();
 
-        var (beacon, recipient, input, output) = await SpawnSetup();
+        var sameGrid = await SpawnSetup();
+        var crossGrid = await SpawnSetup(separateGrids: true);
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(solutionSystem.TryGetSolution(input, "input", out var inputSolutionEntity, out _));
-            solutionSystem.TryAddReagent(inputSolutionEntity!.Value, "Water", FixedPoint2.New(50), out var accepted);
-
-            Assert.That(accepted, Is.GreaterThan(FixedPoint2.Zero), "Could not fill the plumbing input with water");
-        });
-
-        await server.WaitAssertion(() => deviceListSystem.UpdateDeviceList(recipient, [beacon]));
-
-        // Plumbing devices only pull every couple of seconds, so give it a while.
-        await server.WaitRunTicks(600);
-
-        await server.WaitAssertion(() =>
-        {
-            Assert.That(solutionSystem.TryGetSolution(output, "output", out _, out var outputSolution));
-            Assert.That(outputSolution!.Volume, Is.GreaterThan(FixedPoint2.Zero),
-                "No reagents made it across the teleporter link");
-        });
-    }
-
-    /// <summary>
-    ///     Teleporters have no range limit and are not bound to a grid, so a beacon on one grid must still feed a
-    ///         recipient sitting on a completely different one.
-    /// </summary>
-    [Test]
-    public async Task TestReagentsFlowAcrossGrids()
-    {
-        var pair = Pair;
-        var server = pair.Server;
-
-        var entityMan = server.EntMan;
-        var deviceListSystem = entityMan.System<DeviceListSystem>();
-        var solutionSystem = entityMan.System<SharedSolutionContainerSystem>();
-
-        var (beacon, recipient, input, output) = await SpawnSetup(separateGrids: true);
-
-        await server.WaitAssertion(() =>
-        {
-            Assert.That(entityMan.GetComponent<TransformComponent>(beacon).GridUid,
-                Is.Not.EqualTo(entityMan.GetComponent<TransformComponent>(recipient).GridUid),
+            Assert.That(entityMan.GetComponent<TransformComponent>(crossGrid.Beacon).GridUid,
+                Is.Not.EqualTo(entityMan.GetComponent<TransformComponent>(crossGrid.Recipient).GridUid),
                 "The two ends were supposed to end up on separate grids");
 
-            Assert.That(solutionSystem.TryGetSolution(input, "input", out var inputSolutionEntity, out _));
-            solutionSystem.TryAddReagent(inputSolutionEntity!.Value, "Water", FixedPoint2.New(50), out var accepted);
+            foreach (var (link, (beacon, recipient, input, _)) in new[] { ("same-grid", sameGrid), ("cross-grid", crossGrid) })
+            {
+                Assert.That(solutionSystem.TryGetSolution(input, "input", out var inputSolutionEntity, out _), $"The {link} plumbing input has no solution");
+                solutionSystem.TryAddReagent(inputSolutionEntity!.Value, "Water", FixedPoint2.New(50), out var accepted);
+                Assert.That(accepted, Is.GreaterThan(FixedPoint2.Zero), $"Could not fill the {link} plumbing input with water");
 
-            Assert.That(accepted, Is.GreaterThan(FixedPoint2.Zero), "Could not fill the plumbing input with water");
+                deviceListSystem.UpdateDeviceList(recipient, [beacon]);
+            }
         });
 
-        await server.WaitAssertion(() => deviceListSystem.UpdateDeviceList(recipient, [beacon]));
-
-        await server.WaitRunTicks(600);
-
-        await server.WaitAssertion(() =>
+        FixedPoint2 Arrived(EntityUid output)
         {
-            Assert.That(SameNetwork(entityMan, beacon, recipient),
-                "Linking across grids did not merge the two plumbing networks");
+            Assert.That(solutionSystem.TryGetSolution(output, "output", out _, out var outputSolution), $"{entityMan.ToPrettyString(output)} has no solution");
+            return outputSolution!.Volume;
+        }
 
-            Assert.That(solutionSystem.TryGetSolution(output, "output", out _, out var outputSolution));
-            Assert.That(outputSolution!.Volume, Is.GreaterThan(FixedPoint2.Zero),
-                "No reagents made it across a cross-grid teleporter link");
-        });
+        // Plumbing devices only pull every couple of seconds.
+        var sameGridArrived = FixedPoint2.Zero;
+        var crossGridArrived = FixedPoint2.Zero;
+        for (var ticks = 0; ticks < MaxFlowTicks && (sameGridArrived == FixedPoint2.Zero || crossGridArrived == FixedPoint2.Zero); ticks += 10)
+        {
+            await server.WaitRunTicks(10);
+            await server.WaitAssertion(() =>
+            {
+                sameGridArrived = Arrived(sameGrid.Output);
+                crossGridArrived = Arrived(crossGrid.Output);
+            });
+        }
+
+        await server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(sameGridArrived, Is.GreaterThan(FixedPoint2.Zero), "No reagents made it across the same-grid teleporter link");
+            Assert.That(SameNetwork(entityMan, crossGrid.Beacon, crossGrid.Recipient),
+                "Linking across grids did not merge the two plumbing networks");
+            Assert.That(crossGridArrived, Is.GreaterThan(FixedPoint2.Zero), "No reagents made it across a cross-grid teleporter link");
+        }));
     }
 
     /// <summary>
@@ -266,8 +249,8 @@ public sealed class PipeNodeTeleporterTest : GameTest
                     "Recipient has no device list to link beacons through");
 
                 // Sanity check that each end formed a local network of its own.
-                Assert.That(SameNetwork(entityMan, beacon, input), "Beacon did not connect to its input");
-                Assert.That(SameNetwork(entityMan, recipient, output), "Recipient did not connect to its output");
+                Assert.That(SameNetwork(entityMan, beacon, input), $"Beacon did not connect to its input (separate grids: {separateGrids})");
+                Assert.That(SameNetwork(entityMan, recipient, output), $"Recipient did not connect to its output (separate grids: {separateGrids})");
             });
         });
 

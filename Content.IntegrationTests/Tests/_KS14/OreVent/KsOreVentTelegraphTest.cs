@@ -23,7 +23,8 @@ public sealed class KsOreVentTelegraphTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private const int TicksPerSecond = 30;
+    /// <summary>A generous cap on the wait for a telegraph to end, not its length.</summary>
+    private const int MaxTelegraphTicks = 1800;
 
     private static readonly EntProtoId Telegraph = "KsOreVentTelegraphGoliath";
     private static readonly EntProtoId Observer = "MobObserver";
@@ -46,8 +47,10 @@ public sealed class KsOreVentTelegraphTest : GameTest
         var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-specific-orevent-creature-emerges");
         var popupSystem = CEntMan.System<Content.Client.Popups.PopupSystem>();
 
-        await Server.WaitPost(() => SEntMan.SpawnEntity(Telegraph, map.GridCoords));
+        EntityUid telegraphUid = default;
+        await Server.WaitPost(() => telegraphUid = SEntMan.SpawnEntity(Telegraph, map.GridCoords));
         await Pair.RunTicksSync(5);
+        Assert.That(SEntMan.EntityExists(telegraphUid), "the telegraph ended before the popup could be looked for");
 
         await Client.WaitAssertion(() =>
         {
@@ -55,7 +58,12 @@ public sealed class KsOreVentTelegraphTest : GameTest
                 "the popup should wait for the creature, not come with the telegraph");
         });
 
-        await Pair.RunTicksSync(TicksPerSecond * 2);
+        // The telegraph lasts until its creature comes out.
+        for (var tick = 0; tick < MaxTelegraphTicks && SEntMan.EntityExists(telegraphUid); tick++)
+            await Pair.RunTicksSync(1);
+
+        Assert.That(SEntMan.EntityExists(telegraphUid), Is.False, "the telegraph never ended");
+        await Pair.RunTicksSync(5);
 
         await Client.WaitAssertion(() =>
         {

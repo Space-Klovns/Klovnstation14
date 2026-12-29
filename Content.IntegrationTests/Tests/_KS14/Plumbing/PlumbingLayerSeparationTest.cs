@@ -39,67 +39,65 @@ public sealed class PlumbingLayerSeparationTest : GameTest
     }
 
     [Test]
-    public async Task DifferentLayersOnOneTileStayInSeparateNets()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-        EntityUid first = default;
-        EntityUid second = default;
-
-        await server.WaitPost(() =>
-        {
-            var variants = DuctVariants(server.ProtoMan);
-            first = server.EntMan.SpawnAtPosition(variants[0], testMap.GridCoords, Angle.Zero);
-            second = server.EntMan.SpawnAtPosition(variants[1], testMap.GridCoords, Angle.Zero);
-        });
-
-        await server.WaitRunTicks(5);
-
-        await server.WaitAssertion(() =>
-        {
-            var firstNode = SingleNode(server.EntMan, first);
-            var secondNode = SingleNode(server.EntMan, second);
-            Assert.That(firstNode.NodeGroup, Is.Not.Null);
-            Assert.That(secondNode.NodeGroup, Is.Not.Null);
-            Assert.That(firstNode.CurrentPipeLayer, Is.Not.EqualTo(secondNode.CurrentPipeLayer));
-            Assert.That(firstNode.NodeGroup, Is.Not.SameAs(secondNode.NodeGroup),
-                "Ducts on different layers were merged into one plumbing network.");
-            Assert.That(server.EntMan.GetComponent<TransformComponent>(first).Anchored, Is.True);
-            Assert.That(server.EntMan.GetComponent<TransformComponent>(second).Anchored, Is.True);
-        });
-    }
-
-    [Test]
-    public async Task DifferentLayersOnAdjacentTilesStayInSeparateNets()
+    public async Task OnlyDuctsOnTheSameLayerShareANet()
     {
         var server = Pair.Server;
         var mapSystem = server.System<SharedMapSystem>();
         var testMap = await Pair.CreateTestMap();
         var grid = testMap.Grid;
-        EntityUid first = default;
-        EntityUid second = default;
+        var sameLayer = new List<(EntProtoId Variant, EntityUid First, EntityUid Second)>();
+        (EntityUid First, EntityUid Second) sameTile = default;
+        (EntityUid First, EntityUid Second) adjacentTiles = default;
 
         await server.WaitPost(() =>
         {
             var variants = DuctVariants(server.ProtoMan);
-            mapSystem.SetTile(grid, new Vector2i(0, 1), testMap.Tile.Tile);
-            first = server.EntMan.SpawnAtPosition(variants[0],
-                mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(0, 0)), Angle.Zero);
-            second = server.EntMan.SpawnAtPosition(variants[1],
-                mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(0, 1)), Angle.Zero);
+
+            // The ducts run north to south, so columns side by side don't connect: a column per layer, then one with two
+            //     layers on one tile, then one with two layers on adjacent tiles.
+            for (var x = 0; x < variants.Count + 2; x++)
+            for (var y = 0; y <= 1; y++)
+                mapSystem.SetTile(grid, new Vector2i(x, y), testMap.Tile.Tile);
+
+            EntityUid Spawn(EntProtoId variant, int x, int y) =>
+                server.EntMan.SpawnAtPosition(variant, mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(x, y)), Angle.Zero);
+
+            for (var layerIndex = 0; layerIndex < variants.Count; layerIndex++)
+                sameLayer.Add((variants[layerIndex], Spawn(variants[layerIndex], layerIndex, 0), Spawn(variants[layerIndex], layerIndex, 1)));
+
+            sameTile = (Spawn(variants[0], variants.Count, 0), Spawn(variants[1], variants.Count, 0));
+            adjacentTiles = (Spawn(variants[0], variants.Count + 1, 0), Spawn(variants[1], variants.Count + 1, 1));
         });
 
         await server.WaitRunTicks(5);
 
         await server.WaitAssertion(() =>
         {
-            var firstNode = SingleNode(server.EntMan, first);
-            var secondNode = SingleNode(server.EntMan, second);
-            Assert.That(firstNode.NodeGroup, Is.Not.Null);
-            Assert.That(secondNode.NodeGroup, Is.Not.Null);
-            Assert.That(firstNode.NodeGroup, Is.Not.SameAs(secondNode.NodeGroup),
-                "Adjacent ducts on different layers were merged into one plumbing network.");
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var (variant, first, second) in sameLayer)
+                {
+                    AssertNets(first, second, shared: true, $"Same-layer ducts ({variant}) on adjacent tiles did not share a network.");
+                }
+
+                AssertNets(sameTile.First, sameTile.Second, shared: false, "Ducts on different layers were merged into one plumbing network.");
+                AssertNets(adjacentTiles.First, adjacentTiles.Second, shared: false, "Adjacent ducts on different layers were merged into one plumbing network.");
+
+                Assert.That(SingleNode(server.EntMan, sameTile.First).CurrentPipeLayer, Is.Not.EqualTo(SingleNode(server.EntMan, sameTile.Second).CurrentPipeLayer),
+                    "The two duct variants are on the same layer.");
+                Assert.That(server.EntMan.GetComponent<TransformComponent>(sameTile.First).Anchored, Is.True, "The first of two ducts on one tile came loose.");
+                Assert.That(server.EntMan.GetComponent<TransformComponent>(sameTile.Second).Anchored, Is.True, "The second of two ducts on one tile came loose.");
+            }
         });
+    }
+
+    private void AssertNets(EntityUid first, EntityUid second, bool shared, string message)
+    {
+        var firstNode = SingleNode(Pair.Server.EntMan, first);
+        var secondNode = SingleNode(Pair.Server.EntMan, second);
+        Assert.That(firstNode.NodeGroup, Is.Not.Null, $"{Pair.Server.EntMan.ToPrettyString(first)} is in no network, so this proves nothing: {message}");
+        Assert.That(secondNode.NodeGroup, Is.Not.Null, $"{Pair.Server.EntMan.ToPrettyString(second)} is in no network, so this proves nothing: {message}");
+        Assert.That(ReferenceEquals(firstNode.NodeGroup, secondNode.NodeGroup), Is.EqualTo(shared), message);
     }
 
     [Test]
@@ -140,50 +138,6 @@ public sealed class PlumbingLayerSeparationTest : GameTest
             }
 
             Assert.That(flipped, Is.Not.Null, "Flipping the filter did not spawn its Secondary-layer mirror.");
-        });
-    }
-
-    [Test]
-    public async Task SameLayerDuctsOnAdjacentTilesShareOneNet()
-    {
-        var server = Pair.Server;
-        var mapSystem = server.System<SharedMapSystem>();
-        var testMap = await Pair.CreateTestMap();
-        var grid = testMap.Grid;
-        var pairs = new List<(EntProtoId Variant, EntityUid First, EntityUid Second)>();
-
-        await server.WaitPost(() =>
-        {
-            var variants = DuctVariants(server.ProtoMan);
-            for (var x = 0; x < variants.Count; x++)
-            for (var y = 0; y <= 1; y++)
-                mapSystem.SetTile(grid, new Vector2i(x, y), testMap.Tile.Tile);
-
-            for (var layerIndex = 0; layerIndex < variants.Count; layerIndex++)
-            {
-                var first = server.EntMan.SpawnAtPosition(variants[layerIndex],
-                    mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(layerIndex, 0)), Angle.Zero);
-                var second = server.EntMan.SpawnAtPosition(variants[layerIndex],
-                    mapSystem.GridTileToLocal(grid, grid.Comp, new Vector2i(layerIndex, 1)), Angle.Zero);
-                pairs.Add((variants[layerIndex], first, second));
-            }
-        });
-
-        await server.WaitRunTicks(5);
-
-        await server.WaitAssertion(() =>
-        {
-            using (Assert.EnterMultipleScope())
-            {
-                foreach (var (variant, first, second) in pairs)
-                {
-                    var firstNode = SingleNode(server.EntMan, first);
-                    var secondNode = SingleNode(server.EntMan, second);
-                    Assert.That(firstNode.NodeGroup, Is.Not.Null);
-                    Assert.That(firstNode.NodeGroup, Is.SameAs(secondNode.NodeGroup),
-                        $"Same-layer ducts ({variant}) on adjacent tiles did not share a network.");
-                }
-            }
         });
     }
 }

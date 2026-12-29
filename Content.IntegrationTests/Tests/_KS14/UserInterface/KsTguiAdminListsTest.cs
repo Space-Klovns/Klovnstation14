@@ -1,5 +1,4 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui;
@@ -18,6 +17,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -39,18 +39,6 @@ public sealed class KsTguiAdminListsTest : GameTest
     {
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
         await Pair.RunTicksSync(2);
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control control) where T : Control
-    {
-        foreach (var child in control.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     /// <summary>

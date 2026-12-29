@@ -261,20 +261,14 @@ public sealed class KsConstantVelocityTest : GameTest
     }
 
     [Test]
-    public async Task TestCanCollideFalsePassesThroughWall()
+    public async Task TestCanCollideDecidesWhetherAWallStopsIt()
     {
-        var bodyX = await RunIntoWall(canCollide: false);
-        Assert.That(bodyX, Is.GreaterThan(WallX + 1f), "the body should have passed straight through the wall");
-    }
+        var throughX = await RunIntoWall(canCollide: false);
+        Assert.That(throughX, Is.GreaterThan(WallX + 1f), "the body should have passed straight through the wall");
 
-    /// <summary>
-    ///     The control for <see cref="TestCanCollideFalsePassesThroughWall"/>: the same setup, colliding, is stopped.
-    /// </summary>
-    [Test]
-    public async Task TestCanCollideTrueIsBlockedByWall()
-    {
-        var bodyX = await RunIntoWall(canCollide: true);
-        Assert.That(bodyX, Is.LessThan(WallX), "the body should have been stopped by the wall");
+        // The control: the same setup, colliding.
+        var stoppedX = await RunIntoWall(canCollide: true);
+        Assert.That(stoppedX, Is.LessThan(WallX), "the body should have been stopped by the wall");
     }
 
     /// <summary>
@@ -325,16 +319,10 @@ public sealed class KsConstantVelocityTest : GameTest
             Assert.That(targetDrift, Is.LessThan(0.001f), "the locked target should not have moved");
             Assert.That(targetAngularVelocity, Is.EqualTo(ImpactSpin).Within(0.001f), "the locked target should still be spinning");
         });
-    }
 
-    /// <summary>
-    ///     The control for <see cref="TestLockPositionHoldsAgainstImpact"/>: the same ram, unlocked, shoves the target away.
-    /// </summary>
-    [Test]
-    public async Task TestUnlockedBodyIsKnockedByImpact()
-    {
-        var (targetDrift, _, _) = await RunImpact(lockPosition: false);
-        Assert.That(targetDrift, Is.GreaterThan(0.1f), "the unlocked target should have been shoved away");
+        // The control: the same ram, unlocked.
+        var (unlockedDrift, _, _) = await RunImpact(lockPosition: false);
+        Assert.That(unlockedDrift, Is.GreaterThan(0.1f), "the unlocked target should have been shoved away");
     }
 
     /// <summary>
