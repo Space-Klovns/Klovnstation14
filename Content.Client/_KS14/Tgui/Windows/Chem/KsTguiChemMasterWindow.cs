@@ -1,20 +1,16 @@
 using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
-using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Controls;
-using Content.Client._KS14.Chemistry.ChemMaster;
 using Content.Shared._KS14.Chemistry.ChemMaster;
 using Content.Shared.Chemistry;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Tgui.Windows.Chem;
 
@@ -25,8 +21,6 @@ namespace Content.Client._KS14.Tgui.Windows.Chem;
 /// </summary>
 public sealed partial class KsTguiChemMasterWindow : FancyWindow
 {
-    private const string PillsRsiPath = "/Textures/Objects/Specific/Chemistry/pills.rsi";
-
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IEntityManager _entityManager = default!;
 
@@ -36,6 +30,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     private readonly KsTguiReagentList _inputList = new();
     private readonly KsTguiReagentList _bufferList = new();
     private readonly KsTguiReagentList _outputList = new();
+    private readonly KsTguiChemMasterPackaging _packaging;
     private readonly KsTguiButton _sortButton;
 
     public event Action<ItemSlotButtonPressedEvent>? OnInputEjectPressed;
@@ -61,7 +56,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     private readonly BoxContainer _inputLabelRow;
 
-    private readonly KsRememberedLabel _rememberedLabel = new();
     private readonly LineEdit _inputLabelEdit;
 
     /// <summary>
@@ -131,66 +125,12 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         };
         _outputSection.AddChild(_outputList);
 
-        // Packaging.
-        OutputBufferDraw = new KsTguiButton { Text = Loc.GetString("chem-master-output-buffer-draw") };
-        OutputBufferDraw.OnPressed += _ => OnDrawSourcePressed?.Invoke(ChemMasterDrawSource.Internal);
-        OutputBeakerDraw = new KsTguiButton { Text = Loc.GetString("chem-master-output-beaker-draw") };
-        OutputBeakerDraw.OnPressed += _ => OnDrawSourcePressed?.Invoke(ChemMasterDrawSource.External);
-
-        var sourceTitle = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, VerticalAlignment = Control.VAlignment.Center };
-        sourceTitle.AddChild(new Label
-        {
-            Text = Loc.GetString("chem-master-output-source"),
-            StyleClasses = { StyleClass.LabelWeak },
-            Margin = new Thickness(0f, 0f, 5f, 0f),
-        });
-        sourceTitle.AddChild(OutputBufferDraw);
-        sourceTitle.AddChild(OutputBeakerDraw);
-
-        LabelLineEdit = new LineEdit { HorizontalExpand = true };
-        LabelLineEdit.IsValid = text => text.Length <= SharedChemMaster.LabelMaxLength;
-
-        PillTypeButtons = MakePillTypeButtons(out var pillGrid);
-
-        PillNumber = new KsTguiNumberInput { Format = "0", WidthPixels = 100f };
-        PillDosage = new KsTguiNumberInput { Format = "0", WidthPixels = 100f, MinValue = 1f };
-        PillDosage.SetValue(1f);
-        BottleDosage = new KsTguiNumberInput { Format = "0", WidthPixels = 100f };
-
-        // Only the player's own edits: SetValue, the limits and Text raise nothing.
-        PillDosage.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.PillDosage, (uint)value, null);
-        PillNumber.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.PillNumber, (uint)value, null);
-        BottleDosage.OnCommitted += value => OnRemember?.Invoke(KsChemMasterRememberField.BottleDosage, (uint)value, null);
-        LabelLineEdit.OnTextChanged += args => OnRemember?.Invoke(KsChemMasterRememberField.Label, 0, args.Text);
-
-        CreatePillButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-create-button"), Icon = KsTguiIcons.Flask };
-        CreatePillButton.OnPressed += _ => OnCreatePillsPressed?.Invoke(
-            (uint)PillDosage.Value, (uint)PillNumber.Value, LabelLine);
-        CreateBottleButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-create-button"), Icon = KsTguiIcons.Flask };
-        CreateBottleButton.OnPressed += _ => OnCreateBottlePressed?.Invoke((uint)BottleDosage.Value, LabelLine);
-
-        var packagingList = new KsTguiLabeledList();
-        // The source is the toggle in the title row, so it has no row of its own.
-        var labelRow = packagingList.AddItem(Loc.GetString("chem-master-current-text-label").TrimEnd(':'));
-        labelRow.XamlChildren.Add(LabelLineEdit);
-        var typeRow = packagingList.AddItem(Loc.GetString("chem-master-window-pill-type-label").TrimEnd(':'));
-        typeRow.XamlChildren.Add(pillGrid);
-        var pillsRow = packagingList.AddItem(Loc.GetString("chem-master-window-pills-label").TrimEnd(':'));
-        pillsRow.XamlChildren.Add(MakeRow(
-            LabelOf("chem-master-window-pills-number-label"), PillNumber,
-            LabelOf("chem-master-window-dose-label"), PillDosage,
-            CreatePillButton));
-        var bottlesRow = packagingList.AddItem(Loc.GetString("chem-master-window-bottles-label").TrimEnd(':'));
-        bottlesRow.XamlChildren.Add(MakeRow(
-            LabelOf("chem-master-window-dose-label"), BottleDosage,
-            CreateBottleButton));
-
-        var packagingSection = new KsTguiSection
-        {
-            Title = Loc.GetString("chem-master-window-packaging-text"),
-            Buttons = sourceTitle,
-        };
-        packagingSection.AddChild(packagingList);
+        _packaging = new KsTguiChemMasterPackaging(_prototypeManager, _entityManager.System<SpriteSystem>());
+        _packaging.OnDrawSourcePressed += source => OnDrawSourcePressed?.Invoke(source);
+        _packaging.OnPillTypePressed += type => OnPillTypePressed?.Invoke(type);
+        _packaging.OnCreatePillsPressed += (dosage, number, label) => OnCreatePillsPressed?.Invoke(dosage, number, label);
+        _packaging.OnCreateBottlePressed += (dosage, label) => OnCreateBottlePressed?.Invoke(dosage, label);
+        _packaging.OnRemember += (field, amount, label) => OnRemember?.Invoke(field, amount, label);
 
         var root = new BoxContainer
         {
@@ -202,7 +142,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         root.AddChild(_inputSection);
         root.AddChild(_bufferSection);
         root.AddChild(_outputSection);
-        root.AddChild(packagingSection);
+        root.AddChild(_packaging);
 
         // Window.Content scrollable is overflow-y: scroll, so the bar's column is there whether or not anything overflows.
         var scroll = new KsTguiScrollContainer { HScrollEnabled = false, ReserveVertical = true, HorizontalExpand = true, VerticalExpand = true };
@@ -220,25 +160,25 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     public KsTguiButton BufferDiscardButton { get; }
 
-    public KsTguiButton OutputBufferDraw { get; }
+    public KsTguiButton OutputBufferDraw => _packaging.BufferDraw;
 
-    public KsTguiButton OutputBeakerDraw { get; }
+    public KsTguiButton OutputBeakerDraw => _packaging.BeakerDraw;
 
-    public KsTguiButton CreatePillButton { get; }
+    public KsTguiButton CreatePillButton => _packaging.CreatePillButton;
 
-    public KsTguiButton CreateBottleButton { get; }
+    public KsTguiButton CreateBottleButton => _packaging.CreateBottleButton;
 
     public KsTguiButton SortButton => _sortButton;
 
-    public KsTguiImageButton[] PillTypeButtons { get; }
+    public KsTguiImageButton[] PillTypeButtons => _packaging.PillTypeButtons;
 
-    public LineEdit LabelLineEdit { get; }
+    public LineEdit LabelLineEdit => _packaging.LabelLineEdit;
 
-    public KsTguiNumberInput PillNumber { get; }
+    public KsTguiNumberInput PillNumber => _packaging.PillNumber;
 
-    public KsTguiNumberInput PillDosage { get; }
+    public KsTguiNumberInput PillDosage => _packaging.PillDosage;
 
-    public KsTguiNumberInput BottleDosage { get; }
+    public KsTguiNumberInput BottleDosage => _packaging.BottleDosage;
 
     public string LabelLine
     {
@@ -246,12 +186,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         set => LabelLineEdit.Text = value;
     }
 
-    private static Label LabelOf(string key)
-    {
-        return new Label { Text = Loc.GetString(key), StyleClasses = { StyleClass.LabelWeak }, Margin = new Thickness(5f, 0f, 3f, 0f) };
-    }
-
-    private static BoxContainer MakeRow(params Control[] children)
+    internal static BoxContainer MakeRow(params Control[] children)
     {
         var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
         foreach (var child in children)
@@ -262,39 +197,8 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         return row;
     }
 
-    private KsTguiImageButton[] MakePillTypeButtons(out KsTguiCardGrid grid)
-    {
-        var sprite = _entityManager.System<SpriteSystem>();
-        var resourcePath = new ResPath(PillsRsiPath);
-
-        // tgui's pill buttons are ImageButtons that pick one; the small card lets all 20 fit in two rows.
-        grid = new KsTguiCardGrid { HorizontalExpand = true, Gap = 4f, VerticalGap = 4f };
-        var buttons = new KsTguiImageButton[SharedChemMaster.PillTypes];
-        for (uint i = 0; i < buttons.Length; i++)
-        {
-            var pillType = i;
-            var button = new KsTguiImageButton
-            {
-                ImageSize = 40f,
-                Color = KsTguiColor.Default, // a visible card, so the row reads as a picker; the chosen one turns green
-
-                // The pill is small in the middle of its 32px frame: the middle 24px fill the slot, as at 1.67x.
-                ImageTexture = KsTguiImageButton.CropTexture(
-                    sprite.Frame0(new SpriteSpecifier.Rsi(resourcePath, "pill" + (i + 1))), UIBox2.FromDimensions(4f, 4f, 24f, 24f)),
-            };
-            button.OnPressed += _ => OnPillTypePressed?.Invoke(pillType);
-            buttons[i] = button;
-            grid.AddChild(button);
-        }
-
-        return buttons;
-    }
-
     public void UpdateState(ChemMasterBoundUserInterfaceState state)
     {
-        if (_rememberedLabel.TryGetLabel(state, LabelLineEdit.HasKeyboardFocus(), () => GenerateLabel(state), out var label))
-            LabelLine = label;
-
         UpdatePanelInfo(state);
 
         InputEjectButton.Filled = state.InputContainerInfo is not null;
@@ -302,67 +206,13 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         if (!_inputLabelEdit.HasKeyboardFocus())
             _inputLabelEdit.Text = state.KsInputLabel ?? string.Empty;
         OutputEjectButton.Filled = state.OutputContainerInfo is not null;
-        CreateBottleButton.Disabled = state.OutputContainerInfo?.Reagents == null;
 
         ValveButton.Text = Loc.GetString(state.ValveOpen
             ? "chem-master-window-valve-open"
             : "chem-master-window-valve-closed");
         ValveButton.Selected = state.ValveOpen;
 
-        UpdateDosageFields(state);
-    }
-
-    private void UpdateDosageFields(ChemMasterBoundUserInterfaceState state)
-    {
-        var output = state.OutputContainerInfo;
-        var remainingCapacity = output is null ? 0 : (output.MaxVolume - output.CurrentVolume).Int();
-        var holdsReagents = output?.Reagents != null;
-        var pillNumberMax = holdsReagents ? 0 : remainingCapacity;
-        var bottleAmountMax = holdsReagents ? remainingCapacity : 0;
-        var outputVolume = state.DrawSource switch
-        {
-            ChemMasterDrawSource.Internal => state.BufferCurrentVolume?.Int() ?? 0,
-            ChemMasterDrawSource.External => state.InputContainerInfo?.CurrentVolume.Int() ?? 0,
-            _ => 0,
-        };
-
-        // Remembered values beat the computed ones. SetValue leaves a box the player is typing in alone.
-        PillDosage.MaxValue = state.PillDosageLimit;
-        PillDosage.SetValue(KsChemMasterOutputFields.PillDosage(state, outputVolume));
-
-        for (var i = 0; i < PillTypeButtons.Length; i++)
-        {
-            PillTypeButtons[i].Selected = i == state.SelectedPillType;
-        }
-
-        PillNumber.MaxValue = pillNumberMax;
-        BottleDosage.MaxValue = bottleAmountMax;
-
-        PillNumber.SetValue(KsChemMasterOutputFields.PillNumber(state, outputVolume, pillNumberMax, (int)PillDosage.Value));
-        BottleDosage.SetValue(KsChemMasterOutputFields.BottleDosage(state, outputVolume, bottleAmountMax));
-    }
-
-    /// <summary>
-    ///     A product label from the reagent there is least of in the buffer or beaker.
-    /// </summary>
-    private string GenerateLabel(ChemMasterBoundUserInterfaceState state)
-    {
-        if (
-            state.BufferCurrentVolume == 0 && state.DrawSource == ChemMasterDrawSource.Internal ||
-            state.InputContainerInfo?.CurrentVolume == 0 && state.DrawSource == ChemMasterDrawSource.External ||
-            state.InputContainerInfo?.Reagents == null
-        )
-            return "";
-
-        var reagent = (state.DrawSource switch
-        {
-            ChemMasterDrawSource.Internal => state.BufferReagents,
-            ChemMasterDrawSource.External => state.InputContainerInfo.Reagents ?? [],
-            _ => throw new($"Chemmaster {state.OutputContainerInfo} draw source is not set"),
-        }).MinBy(r => r.Quantity)
-            .Reagent;
-        _prototypeManager.TryIndex(reagent.Prototype, out ReagentPrototype? prototype);
-        return prototype?.LocalizedName ?? "";
+        _packaging.UpdateState(state);
     }
 
     private void UpdatePanelInfo(ChemMasterBoundUserInterfaceState state)
@@ -383,9 +233,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
             ChemMasterSortingType.Latest => Loc.GetString("chem-master-window-sort-type-latest"),
             _ => Loc.GetString("chem-master-window-sort-type-none"),
         };
-
-        OutputBufferDraw.Selected = state.DrawSource == ChemMasterDrawSource.Internal;
-        OutputBeakerDraw.Selected = state.DrawSource == ChemMasterDrawSource.External;
     }
 
     private void ShowBuffer(ChemMasterBoundUserInterfaceState state)
