@@ -210,6 +210,13 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.vapor.condense_minimum_units", 0.25f, CVar.SERVERONLY);
 
     /// <summary>
+    ///     Most tiles of a grid whose air condenses into a puddle in one tick, linked gas included. Making puddles is slow. The
+    ///         rest wait for the next ticks, and condense for the time they waited as well.
+    /// </summary>
+    public static readonly CVarDef<int> AtmosTileCondensationTilesPerTick =
+        CVarDef.Create("klovn.atmos.condense_tiles_per_tick", 20, CVar.SERVERONLY);
+
+    /// <summary>
     ///     How many times its own volume of air a breath draws vapor from, when breathing the air around one and not a tank.
     ///         A breath is a 5000th of a tile, so without this fumes would do next to nothing. At the default a breath, every
     ///         4 seconds, takes 70% of the tile's vapor: 17.5% a second, where smoke gives 10%. What is breathed in leaves the air.

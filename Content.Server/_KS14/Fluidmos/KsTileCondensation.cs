@@ -1,6 +1,5 @@
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
-using Content.Shared.FixedPoint;
 
 namespace Content.Server._KS14.Fluidmos;
 
@@ -40,44 +39,66 @@ public static class KsTileCondensation
     public static float GetCondensingMoles(KsFluidReagentProperties properties, GasMixture mixture, float moles, float seconds)
     {
         var excessMoles = GetExcessMoles(properties, mixture, moles);
-        if (excessMoles <= 0f)
-            return 0f;
+        return excessMoles > 0f ? MathF.Min(GetFlux(properties, mixture, excessMoles) * seconds, excessMoles) : 0f;
+    }
 
+    /// <returns>In moles a second.</returns>
+    private static float GetFlux(KsFluidReagentProperties properties, GasMixture mixture, float excessMoles)
+    {
         // Condensing is the Hertz-Knudsen flux with its sign reversed.
         var excessPressure = excessMoles * Atmospherics.R * mixture.Temperature / mixture.Volume;
-        var flux = KsPhaseMath.HertzKnudsenFlux(KsFluidmos.PuddleHertzKnudsenAlpha, excessPressure, properties.InverseSqrtTwoPiMR, mixture.Temperature);
-        return MathF.Min(flux * seconds, excessMoles);
+        return KsPhaseMath.HertzKnudsenFlux(KsFluidmos.PuddleHertzKnudsenAlpha, excessPressure, properties.InverseSqrtTwoPiMR, mixture.Temperature);
     }
 
     /// <summary>
-    ///     Whole hundredths of a unit, the least a puddle can take, that condense over <paramref name="seconds"/>.
+    ///     A tile condensing for a while: everything in its air starts from the same temperature, and warms it together.
     /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         The flux shrinks with the excess and would never quite use it up: over a cycle the last few units come to
-    ///             less than 0.01u, and would stay in the air for good. So 0.01u goes whenever there is that much past
-    ///             saturation.
-    ///     </para>
-    ///     <para>
-    ///         No more goes than warms the air to its dew point, where it would stop. Air of nearly nothing but vapor has
-    ///             little to take the latent heat up with.
-    ///     </para>
-    /// </remarks>
     /// <param name="heatCapacity">The mixture's, scaled, in J/K.</param>
-    /// <inheritdoc cref="GetExcessMoles"/>
-    public static float GetCondensingUnits(KsFluidReagentProperties properties, GasMixture mixture, float moles, float heatCapacity, float seconds)
+    /// <param name="minimumUnitsPerSecond">
+    ///     The flux shrinks with the excess and would never quite use it up. So this much goes for as long as there is that much
+    ///         past saturation.
+    /// </param>
+    public struct Turn(GasMixture mixture, float heatCapacity, float seconds, float minimumUnitsPerSecond)
     {
-        var condensingMoles = GetCondensingMoles(properties, mixture, moles, seconds);
-        if (condensingMoles <= 0f)
-            return 0f;
+        /// <summary>In J, from everything that condensed so far.</summary>
+        private float _latentHeat;
 
-        var excessUnits = GetExcessMoles(properties, mixture, moles) / properties.MolesPerUnit;
-        var units = MathF.Min(MathF.Max(condensingMoles / properties.MolesPerUnit, (float)FixedPoint2.Epsilon), excessUnits);
+        /// <summary>In J/K, of everything that condensed so far.</summary>
+        private float _lostHeatCapacity;
 
-        var partialPressure = moles * Atmospherics.R * mixture.Temperature / mixture.Volume;
-        var dewPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, partialPressure);
-        var roomToWarm = MathF.Max(dewPoint - mixture.Temperature, 0f);
-        units = MathF.Min(units, roomToWarm * heatCapacity / (properties.LatentHeat + roomToWarm * properties.SpecificHeat));
-        return (float)FixedPoint2.New(units);
+        /// <summary>
+        ///     How much of a reagent condenses.
+        /// </summary>
+        /// <remarks>
+        ///     No more goes than warms the air to its dew point, where it would stop. Air of nearly nothing but vapor has
+        ///         little to take the latent heat up with, and all that condenses in it warms the same air.
+        /// </remarks>
+        /// <param name="moles">What the mixture holds of the reagent, whatever its data.</param>
+        /// <param name="share">Which part of <paramref name="moles"/> to look at.</param>
+        /// <returns>The units, and the most it could be.</returns>
+        public readonly (float Units, float MaximumUnits) GetUnits(KsFluidReagentProperties properties, float moles, float share = 1f)
+        {
+            var excessMoles = GetExcessMoles(properties, mixture, moles);
+            if (excessMoles <= 0f)
+                return default;
+
+            var partialPressure = moles * Atmospherics.R * mixture.Temperature / mixture.Volume;
+            var dewPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, partialPressure);
+            var roomToWarm = MathF.Max(dewPoint - mixture.Temperature, 0f);
+            var heatRoom = MathF.Max(roomToWarm * (heatCapacity - _lostHeatCapacity) - _latentHeat, 0f);
+            var maximumUnits = MathF.Min(excessMoles / properties.MolesPerUnit * share, heatRoom / (properties.LatentHeat + roomToWarm * properties.SpecificHeat));
+
+            var units = MathF.Max(GetFlux(properties, mixture, excessMoles) / properties.MolesPerUnit, minimumUnitsPerSecond) * seconds * share;
+            return (MathF.Min(units, maximumUnits), maximumUnits);
+        }
+
+        /// <summary>
+        ///     Counts what condensed in, for what condenses after it.
+        /// </summary>
+        public void Condensed(KsFluidReagentProperties properties, float units)
+        {
+            _latentHeat += units * properties.LatentHeat;
+            _lostHeatCapacity += units * properties.SpecificHeat;
+        }
     }
 }

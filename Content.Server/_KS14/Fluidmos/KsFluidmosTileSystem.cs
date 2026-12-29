@@ -112,16 +112,6 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Queues what condensed out of a tile's air to spill onto the tile's puddle on the next update, outside atmos
-    ///         processing.
-    /// </summary>
-    public void QueueCondensate(EntityUid gridUid, Vector2i indices, Solution liquid)
-    {
-        if (_gridQuery.TryComp(gridUid, out var gridComponent))
-            _pendingSpills.Add(new PendingSpill(_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid));
-    }
-
-    /// <summary>
     ///     Queues a mixture's fluid to spill at <paramref name="coordinates"/> on the next update, for callers that must
     ///         not spawn, such as something being destroyed. Its vapor goes into the air there.
     /// </summary>

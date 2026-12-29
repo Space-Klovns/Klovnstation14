@@ -4,18 +4,23 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Fluidmos;
 using Content.Server._KS14.Fluidmos.Vapor;
 using Content.Server.Fluids.EntitySystems;
+using Content.Server.Atmos.Reactions;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.Reactions;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Maps;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Components.GridAtmosphereComponent, Content.Shared.Atmos.Components.GasTileOverlayComponent, Robust.Shared.Map.Components.MapGridComponent, Robust.Shared.GameObjects.TransformComponent>;
 
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
@@ -56,7 +61,11 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
 
     private readonly KsFluidReagentKey _oil = new("KsTestCondensingOil", null);
     private readonly KsFluidReagentKey _solvent = new("KsTestCondensingSolvent", null);
+    private readonly KsFluidReagentKey _bloodyOil = KsFluidReagentKey.From(new ReagentId("KsTestCondensingOil", [new DnaData { DNA = "ACGT" }]));
     private readonly Vector2i _corner = new(0, 0);
+
+    private static readonly ProtoId<ContentTileDefinition> Lattice = "Lattice";
+    private static readonly ProtoId<GasReactionPrototype> WaterCondensation = "KsCondensationWaterVapor";
 
     private KsTileVaporCondensationSystem Condensation => Pair.Server.System<KsTileVaporCondensationSystem>();
 
@@ -100,6 +109,29 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
         }
     }
 
+    /// <summary>
+    ///     <see cref="KsTileVaporTestBase.Cycle"/>, with what is to condense doing so right after each.
+    /// </summary>
+    private void CycleAndCondense(GridEntity room, int cycles)
+    {
+        for (var i = 0; i < cycles; i++)
+        {
+            Cycle(room, 1);
+            CondenseWaiting();
+        }
+    }
+
+    /// <summary>
+    ///     A tick of condensing, or enough of them for every tile of a room.
+    /// </summary>
+    private void CondenseWaiting(int ticks = RoomSize * RoomSize)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            Pair.Server.System<KsTileCondensationSystem>().Update(0f);
+        }
+    }
+
     private void AddUnits(GridEntity room, Vector2i indices, KsFluidReagentKey key, float units)
     {
         Add(room, indices, key, units * Properties(key).MolesPerUnit);
@@ -111,7 +143,6 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
     [Test]
     public async Task OilRainsOutToTheLastDropAndKeepsItsData()
     {
-        var bloodyOil = KsFluidReagentKey.From(new ReagentId(_oil.Prototype, [new DnaData { DNA = "ACGT" }]));
         // Nothing may fade away here.
         await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporTraceSeconds, 0f);
         var room = await CreateRoom();
@@ -120,7 +151,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             foreach (var indices in Inside())
             {
                 AddUnits(room, indices, _oil, 1f);
-                AddUnits(room, indices, bloodyOil, 1f);
+                AddUnits(room, indices, _bloodyOil, 1f);
             }
         });
 
@@ -130,7 +161,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             const float added = RoomSize * RoomSize;
             using (Assert.EnterMultipleScope())
             {
-                foreach (var key in new[] { _oil, bloodyOil })
+                foreach (var key in new[] { _oil, _bloodyOil })
                 {
                     var airUnits = Total(room, key) / Properties(key).MolesPerUnit;
                     Assert.That(airUnits + PuddleUnits(room, key), Is.EqualTo(added).Within(0.01d), $"Condensing made or lost some of {key}.");
@@ -143,24 +174,32 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
         });
     }
 
+    /// <summary>
+    ///     A little of it too, where a turn comes to about the least a puddle can take.
+    /// </summary>
     [Test]
-    public async Task VaporCondensesAtTheRateOfLinkedGasWhateverTheInterval([Values(0f, 6f)] float interval)
+    public async Task VaporCondensesAtTheRateOfLinkedGasWhateverTheInterval([Values(0f, 6f)] float interval, [Values(100f, 4f)] float units)
     {
         await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporCondenseInterval, interval);
         var room = await CreateRoom(size: 1);
         await Pair.Server.WaitAssertion(() =>
         {
-            AddUnits(room, _corner, _oil, 100f);
+            // Hundredths of a unit are rounded at random.
+            Pair.Server.ResolveDependency<IRobustRandom>().SetSeed(1);
+            AddUnits(room, _corner, _oil, units);
             var air = Air(room, _corner);
             var expectedMoles = 0f;
             var before = Moles(air, _oil);
-            for (var i = 0; i < 100; i++)
+            const int cycles = 400;
+            for (var i = 0; i < cycles; i++)
             {
                 expectedMoles += KsTileCondensation.GetCondensingMoles(Properties(_oil), air, Moles(air, _oil), Atmosphere.RealAtmosTime());
-                Cycle(room, 1);
+                CycleAndCondense(room, 1);
             }
 
-            Assert.That(before - Moles(air, _oil), Is.EqualTo(expectedMoles).Within(10).Percent, "Vapor doesn't condense at the stated rate.");
+            // At worst each cycle is off by half a hundredth, either way. That adds up as its root.
+            var rounding = 3f * 0.005f * MathF.Sqrt(cycles) * Properties(_oil).MolesPerUnit;
+            Assert.That(before - Moles(air, _oil), Is.EqualTo(expectedMoles).Within(expectedMoles * 0.05f + rounding), "Vapor doesn't condense at the stated rate.");
         });
     }
 
@@ -175,17 +214,94 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             var air = Air(room, _corner);
             var temperature = air.Temperature;
             var units = Units(air, _oil);
-            Assert.That(Condensation.Condense(room.Owner, _corner, air, 5));
+            Assert.That(Condensation.Condense(air, seconds: 3f), Is.Not.Null);
             Assert.That(Atmosphere.GetHeatCapacity(air, applyScaling: true) * (air.Temperature - temperature),
                 Is.EqualTo((units - Units(air, _oil)) * properties.LatentHeat).Within(1).Percent, "The air didn't warm by the latent heat.");
+        });
+    }
 
-            // Air of only vapor has little to take up heat with, and a turn this long would condense a lot of it.
+    /// <summary>
+    ///     Air of only vapor has little to take up heat with, and a turn this long would condense a lot of it.
+    /// </summary>
+    [Test]
+    public async Task CondensingWarmsTheAirNoFurtherThanTheDewPoint()
+    {
+        var room = await CreateRoom(size: 1);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var properties = Properties(_oil);
+            var air = Air(room, _corner);
             air.Clear();
-            air.Temperature = temperature;
+            air.Temperature = 285f;
             AddUnits(room, _corner, _oil, 100f);
             var dewPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, air.Pressure);
-            Assert.That(Condensation.Condense(room.Owner, _corner, air, 1000));
-            Assert.That(air.Temperature, Is.GreaterThan(temperature).And.LessThanOrEqualTo(dewPoint + 0.1f), "Condensing heated the air past where it can condense.");
+            Assert.That(Condensation.Condense(air, seconds: 60f), Is.Not.Null);
+            Assert.That(air.Temperature, Is.GreaterThan(285f).And.LessThanOrEqualTo(dewPoint + 0.1f), "Condensing heated the air past where it can condense.");
+        });
+    }
+
+    [Test]
+    public async Task WhatLeavesTheAirIsWhatThePuddleGets()
+    {
+        var room = await CreateRoom(size: 1);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var air = Air(room, _corner);
+            AddUnits(room, _corner, _oil, 100f);
+            for (var seconds = 1f; seconds < 30f; seconds += 0.5f)
+            {
+                var before = Units(air, _oil);
+                var liquid = Condensation.Condense(air, seconds);
+                Assert.That((float)(liquid?.Volume ?? FixedPoint2.Zero), Is.EqualTo(before - Units(air, _oil)).Within(0.001f), "Rounding made or lost some.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Making puddles is slow, so only a few a tick. The others wait, and what they have to condense is in their air until
+    ///         then: a save, a split or a deletion in between finds it there.
+    /// </summary>
+    [Test]
+    public async Task ABigCloudCondensesAFewTilesATickAndLosesNothing()
+    {
+        const int perTick = 4;
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileCondensationTilesPerTick, perTick);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporCondenseInterval, 0f);
+        var room = await CreateRoom();
+        await server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                AddUnits(room, indices, _oil, 100f);
+            }
+
+            const float added = 100f * RoomSize * RoomSize;
+            var perUnit = 1d / Properties(_oil).MolesPerUnit;
+            Cycle(room, 1);
+            var expected = Inside().Sum(indices => KsTileCondensation.GetCondensingMoles(Properties(_oil), Air(room, indices), Moles(Air(room, indices), _oil), 4f * Atmosphere.RealAtmosTime()));
+            Cycle(room, 3);
+            Assert.That(Total(room, _oil) * perUnit, Is.EqualTo(added).Within(0.01), "What waits to condense left the air already.");
+
+            var puddles = 0;
+            for (var i = 0; puddles < RoomSize * RoomSize && i < 100; i++)
+            {
+                CondenseWaiting(ticks: 1);
+                Assert.That(Puddles(room), Has.Length.InRange(puddles + 1, puddles + perTick), "A tick made too many puddles, or none.");
+                puddles = Puddles(room).Length;
+                Assert.That(Total(room, _oil) * perUnit + PuddleUnits(room, _oil), Is.EqualTo(added).Within(0.01), "Condensing made or lost some.");
+            }
+
+            Assert.That(puddles, Is.EqualTo(RoomSize * RoomSize));
+            Assert.That(PuddleUnits(room, _oil) / perUnit, Is.EqualTo(expected).Within(10).Percent, "Tiles that waited didn't condense for the time they did.");
+
+            // Neither a tile nor a grid that goes in the meantime may break it.
+            Cycle(room, 1);
+            Maps.SetTile((room.Owner, room.Comp3), _corner, Tile.Empty);
+            CondenseWaiting();
+            Cycle(room, 1);
+            server.EntMan.DeleteEntity(room.Owner);
+            CondenseWaiting();
         });
     }
 
@@ -241,7 +357,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             Cycle(room, 60);
             Assert.That(Awake(room) + room.Comp1.ActiveTilesCount, Is.Zero, "The cloud never settled, so this shows nothing.");
             var before = Total(room, _solvent);
-            Cycle(room, 20);
+            CycleAndCondense(room, 20);
             Assert.That(Total(room, _solvent), Is.EqualTo(before), "Air short of saturation condensed.");
 
             foreach (var indices in Inside())
@@ -250,6 +366,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             }
 
             RunPassAlone(room, 20, wake: false);
+            CondenseWaiting();
             Assert.That(Total(room, _solvent), Is.LessThan(before), "A settled cloud whose air cooled never condensed.");
             Assert.That(room.Comp1.ActiveTilesCount, Is.GreaterThan(0), "Condensing warmed the air without atmos noticing.");
         });
@@ -309,7 +426,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
                     Air(room, _corner).Temperature -= 60f;
 
                 before = Total(room, _solvent);
-                Cycle(room, 1);
+                CycleAndCondense(room, 1);
                 condensed |= Total(room, _solvent) < before - 0.0001d;
             });
             await Pair.RunTicksSync((int)MathF.Ceiling(Atmosphere.RealAtmosTime() / (float)server.Timing.TickPeriod.TotalSeconds));
@@ -325,18 +442,36 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
         });
     }
 
+    /// <summary>
+    ///     Neither unlinked vapor nor linked gas. A spill falls through a lattice.
+    /// </summary>
     [Test]
-    public async Task NothingCondensesWhereNoPuddleCanLie()
+    public async Task NothingCondensesWhereNoPuddleCanLie([Values] bool lattice)
     {
+        var server = Pair.Server;
         var room = await CreateRoom();
-        await Pair.Server.WaitAssertion(() =>
+        await server.WaitAssertion(() =>
         {
-            var air = Air(room, _corner);
+            var tile = room.Comp1.Tiles[_corner];
+            var air = tile.Air!;
+            var reaction = server.ProtoMan.Index(WaterCondensation);
             AddUnits(room, _corner, _oil, 100f);
+            air.AdjustMoles(Gas.WaterVapor, 100f);
+            Assert.That(Condensation.TryQueue(room.Owner, _corner, air, 5), "The same air doesn't condense over a floor either, so this shows nothing.");
+            Assert.That(reaction.React(air, tile, Atmosphere, heatScale: 1f), Is.EqualTo(ReactionResult.Reacting), "Nor does steam.");
+
+            // Taken away while they wait, too.
+            var other = lattice ? new Tile(server.ProtoMan.Index(Lattice).TileId) : Tile.Empty;
+            Maps.SetTile((room.Owner, room.Comp3), _corner, other);
             var before = Moles(air, _oil);
-            Assert.That(Condensation.Condense(room.Owner, new Vector2i(-10, 0), air, 5), Is.False);
-            Assert.That(Moles(air, _oil), Is.EqualTo(before), "Vapor condensed over space, which would lose it.");
-            Assert.That(Condensation.Condense(room.Owner, _corner, air, 5), "The same air doesn't condense over a floor either, so this shows nothing.");
+            CondenseWaiting();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Moles(air, _oil), Is.EqualTo(before), "Vapor condensed over space, which would lose it.");
+                Assert.That(air.GetMoles(Gas.WaterVapor), Is.EqualTo(100f), "Steam condensed over space, which would lose it.");
+                Assert.That(Condensation.TryQueue(room.Owner, _corner, air, 5), Is.False);
+                Assert.That(reaction.React(air, tile, Atmosphere, heatScale: 1f), Is.EqualTo(ReactionResult.NoReaction));
+            }
         });
     }
 
@@ -354,7 +489,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             AddUnits(room, _corner, _oil, 100f);
             var solvent = Moles(air, _solvent);
             var oil = Moles(air, _oil);
-            Cycle(room, 20);
+            CycleAndCondense(room, 20);
             Assert.That(Moles(air, _oil), Is.LessThan(oil));
             Assert.That(Moles(air, _solvent), Is.EqualTo(solvent), "A solvent condensed short of its saturation.");
         });

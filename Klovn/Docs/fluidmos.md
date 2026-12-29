@@ -324,8 +324,8 @@ tile mixture.**
   scrubbers (taking in real smoke, a grenade's say).
 - **Scrubbers** take all the vapor of the air they draw in with their filtered gases, unless `KsScrubAerosols` is off.
   Siphoning vents and scrubbers, and passive vents, take it as part of the air.
-- **`QueueSpill` / `QueueCondensate`** defer puddle work out of atmos callbacks to the system's `Update`. Vapor of a
-  `QueueSpill` goes into the tile's air then, through `KsTileVaporSystem.ReleaseVapor`.
+- **`QueueSpill`** defers puddle work out of atmos callbacks to the system's `Update`. Its vapor goes into the tile's air
+  then, through `KsTileVaporSystem.ReleaseVapor`. What condenses has a queue of its own (*Vapor that condenses*).
 
 **Spills on destruction.** A pipe broken or destroyed by damage spills its share of the net's fluid once
 (`KsFluidmosDestructionSystem`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
@@ -410,16 +410,20 @@ has to be the gas.
 
 ### Vapor that condenses
 
-`KsTileVaporCondensationSystem` takes vapor past saturation out of a tile's air and queues it for the tile's puddle
-(`QueueCondensate`), as part of the vapor pass. `KsTileCondensation` is the law, and is the same for linked gas
-(`KsCondensationReaction`).
+`KsTileVaporCondensationSystem` finds the tiles whose vapor is past saturation, as part of the vapor pass, and
+`KsCondensationReaction` those whose linked gas is. Both only queue the tile. `KsTileCondensationSystem` then takes the vapor
+out of the air and puts it into the puddle. `KsTileCondensation` is the law, one for both.
 
 - **How much.** At 293 K a tile holds about 350u of ethanol, but only a few units of something that boils at 500 K.
 - **How fast.** Hertz–Knudsen over one square metre, about 0.2 to 0.6% of the excess a second. So a thick cloud takes minutes, and
-  scrubbers are far quicker. The last few units come to less than 0.01u a turn, which would round to nothing for good, so 0.01u
-  goes as long as that much is past saturation.
+  scrubbers are far quicker. The flux shrinks with the excess and would never use it up, so at least 0.01u goes every 3 s as long as
+  that much is past saturation (of linked gas, every atmos cycle). A puddle takes whole hundredths of a unit: they are rounded
+  up as often as makes the average right, so the rate doesn't depend on how long a turn is.
 - **Turns.** A tile condenses once per `klovn.atmos.vapor.condense_interval` (3 s), for that long at once and all its reagents
   together, and tiles take turns. This is only for cost: the rate stays the same.
+- **A few tiles a tick.** Making and changing puddles is what costs, so at most `klovn.atmos.condense_tiles_per_tick` (20) of
+  a grid's tiles condense in one tick. The rest wait, and then condense for the time they waited as well, so any cloud keeps
+  up. Until its turn a tile's vapor is in its air like any other: a save, a split or a deleted tile in between finds it there.
 - **Starting a puddle** takes `klovn.atmos.vapor.condense_minimum_units` (0.25u) past saturation, all reagents together.
   Less stays in the air, too thin to see, and gathers in puddles there already are. Otherwise a cloud thinning out would
   leave a puddle nobody can see on every tile. Linked gas has no such minimum.

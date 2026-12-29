@@ -166,8 +166,9 @@ public sealed class KsCondensationTests : GameTest
                 // So little time that the flux alone comes to less than the 0.01u a puddle can take.
                 var humid = Humid(1f + KsFluidmos.SupersaturationMargin * 2f);
                 var heatCapacity = server.System<AtmosphereSystem>().GetHeatCapacity(humid, applyScaling: true);
-                Assert.That(KsTileCondensation.GetCondensingUnits(water, humid, humid.GetMoles(Gas.WaterVapor), heatCapacity, seconds: 0.1f),
-                    Is.EqualTo((float)FixedPoint2.Epsilon), "The last of the steam past saturation never condenses.");
+                var turn = new KsTileCondensation.Turn(humid, heatCapacity, seconds: 0.1f, minimumUnitsPerSecond: 0.1f);
+                Assert.That(FixedPoint2.New(turn.GetUnits(water, humid.GetMoles(Gas.WaterVapor)).Units),
+                    Is.EqualTo(FixedPoint2.Epsilon), "The last of the steam past saturation never condenses.");
             }
         });
     }

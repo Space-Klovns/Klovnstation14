@@ -186,7 +186,7 @@ public sealed partial class KsTileVaporSystem : EntitySystem
         var awake = vaporComponent.Awake.Contains(tile);
         var unsettled = awake && Spread(vaporComponent, tile, air, cycle);
         // One that is awake stays so until its turn has shown that it has nothing to condense.
-        var condensing = condensingCycles > 0 ? _condensationSystem.Condense(gridUid, tile.GridIndices, air, condensingCycles) : awake;
+        var condensing = condensingCycles > 0 ? _condensationSystem.TryQueue(gridUid, tile.GridIndices, air, condensingCycles) : awake;
         if (!awake && !condensing)
             return;
 

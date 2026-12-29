@@ -3,7 +3,6 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Reactions;
-using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
 using JetBrains.Annotations;
 
@@ -19,9 +18,8 @@ namespace Content.Server._KS14.Fluidmos;
 ///         How much is <see cref="KsTileCondensation"/>'s, shared with vapor that has no gas.
 ///     </para>
 ///     <para>
-///         The energy is <c>BoilTileEffect</c>'s accounting in reverse: the condensed units take their sensible heat
-///             into the puddle and release their latent heat into the air, which warms. The puddle is spilled on the
-///             next update, outside atmos processing. Only tiles: pipes condense through the phase step.
+///         This only queues the tile, while it has steam to spare: <see cref="KsTileCondensationSystem"/> condenses it on one
+///             of the next ticks, outside atmos processing. Only tiles: pipes condense through the phase step.
 ///     </para>
 ///     <para>
 ///         Each prototype's maximum temperature is its gas's critical temperature, so nothing condenses above it.
@@ -33,6 +31,7 @@ public sealed partial class KsCondensationReaction : IGasReactionEffect
 {
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
     [Dependency] private KsFluidmosTileSystem _tileSystem = default!;
+    [Dependency] private KsTileCondensationSystem _condensationSystem = default!;
 
     /// <summary>
     ///     The linked gas that condenses.
@@ -53,24 +52,15 @@ public sealed partial class KsCondensationReaction : IGasReactionEffect
         if (KsTileCondensation.GetExcessMoles(properties, mixture, moles) <= 0f)
             return ReactionResult.NoReaction;
 
-        var temperature = mixture.Temperature;
-        var heatCapacity = atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true);
         // Tile air reacts once per atmos cycle, not once per atmos tick (a fire makes it react more often).
-        var units = KsTileCondensation.GetCondensingUnits(properties, mixture, moles, heatCapacity, atmosphereSystem.RealAtmosTime());
-        if (units <= 0f || !_tileSystem.CanHoldPuddle(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices))
+        var seconds = atmosphereSystem.RealAtmosTime();
+        var turn = new KsTileCondensation.Turn(mixture, atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true), seconds, KsTileCondensationSystem.MinimumGasUnitsPerCycle / seconds);
+        // Too little past saturation, or no room for its heat, and it would keep the tile awake for nothing.
+        if (turn.GetUnits(properties, moles).MaximumUnits < (float)FixedPoint2.Epsilon ||
+            !_tileSystem.CanHoldPuddle(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices))
             return ReactionResult.NoReaction;
 
-        // The reverse of boiling: the liquid leaves with its sensible heat, and its latent heat stays in the air.
-        var energy = heatCapacity * temperature - units * properties.SpecificHeat * temperature + units * properties.LatentHeat;
-
-        mixture.AdjustMoles(Gas, -units * properties.MolesPerUnit);
-
-        var heatCapacityAfter = atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true);
-        if (heatCapacityAfter > Atmospherics.MinimumHeatCapacity)
-            mixture.Temperature = MathF.Max(energy / heatCapacityAfter, Atmospherics.TCMB);
-
-        _tileSystem.QueueCondensate(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices,
-            new Solution(properties.Id, FixedPoint2.New(units)) { Temperature = temperature });
+        _condensationSystem.Queue(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices, Gas, seconds);
         return ReactionResult.Reacting;
     }
 }
