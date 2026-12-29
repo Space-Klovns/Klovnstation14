@@ -79,6 +79,37 @@ public sealed class KsRaidOverrideAlertTest
     }
 
     /// <summary>
+    ///     The words turn dark for the bright part of each flash and back, without a jump from one frame to the next, and
+    ///         without lingering between the two, where they are hard to read.
+    /// </summary>
+    [Test]
+    public void WordsFadeWithTheFlash()
+    {
+        const float frameTime = 1f / 60f;
+        const float maxChange = 0.25f; // a frame
+        const float maxUnreadableShare = 0.2f; // of the flash
+
+        var previous = 0f;
+        var highest = 0f;
+        var betweenTime = 0f;
+        var flashTime = (float)KsRaidExfilRowFlashes.FlashTime.TotalSeconds;
+        for (var elapsed = 0f; elapsed <= flashTime + frameTime; elapsed += frameTime)
+        {
+            var darkness = KsRaidOverrideAlert.GetTextDarkness(KsRaidExfilRowFlashes.GetStrength(TimeSpan.FromSeconds(elapsed)));
+            Assert.That(MathF.Abs(darkness - previous), Is.LessThan(maxChange), $"it jumps {elapsed} s in");
+            if (darkness is > 0.25f and < 0.75f)
+                betweenTime += frameTime;
+
+            highest = MathF.Max(highest, darkness);
+            previous = darkness;
+        }
+
+        Assert.That(highest, Is.EqualTo(1f), "black on the brightest");
+        Assert.That(previous, Is.Zero, "and its own colour after");
+        Assert.That(betweenTime / flashTime, Is.LessThan(maxUnreadableShare), "it doesn't linger between");
+    }
+
+    /// <summary>
     ///     The override ends with the pulse it brought forward, which is not it being stopped.
     /// </summary>
     [Test]

@@ -15,6 +15,11 @@ public sealed class KsRaidOverrideAlert
     /// </summary>
     public static readonly TimeSpan WithdrawnTime = TimeSpan.FromSeconds(5);
 
+    // Between which strengths of a flash the words turn dark. Wide enough to be seen to fade, over about a quarter of a
+    //      second; no wider, as halfway there they are close to the colour behind them.
+    private const float DarkeningStart = 0f;
+    private const float DarkeningEnd = 0.7f;
+
     private EntityUid? _mapUid;
     private TimeSpan _changedAt;
 
@@ -74,6 +79,15 @@ public sealed class KsRaidOverrideAlert
     public float GetFlashStrength(TimeSpan now)
     {
         return IsOut ? KsRaidExfilRowFlashes.GetStrength(now - _changedAt) : 0f;
+    }
+
+    /// <summary>
+    ///     How dark the words are to be at this strength of a flash, from 0, their own colour, to 1, black.
+    /// </summary>
+    public static float GetTextDarkness(float flashStrength)
+    {
+        var share = Math.Clamp((flashStrength - DarkeningStart) / (DarkeningEnd - DarkeningStart), 0f, 1f);
+        return share * share * (3f - 2f * share);
     }
 
     private void Show(TimeSpan now, KsRaidOverrideAlertKind kind)

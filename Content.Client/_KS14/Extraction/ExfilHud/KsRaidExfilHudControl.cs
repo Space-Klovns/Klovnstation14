@@ -66,9 +66,6 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
     private const float AlertFlashOpacity = 0.85f;
 
-    // How strong a flash has the alert's words black.
-    private const float AlertDarkTextFlash = 0.3f;
-
     private readonly KsRaidExfilHudFolding _folding = new();
     private readonly KsRaidExfilRowFlashes _flashes = new();
     private readonly KsRaidOverrideAlert _overrideAlert = new();
@@ -429,12 +426,10 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             _ => (OverrideRequestedColor, Color.Black),
         };
 
-        // It flashes white, on which white words would be lost. They turn black at once, as between the two they'd be lost too.
+        // It flashes white, on which white words would be lost, so they darken as it brightens.
         var flashStrength = _overrideAlert.GetFlashStrength(now);
         _alertBox.BackgroundColor = Color.InterpolateBetween(backgroundColor, Color.White, flashStrength * AlertFlashOpacity);
-        if (flashStrength > AlertDarkTextFlash)
-            textColor = Color.Black;
-
+        textColor = Color.InterpolateBetween(textColor, Color.Black, KsRaidOverrideAlert.GetTextDarkness(flashStrength));
         _alertIcon.IconColor = textColor;
         _alertLabel.FontColorOverride = textColor;
 
