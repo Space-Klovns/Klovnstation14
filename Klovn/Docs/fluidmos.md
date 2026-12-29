@@ -452,7 +452,7 @@ has to be the gas.
   - Visible gases stay as they are: they have a texture of their own.
 
 **Visible gases look alike.** On trial: `KsGasHaze` draws plasma, tritium and the like through the same mesh, each with its own
-texture and as opaque as the server says, and they stop at the same edges. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
+texture and as opaque as the server says, and they stop at the same edges, though those can come up to `klovn.atmos.vapor.haze_interval` after the gas. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
 canisters and the air of a whole map are drawn as before.
 
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it

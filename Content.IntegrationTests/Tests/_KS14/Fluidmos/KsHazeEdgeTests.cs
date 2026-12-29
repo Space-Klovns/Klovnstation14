@@ -240,6 +240,45 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
         }
     }
 
+    /// <summary>
+    ///     The side it blocks belongs to the tile to the west, which is in another chunk.
+    /// </summary>
+    [Test]
+    public async Task AFanIsKnownInTheNextChunk()
+    {
+        var room = await CreateSeenRoom();
+        var tile = new Vector2i(0, Middle.Y);
+        var holder = tile - new Vector2i(1, 0);
+        EntityUid fanUid = default;
+        await Pair.Server.WaitPost(() =>
+        {
+            var entityManager = Pair.Server.EntMan;
+            foreach (var wallUid in Maps.GetAnchoredEntities(room.Owner, room.Comp3, holder).ToArray())
+            {
+                entityManager.DeleteEntity(wallUid);
+            }
+
+            fanUid = Spawn(room, Fan, tile, -East);
+        });
+        await AddUnits(room, tile, Red, 500f, 300);
+        await RunHaze();
+        Assert.That(await EdgesOnClient(room, holder), Is.EqualTo(KsHazeEdges.East));
+
+        await Pair.Server.WaitPost(() => Pair.Server.EntMan.DeleteEntity(fanUid));
+        await RunHaze();
+        Assert.That(await EdgesOnClient(room, holder), Is.EqualTo(KsHazeEdges.None), "The next chunk still has the fan.");
+    }
+
+    [Test]
+    public async Task WhoeverComesBackGetsTheEdgesAgain()
+    {
+        var (room, _) = await CreateSplitRoom(Fan);
+        await Reconnect();
+        await Pair.Server.WaitPost(AttachViewer);
+        await RunHaze();
+        await AssertStopped(room, stopped: true, "Haze creeps past a directional fan for somebody who came back.");
+    }
+
     [Test]
     public async Task EdgesGoAlongWhenAGridSplits()
     {

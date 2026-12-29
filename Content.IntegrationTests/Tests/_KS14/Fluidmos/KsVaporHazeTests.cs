@@ -10,12 +10,15 @@ using Content.Shared._KS14.Fluidmos.Vapor;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
+using SixLabors.ImageSharp.PixelFormats;
+using Image = SixLabors.ImageSharp.Image;
 using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Components.GridAtmosphereComponent, Content.Shared.Atmos.Components.GasTileOverlayComponent, Robust.Shared.Map.Components.MapGridComponent, Robust.Shared.GameObjects.TransformComponent>;
 
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
@@ -150,9 +153,6 @@ public sealed class KsVaporHazeTests : KsVaporHazeTestBase
     }
 
     /// <summary>
-    ///     Overlays of one depth are drawn in no set order, and would swap from one start of the game to the next.
-    /// </summary>
-    /// <summary>
     ///     A mistake in the settings next to it only shows once it is drawn, which no test does.
     /// </summary>
     [Test]
@@ -161,6 +161,36 @@ public sealed class KsVaporHazeTests : KsVaporHazeTestBase
         await Pair.Client.WaitAssertion(() =>
         {
             Assert.That(Pair.Client.ResolveDependency<IResourceCache>().TryGetResource<TextureResource>(KsVaporHazeOverlay.NoisePath, out _), Is.True);
+        });
+    }
+
+    /// <summary>
+    ///     The shader takes both layers to be a half on average. If they aren't, uneven haze is thicker or thinner as a whole.
+    /// </summary>
+    [Test]
+    public async Task TheNoiseInHazeIsAHalfOnAverage()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            using var stream = Pair.Client.ResolveDependency<IResourceManager>().ContentFileRead(KsVaporHazeOverlay.NoisePath);
+            using var image = Image.Load<Rgba32>(stream);
+            var wide = 0f;
+            var narrow = 0f;
+            for (var y = 0; y < image.Height; y++)
+            {
+                for (var x = 0; x < image.Width; x++)
+                {
+                    wide += image[x, y].R / 255f;
+                    narrow += image[x, y].G / 255f;
+                }
+            }
+
+            var pixels = image.Width * image.Height;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(wide / pixels, Is.EqualTo(0.5f).Within(0.01f));
+                Assert.That(narrow / pixels, Is.EqualTo(0.5f).Within(0.01f));
+            }
         });
     }
 
@@ -188,6 +218,9 @@ public sealed class KsVaporHazeTests : KsVaporHazeTestBase
         });
     }
 
+    /// <summary>
+    ///     Overlays of one depth are drawn in no set order, and would swap from one start of the game to the next.
+    /// </summary>
     [Test]
     public async Task HazeHasItsDepthToItself()
     {
