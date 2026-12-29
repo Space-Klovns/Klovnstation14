@@ -1,9 +1,9 @@
 using System.Linq;
+using Content.Server._KS14.Dissolve;
+using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
-using Content.Server._KS14.Dissolve;
-using Content.Server._KS14.NPC.Utility;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.FieldCommander;
