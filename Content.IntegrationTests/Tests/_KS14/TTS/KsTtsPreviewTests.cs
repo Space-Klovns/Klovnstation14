@@ -105,24 +105,6 @@ public sealed class KsTtsPreviewTests : GameTest
     }
 
     [Test]
-    public async Task NothingIsBakedWhileTtsIsOff()
-    {
-        await OverrideCVar(Side.Server, KsCCVars.TtsEnabled, false);
-        await Pair.RunTicksSync(30);
-        await Task.Delay(200);
-        await Pair.RunTicksSync(30);
-
-        var voice = SelectableVoices()[0].ID;
-        Assert.Multiple(async () =>
-        {
-            Assert.That(_endpoint.Requests, Is.Empty, "nothing is asked of the endpoint while TTS is off");
-            Assert.That(ServerPreviews.Status, Is.EqualTo(KsTtsPreviewStatus.Unavailable));
-            Assert.That(await ClientAvailability(voice), Is.EqualTo(KsTtsPreviewAvailability.TtsDisabled),
-                "the preview button says TTS is off, rather than that previews are coming");
-        });
-    }
-
-    [Test]
     public async Task BakesEverySelectableVoiceOnceAndSendsThemToClients()
     {
         // Vorbis, pinned: these clips are available the moment they arrive and only loaded when first played, which
@@ -200,10 +182,32 @@ public sealed class KsTtsPreviewTests : GameTest
         });
     }
 
+    private async Task AssertNothingIsBakedWhileTtsIsOff()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.TtsEnabled, false);
+        await Pair.RunTicksSync(30);
+        await Task.Delay(200);
+        await Pair.RunTicksSync(30);
+
+        var voice = SelectableVoices()[0].ID;
+        Assert.Multiple(async () =>
+        {
+            Assert.That(_endpoint.Requests, Is.Empty, "nothing is asked of the endpoint while TTS is off");
+            Assert.That(ServerPreviews.Status, Is.EqualTo(KsTtsPreviewStatus.Unavailable), "the server has no previews while TTS is off");
+            Assert.That(await ClientAvailability(voice), Is.EqualTo(KsTtsPreviewAvailability.TtsDisabled),
+                "the preview button says TTS is off, rather than that previews are coming");
+        });
+    }
+
+    /// <summary>
+    ///     Turning TTS on is what sets it off: nothing is baked while it is off. Checked here rather than on its own, as
+    ///         each test of this fixture costs a new server and client.
+    /// </summary>
     [Test]
-    public async Task TranscodingTurnsVorbisIntoOpus()
+    public async Task TurningTtsOnTranscodesVorbisIntoOpus()
     {
         await OverrideCVar(Side.Server, KsCCVars.TtsCodec, "transcode");
+        await AssertNothingIsBakedWhileTtsIsOff();
         await OverrideCVar(Side.Server, KsCCVars.TtsEnabled, true);
         await RunUntilServerStatus(KsTtsPreviewStatus.Ready);
 
