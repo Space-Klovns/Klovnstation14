@@ -95,48 +95,21 @@ public sealed class StorageWindowLimitTest : GameTest
         return stillOpen;
     }
 
+    /// <summary>
+    ///     One body for every limit, as each opens its windows for a new actor.
+    /// </summary>
     [Test]
-    [EnsureCVar(Side.Server, typeof(CCVars), nameof(CCVars.StorageLimit), 2)]
-    public async Task TestOpeningPastTheLimitEvictsTheOldestWindow()
+    public async Task TestStorageLimitDecidesWhichWindowsStayOpen()
     {
-        var stillOpen = await OpenStorages(3);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(stillOpen[0], Is.False, "The oldest storage window was not evicted at the limit.");
-            Assert.That(stillOpen[1], "The second storage window was evicted instead of the oldest.");
-            Assert.That(stillOpen[2], "The newly opened storage window was refused rather than making room.");
-        }
+        await AssertWindowsLeftOpen(2, [false, true, true], "past a limit of two, only the oldest window should be evicted");
+        await AssertWindowsLeftOpen(1, [false, true], "at a limit of one, the new window should replace the previous one");
+        await AssertWindowsLeftOpen(-1, [true, true, true], "a negative limit should evict no window");
+        await AssertWindowsLeftOpen(0, [false, false], "a limit of zero should refuse every window");
     }
 
-    [Test]
-    [EnsureCVar(Side.Server, typeof(CCVars), nameof(CCVars.StorageLimit), 1)]
-    public async Task TestLimitOfOneKeepsOnlyTheNewestWindow()
+    private async Task AssertWindowsLeftOpen(int limit, bool[] expected, string message)
     {
-        var stillOpen = await OpenStorages(2);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(stillOpen[0], Is.False, "The previous storage window stayed open at a limit of one.");
-            Assert.That(stillOpen[1], "The newly opened storage window was refused at a limit of one.");
-        }
-    }
-
-    [Test]
-    [EnsureCVar(Side.Server, typeof(CCVars), nameof(CCVars.StorageLimit), -1)]
-    public async Task TestNegativeLimitLeavesEveryWindowOpen()
-    {
-        var stillOpen = await OpenStorages(3);
-
-        Assert.That(stillOpen, Is.All.True, "A negative storage limit still evicted a window.");
-    }
-
-    [Test]
-    [EnsureCVar(Side.Server, typeof(CCVars), nameof(CCVars.StorageLimit), 0)]
-    public async Task TestZeroLimitRefusesEveryWindow()
-    {
-        var stillOpen = await OpenStorages(2);
-
-        Assert.That(stillOpen, Is.All.False, "A storage limit of zero still let a window open.");
+        await OverrideCVar(Side.Server, CCVars.StorageLimit, limit);
+        Assert.That(await OpenStorages(expected.Length), Is.EqualTo(expected), $"{message} (oldest first)");
     }
 }

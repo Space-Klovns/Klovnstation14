@@ -85,7 +85,7 @@ public sealed class KsLineSmoothTest : GameTest
             var spriteSystem = Client.System<SpriteSystem>();
             foreach (var layer in Layers)
             {
-                Assert.That(spriteSystem.LayerMapTryGet((clientUid, spriteComponent), layer, out var index, logMissing: false));
+                Assert.That(spriteSystem.LayerMapTryGet((clientUid, spriteComponent), layer, out var index, logMissing: false), $"the piece has no {layer} layer");
                 if (spriteComponent[index].Visible)
                     shown.Add(layer);
             }
@@ -95,61 +95,27 @@ public sealed class KsLineSmoothTest : GameTest
     }
 
     [Test]
-    public async Task LonePieceShowsBothPostsAndNoWire()
+    public async Task PostsAndWireFollowTheNeighbours()
     {
-        var shown = await ShownLayers([new Vector2i(0, 0)], new Vector2i(0, 0));
-        // Spawned facing south, so it runs north to south.
-        Assert.That(shown, Is.EquivalentTo(new[] { "postNorth", "postSouth" }));
+        Vector2i middle = new(0, 0), north = new(0, 1), south = new(0, -1), east = new(1, 0), west = new(-1, 0);
+
+        // Spawned facing south, so a lone piece runs north to south.
+        await AssertShown("a lone piece", [middle], middle, ["postNorth", "postSouth"]);
+        await AssertShown("the middle of a line", [south, middle, north], middle, ["wireVertical"]);
+        // Its neighbour is to the south: the post capping a line that runs south, and no wire under it.
+        await AssertShown("the north end of a line", [middle, north], north, ["postSouth"]);
+        await AssertShown("a corner", [middle, north, east], middle, ["postNorth", "postEast"]);
+        await AssertShown("a T that runs on north and south", [middle, north, south, east], middle, ["wireVertical", "postEast"]);
+        await AssertShown("a cross", [middle, north, south, east, west], middle, ["wireVertical", "wireHorizontal"]);
+
+        // A piece cut out of a line leaves its neighbours capped where it was, not still reaching for it.
+        await AssertShown("the middle of a line, with the north piece gone", [south, middle, north], middle, ["postSouth"], destroyed: north);
+        await AssertShown("the north end, cut off from the line", [south, middle, north], north, ["postNorth", "postSouth"], destroyed: middle);
     }
 
-    [Test]
-    public async Task MiddleOfALineShowsOnlyWire()
+    private async Task AssertShown(string description, Vector2i[] tiles, Vector2i inspected, string[] expected, Vector2i? destroyed = null)
     {
-        var shown = await ShownLayers([new Vector2i(0, -1), new Vector2i(0, 0), new Vector2i(0, 1)], new Vector2i(0, 0));
-        Assert.That(shown, Is.EquivalentTo(new[] { "wireVertical" }));
-    }
-
-    [Test]
-    public async Task EndOfALineShowsOnlyItsPost()
-    {
-        // The north end has its neighbour to the south: the post capping a line that runs south, and no wire under it.
-        var shown = await ShownLayers([new Vector2i(0, 0), new Vector2i(0, 1)], new Vector2i(0, 1));
-        Assert.That(shown, Is.EquivalentTo(new[] { "postSouth" }));
-    }
-
-    /// <summary>
-    ///     A piece cut out of a line leaves its neighbours capped where it was, not still reaching for it.
-    /// </summary>
-    [Test]
-    public async Task DestroyedPieceCapsItsNeighbours()
-    {
-        Vector2i[] line = [new Vector2i(0, -1), new Vector2i(0, 0), new Vector2i(0, 1)];
-
-        var middle = await ShownLayers(line, new Vector2i(0, 0), destroyed: new Vector2i(0, 1));
-        Assert.That(middle, Is.EquivalentTo(new[] { "postSouth" }), "the middle piece, with the north one gone");
-
-        var end = await ShownLayers(line, new Vector2i(0, 1), destroyed: new Vector2i(0, 0));
-        Assert.That(end, Is.EquivalentTo(new[] { "postNorth", "postSouth" }), "the north end, cut off from the line");
-    }
-
-    [Test]
-    public async Task CornerCapsEachAxis()
-    {
-        var shown = await ShownLayers([new Vector2i(0, 0), new Vector2i(0, 1), new Vector2i(1, 0)], new Vector2i(0, 0));
-        Assert.That(shown, Is.EquivalentTo(new[] { "postNorth", "postEast" }));
-    }
-
-    [Test]
-    public async Task JunctionsJoinEachAxisOnItsOwn()
-    {
-        // A T: the line runs on north and south, and branches off east.
-        var tee = await ShownLayers([new Vector2i(0, 0), new Vector2i(0, 1), new Vector2i(0, -1), new Vector2i(1, 0)], new Vector2i(0, 0));
-        Assert.That(tee, Is.EquivalentTo(new[] { "wireVertical", "postEast" }));
-
-        var cross = await ShownLayers(
-            [new Vector2i(0, 0), new Vector2i(0, 1), new Vector2i(0, -1), new Vector2i(1, 0), new Vector2i(-1, 0)],
-            new Vector2i(0, 0));
-        Assert.That(cross, Is.EquivalentTo(new[] { "wireVertical", "wireHorizontal" }));
+        Assert.That(await ShownLayers(tiles, inspected, destroyed), Is.EquivalentTo(expected), description);
     }
 
     /// <summary>

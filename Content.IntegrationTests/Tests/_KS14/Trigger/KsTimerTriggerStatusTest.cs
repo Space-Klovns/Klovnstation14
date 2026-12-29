@@ -95,9 +95,15 @@ public sealed class KsTimerTriggerStatusTest : GameTest
     }
 
     [Test]
-    public async Task ExaminableTriggerShowsItsDelayWithTwoDecimals()
+    public async Task OnlyAnExaminableTriggerShowsItsDelay()
     {
         var delay = TimeSpan.FromSeconds(FuseSeconds);
+        await AssertExaminableTriggerShowsItsDelayWithTwoDecimals(delay);
+        await AssertNonExaminableTriggerHidesItsDelay(delay);
+    }
+
+    private async Task AssertExaminableTriggerShowsItsDelayWithTwoDecimals(TimeSpan delay)
+    {
         var (text, clientDelay, networkedDelay) = await StatusText(_openFuse, delay);
 
         var expected = string.Empty;
@@ -105,26 +111,24 @@ public sealed class KsTimerTriggerStatusTest : GameTest
             ("delay", delay.TotalSeconds))).ToMarkup());
         Assert.Multiple(() =>
         {
-            Assert.That(text, Is.EqualTo(expected));
+            Assert.That(text, Is.EqualTo(expected), "An examinable fuse is shown with two decimals.");
             Assert.That(text, Does.Not.Contain(delay.TotalSeconds.ToString()),
                 "The delay must be rounded, not shown at full precision.");
             Assert.That(clientDelay, Is.EqualTo(delay),
                 "An examinable trigger must send its fuse to clients so the status line can show it.");
-            Assert.That(networkedDelay, Is.EqualTo(delay));
+            Assert.That(networkedDelay, Is.EqualTo(delay), "An examinable trigger must carry the fuse in networked state.");
         });
     }
 
-    [Test]
-    public async Task NonExaminableTriggerHidesItsDelay()
+    private async Task AssertNonExaminableTriggerHidesItsDelay(TimeSpan delay)
     {
-        var delay = TimeSpan.FromSeconds(FuseSeconds);
         var (text, clientDelay, networkedDelay) = await StatusText(_hiddenFuse, delay);
 
         var expected = string.Empty;
         await Client.WaitPost(() => expected = FormattedMessage.FromMarkupOrThrow(Loc.GetString("timer-trigger-status-delay-unknown")).ToMarkup());
         Assert.Multiple(() =>
         {
-            Assert.That(text, Is.EqualTo(expected));
+            Assert.That(text, Is.EqualTo(expected), "A non-examinable fuse is shown as unknown.");
             Assert.That(text, Does.Not.Contain("2.3"), "A non-examinable fuse must not be given away.");
             Assert.That(clientDelay, Is.Not.EqualTo(delay),
                 "A non-examinable fuse must not be networked to clients.");

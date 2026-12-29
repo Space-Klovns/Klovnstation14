@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.TeslaGate;
 using Content.Shared._KS14.TeslaGate;
@@ -74,7 +75,7 @@ public sealed class KsTeslaGateSoundTest : GameTest
     }
 
     [Test]
-    public async Task FirstZapAfterPowerComesOnIsHeard()
+    public async Task FirstZapAfterPowerOrTheSwitchComesOnIsHeard()
     {
         var testMap = await Pair.CreateTestMap();
         EntityUid gate = default;
@@ -89,27 +90,29 @@ public sealed class KsTeslaGateSoundTest : GameTest
         Assert.That(gateComponent.CurrentlyShocking, Is.False, "precondition: an unpowered gate does not shock");
 
         await Server.WaitPost(() => SEntMan.System<SharedPowerReceiverSystem>().SetNeedsPower(gate, false));
-        var sounds = await Record(Ticks(gateComponent.PulseInterval * 2));
+        var sounds = await Record(Ticks(gateComponent.PulseInterval * 1.5));
 
         Assert.That(sounds, Has.Some.Contain("lightningshock"), "the first zap after power came on made no sound");
-    }
 
-    [Test]
-    public async Task FirstZapAfterSwitchOnIsHeard()
-    {
-        var testMap = await Pair.CreateTestMap();
-        EntityUid gate = default;
-        await Server.WaitPost(() =>
-        {
-            gate = SEntMan.SpawnEntity(_gate, new EntityCoordinates(testMap.Grid.Owner, 0.5f, 0.5f));
-            SEntMan.System<SharedTeslaGateSystem>().Disable((gate, SComp<TeslaGateComponent>(gate)));
-        });
-        await Pair.RunTicksSync(40);
+        await Server.WaitPost(() => SEntMan.System<SharedTeslaGateSystem>().Disable((gate, gateComponent)));
+        await Pair.RunTicksSync(Ticks(gateComponent.PulseInterval));
+        await WaitOutTheZaps();
 
-        var gateComponent = SComp<TeslaGateComponent>(gate);
         await Server.WaitPost(() => SEntMan.System<SharedTeslaGateSystem>().Enable((gate, gateComponent)));
-        var sounds = await Record(Ticks(gateComponent.PulseInterval * 2));
+        sounds = await Record(Ticks(gateComponent.PulseInterval * 1.5));
 
         Assert.That(sounds, Has.Some.Contain("lightningshock"), "the first zap after the gate was switched on made no sound");
+    }
+
+    /// <summary>A zap still playing from before would count as the next one.</summary>
+    private async Task WaitOutTheZaps()
+    {
+        for (var i = 0; i < 30 * Server.Timing.TickRate; i++)
+        {
+            if (!(await Record(1)).Any(sound => sound.Contains("lightningshock")))
+                return;
+        }
+
+        Assert.Fail("precondition: the zaps from before the gate was switched off never ended");
     }
 }

@@ -80,12 +80,16 @@ public sealed class KsTguiConfirmButtonTest : GameTest
     }
 
     /// <summary>
-    ///     Arming through a real click's mouse-down and press leaves the keyboard alone.
+    ///     Arming through a real click's mouse-down and press leaves the keyboard alone, and a mouse press that is not on
+    ///         the button, wherever the pointer is, then disarms it without confirming.
     /// </summary>
     [Test]
-    public async Task ArmingDoesNotStealKeyboardFocus()
+    public async Task ArmingLeavesTheKeyboardAndAClickElsewhereDisarms()
     {
         var (window, button) = await Open();
+        var inputManager = Client.ResolveDependency<IInputManager>();
+        var confirmed = false;
+        button.Confirmed += () => confirmed = true;
 
         await Client.WaitAssertion(() =>
         {
@@ -99,23 +103,6 @@ public sealed class KsTguiConfirmButtonTest : GameTest
 
             Assert.That(UiManager.KeyboardFocused, Is.Not.SameAs(button), "Arming must not steal the keyboard focus.");
         });
-
-        await Client.WaitPost(() => window.Close());
-    }
-
-    /// <summary>
-    ///     A mouse press that is not on the button, wherever the pointer is, disarms it without confirming.
-    /// </summary>
-    [Test]
-    public async Task AClickElsewhereDisarmsIt()
-    {
-        var (window, button) = await Open();
-        var inputManager = Client.ResolveDependency<IInputManager>();
-        var confirmed = false;
-        button.Confirmed += () => confirmed = true;
-
-        await Client.WaitPost(() => button.Press());
-        await Client.WaitAssertion(() => Assert.That(button.Armed, Is.True, "Armed first."));
 
         await Client.WaitPost(() =>
         {
