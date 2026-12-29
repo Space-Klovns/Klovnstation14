@@ -128,6 +128,32 @@ public sealed class KsGridSplitTest : KsTileVaporTestBase
         });
     }
 
+    /// <summary>
+    ///     An excited group shares its air out over all its tiles, gone or not, so one that kept those that left would lose the
+    ///         rest of the room some of its gas.
+    /// </summary>
+    [Test]
+    public async Task TilesThatLeftAreInNoExcitedGroup()
+    {
+        var station = await CreateStation();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Air(station, Inside(EastRoom).First()).AdjustMoles(Gas.Oxygen, 200f);
+            Atmosphere.InvalidateTile((station.Owner, station.Comp1), Inside(EastRoom).First());
+            Cycle(station, 2);
+            var atmosphereComponent = station.Comp1;
+            var left = Within(EastRoom.Min, EastRoom.Max).ToHashSet();
+            Assert.That(atmosphereComponent.ExcitedGroups.SelectMany(group => group.Tiles).Any(tile => left.Contains(tile.GridIndices)), "precondition: the room's air is moving");
+
+            Split(station);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(atmosphereComponent.ExcitedGroups.SelectMany(group => group.Tiles).Where(tile => left.Contains(tile.GridIndices)), Is.Empty, "A tile that left is still in an excited group.");
+                Assert.That(atmosphereComponent.ActiveTiles.Where(tile => left.Contains(tile.GridIndices)), Is.Empty, "A tile that left is still active.");
+            }
+        });
+    }
+
     [Test]
     public async Task SplitRoomKeepsItsFire()
     {
@@ -169,20 +195,19 @@ public sealed class KsGridSplitTest : KsTileVaporTestBase
         {
             var decalSystem = Pair.Server.System<DecalSystem>();
             var expected = new List<(EntityUid Grid, Vector2 Position, double Angle)>();
-            var painted = new List<(Vector2 Position, Angle Angle)>();
+            var painted = new List<(Vector2i Tile, Vector2 Position, Angle Angle)>();
             foreach (var indices in Inside(KeptRoom).Concat(Inside(EastRoom)).Concat(Inside(NorthRoom)))
             {
-                // On the tile, or scribbled somewhere on it
-                var position = (Vector2)indices + (painted.Count % 2 == 0 ? Vector2.Zero : new Vector2(0.3f, 0.6f));
+                // On the tile, or scribbled somewhere on it. The position is that of the corner, with the middle still on the tile.
+                var position = (Vector2)indices + (painted.Count % 2 == 0 ? Vector2.Zero : new Vector2(0.3f, -0.4f));
                 var angle = Angle.FromDegrees(painted.Count);
                 Assert.That(decalSystem.TryAddDecal(_decalPrototype, new EntityCoordinates(station.Owner, position), out _, rotation: angle));
-                painted.Add((position, angle));
+                painted.Add((indices, position, angle));
             }
 
             var pieces = Split(station);
-            foreach (var (position, angle) in painted)
+            foreach (var (tile, position, angle) in painted)
             {
-                var tile = position.Floored();
                 var gridUid = pieces.SingleOrDefault(piece => PieceTiles(station, piece).Any(entry => entry.Old == tile), station).Owner;
                 expected.Add((gridUid, position, angle.Theta));
             }

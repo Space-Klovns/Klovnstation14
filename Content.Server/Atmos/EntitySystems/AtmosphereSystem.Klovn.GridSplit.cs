@@ -9,7 +9,7 @@ public sealed partial class AtmosphereSystem
 {
     /// <summary>
     ///     Moves the air of the tiles that split off <paramref name="oldGrid"/> along with them. Active tiles, excited groups and
-    ///         wind stay behind: the new grid works out its own.
+    ///         wind don't come along: the new grid works out its own.
     /// </summary>
     /// <remarks>
     ///     The tiles left behind have no air, as inside a wall, until the old grid's next update opens them to the map. The split
@@ -38,8 +38,11 @@ public sealed partial class AtmosphereSystem
     /// <summary>
     ///     Moves the air, the heat and the fire of one tile to another. Moved rather than copied, so none of it is there twice.
     /// </summary>
-    private static void KsMoveTileContents(GridAtmosphereComponent oldAtmosphere, TileAtmosphere oldTile, GridAtmosphereComponent newAtmosphere, TileAtmosphere newTile)
+    private void KsMoveTileContents(GridAtmosphereComponent oldAtmosphere, TileAtmosphere oldTile, GridAtmosphereComponent newAtmosphere, TileAtmosphere newTile)
     {
+        // An excited group shares its air out over all its tiles, so one without any would swallow a share.
+        RemoveActiveTile(oldAtmosphere, oldTile);
+
         newTile.Air = oldTile.Air;
         newTile.Temperature = oldTile.Temperature;
         oldTile.Air = null;
