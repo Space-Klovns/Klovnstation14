@@ -66,16 +66,8 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     public bool ShowDocks { get; set; } = true;
     public bool RotateWithEntity { get; set; } = true;
 
-    /// <summary>Per-sensor-type coverage-fan display mode (off / outline / filled), cycled from the toggle buttons.</summary>
-    public Dictionary<KsSensorType, KsCoverageDisplayMode> KsCoverageModes { get; } = new()
-    {
-        [KsSensorType.VisualSearch] = KsCoverageDisplayMode.Outline,
-        [KsSensorType.IRST] = KsCoverageDisplayMode.Outline,
-        [KsSensorType.Radar] = KsCoverageDisplayMode.Outline,
-        [KsSensorType.Elint] = KsCoverageDisplayMode.Outline,
-        [KsSensorType.Rwr] = KsCoverageDisplayMode.Outline,
-        [KsSensorType.Jammer] = KsCoverageDisplayMode.Outline,
-    };
+    /// <inheritdoc cref="KsCoverageFans.Modes"/>
+    public Dictionary<KsSensorType, KsCoverageDisplayMode> KsCoverageModes => _ksCoverageFans.Modes;
 
     /// <inheritdoc cref="KsContactLabels.Detail"/>
     public KsContactDetail KsReadoutDetail
@@ -102,15 +94,12 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private readonly HashSet<NetEntity> _ksRealDrawn = new();
 
     private readonly KsRadarFace _ksRadarFace;
+    private readonly KsCoverageFans _ksCoverageFans = new();
     private readonly KsContactText _ksContactText;
     private readonly KsContactLabels _ksContactLabels;
     private readonly KsRadarContacts _ksRadarContacts;
-    private readonly KsContactTooltip _ksContactTooltip;
-
-    /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
-    private Vector2[] _ksRegionVerts = Array.Empty<Vector2>();
-
     private readonly KsLifeSignDots _ksLifeSignDots = new();
+    private readonly KsContactTooltip _ksContactTooltip;
 
     /// <inheritdoc cref="KsRadarFace.Palette"/>
     public KsInstrumentPalette KsPalette
@@ -309,7 +298,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         KsDrawInterests(handle, gridToView, (uid, gridComponent));
 
         // Coverage fans, under the hull and contacts.
-        KsDrawSensorRegions(handle, frame, gridToView, EntManager.GetNetEntity(uid));
+        _ksCoverageFans.Draw(handle, frame, _ksSensorRegions, gridToView, EntManager.GetNetEntity(uid));
 
         if (!EntManager.HasComponent<FixturesComponent>(uid))
             return;
@@ -467,36 +456,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     {
         base.MouseExited();
         _ksContactTooltip.MousePosition = null;
-    }
-
-    /// <summary>
-    ///     Outlines the console grid's own sensor coverage fans, each cut short wherever
-    ///         the hull or another grid blocks the line of sight. The apex arrives
-    ///         grid-local so the fan follows the ship every frame; a fan's boundary
-    ///         arrives as world-oriented offsets (see
-    ///         <see cref="KsSensorRegionState.WorldOffsets"/>) so its occlusion notches
-    ///         hold their world bearing while the ship spins, and a jammer wedge stays
-    ///         fully grid-local because it follows its mount.
-    /// </summary>
-    private void KsDrawSensorRegions(DrawingHandleScreen handle, in KsScopeFrame frame, Matrix3x2 gridToView, NetEntity ourGridNet)
-    {
-        if (_ksSensorRegions == null)
-            return;
-
-        foreach (var region in _ksSensorRegions)
-        {
-            // Own-grid sensors only: relayed ally cones belong to the sector map's
-            // network picture, not the close-range scope. A wedge needs the apex plus
-            // at least two boundary points.
-            if (region.Grid != ourGridNet || region.Relayed || region.Points.Count < 3)
-                continue;
-
-            var mode = KsCoverageModes.GetValueOrDefault(region.Type, KsCoverageDisplayMode.Outline);
-            if (mode == KsCoverageDisplayMode.Off)
-                continue;
-
-            KsRegionDraw.Draw(handle, frame, region, gridToView, filled: mode == KsCoverageDisplayMode.Filled, ref _ksRegionVerts);
-        }
     }
 
     private void KsDrawInterests(DrawingHandleScreen handle, Matrix3x2 curGridToViewMatrix, Entity<MapGridComponent> gridEntity)
