@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 
 namespace Content.Client._KS14.Shuttles.UI;
@@ -36,5 +37,34 @@ public readonly record struct KsScopeFrame(
 
         clamped = pos;
         return false;
+    }
+
+    /// <summary>
+    ///     The top-left corner closest to <paramref name="topLeft"/> that keeps a block of <paramref name="size"/> inside
+    ///         the view. A block larger than the view sits at the top-left edge rather than being pushed off it.
+    /// </summary>
+    public Vector2 KeepInView(Vector2 topLeft, Vector2 size)
+    {
+        return Vector2.Clamp(topLeft, Vector2.Zero, Vector2.Max(Vector2.Zero, PixelSize - size));
+    }
+
+    /// <summary>
+    ///     The corners of a contact's last-known bounding rectangle, in view, with its centre of mass at
+    ///         <paramref name="estimatedPosition"/>. The estimate tracks the centre of mass, so corners are taken
+    ///         relative to <see cref="KsSensorContactState.LocalCenter"/>, not the rectangle's centre.
+    /// </summary>
+    public (Vector2 BottomLeft, Vector2 BottomRight, Vector2 TopRight, Vector2 TopLeft) SilhouetteCorners(KsSensorContactState contact, Vector2 estimatedPosition)
+    {
+        var bounds = contact.LocalBounds;
+        return (
+            CornerToView(contact, estimatedPosition, new Vector2(bounds.Left, bounds.Bottom)),
+            CornerToView(contact, estimatedPosition, new Vector2(bounds.Right, bounds.Bottom)),
+            CornerToView(contact, estimatedPosition, new Vector2(bounds.Right, bounds.Top)),
+            CornerToView(contact, estimatedPosition, new Vector2(bounds.Left, bounds.Top)));
+    }
+
+    private Vector2 CornerToView(KsSensorContactState contact, Vector2 estimatedPosition, Vector2 localCorner)
+    {
+        return ToView(estimatedPosition + contact.Rotation.RotateVec(localCorner - contact.LocalCenter));
     }
 }

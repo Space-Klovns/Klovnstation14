@@ -77,13 +77,12 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         [KsSensorType.Jammer] = KsCoverageDisplayMode.Outline,
     };
 
-    /// <summary>
-    ///     How much of the per-contact text readout (name, coords, range, intel) to
-    ///         draw. Which lines survive a cutback is prototype data, not code: see
-    ///         <see cref="KsSensorIntelPrototype.Detail"/> and the HUD prototype's
-    ///         name/position/age levels.
-    /// </summary>
-    public KsContactDetail KsReadoutDetail { get; set; } = KsContactDetail.Full;
+    /// <inheritdoc cref="KsContactLabels.Detail"/>
+    public KsContactDetail KsReadoutDetail
+    {
+        get => _ksContactLabels.Detail;
+        set => _ksContactLabels.Detail = value;
+    }
 
     public Action<EntityCoordinates>? OnRadarClick;
 
@@ -104,6 +103,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
     private Vector2? _ksMousePos;
     private readonly KsContactText _ksContactText;
+    private readonly KsContactLabels _ksContactLabels;
     private readonly string _ksJammedText = Loc.GetString("ks-sensor-jammed");
 
     /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
@@ -142,6 +142,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksContactText = new KsContactText(_protoManager, IoCManager.Resolve<ILocalizationManager>(), IoCManager.Resolve<ContentLocalizationManager>());
         _ksFont = IoCManager.Resolve<IResourceCache>()
             .GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody + 2);
+        _ksContactLabels = new KsContactLabels(_ksFont, _ksContactText, _protoManager);
     }
 
     public void SetMatrix(EntityCoordinates? coordinates, Angle? angle)
@@ -475,7 +476,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             // block is zeroed server-side): it renders purely as its single wedge.
             if (contact.Quality == KsPositionQuality.Bearing)
             {
-                KsDrawBearingContact(handle, contact, worldToView, color, curTime, reduced);
+                KsDrawBearingContact(handle, frame, contact, color, curTime, reduced);
                 continue;
             }
 
@@ -498,8 +499,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 if (frame.ClampToRim(centre, out var rimCentre))
                 {
                     handle.DrawCircle(rimCentre, 3f, color, true);
-                    if (KsReadoutDetail != KsContactDetail.None)
-                        KsDrawContactEdgeLabel(handle, rimCentre, contact, color, curTime);
+                    _ksContactLabels.DrawRimLabel(handle, frame, contact, rimCentre, color);
                     KsDrawContactPing(handle, rimCentre, contact.Grid, baseColor, curTime, reduced);
                     _ksContactHits.Add((rimCentre, contact));
                     continue;
@@ -510,8 +510,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
                 // Fog of war removed the stock IFF label, so the readout carries the
                 // name and coordinates for live hulls too.
-                if (KsReadoutDetail != KsContactDetail.None)
-                    KsDrawContactReadout(handle, KsReadoutAnchor(contact, estPos, worldToView, forceRect: true), contact, color, curTime, intelOnly: false);
+                _ksContactLabels.DrawReadout(handle, frame, contact, estPos, color, besideHull: true);
 
                 continue;
             }
@@ -523,8 +522,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             if (frame.ClampToRim(pos, out var rimPos))
             {
                 handle.DrawCircle(rimPos, 3f, color, true);
-                if (KsReadoutDetail != KsContactDetail.None)
-                    KsDrawContactEdgeLabel(handle, rimPos, contact, color, curTime);
+                _ksContactLabels.DrawRimLabel(handle, frame, contact, rimPos, color);
                 KsDrawContactPing(handle, rimPos, contact.Grid, baseColor, curTime, reduced);
                 _ksContactHits.Add((rimPos, contact));
                 continue;
@@ -579,8 +577,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 }
             }
 
-            if (KsReadoutDetail != KsContactDetail.None)
-                KsDrawContactReadout(handle, KsReadoutAnchor(contact, estPos, worldToView), contact, color, curTime, intelOnly: false);
+            _ksContactLabels.DrawReadout(handle, frame, contact, estPos, color, besideHull: false);
 
             KsDrawContactPing(handle, pos, contact.Grid, baseColor, curTime, reduced);
             _ksContactHits.Add((pos, contact));
@@ -657,40 +654,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     }
 
     /// <summary>
-    ///     The compact readout for a rim-pinned contact: name and coordinates only, kept
-    ///         fully on screen. Intel, memory-age and source lines are reserved for
-    ///         contacts inside the box so the edge stays uncluttered.
-    /// </summary>
-    private void KsDrawContactEdgeLabel(DrawingHandleScreen handle, Vector2 rimPos, KsSensorContactState contact, Color color, TimeSpan curTime)
-    {
-        var showName = KsReadoutDetail >= KsHud.NameDetail;
-        var showCoords = KsReadoutDetail >= KsHud.PositionDetail;
-
-        if (!showName && !showCoords)
-            return;
-
-        var name = showName ? _ksContactText.Name(contact) : string.Empty;
-        var coords = showCoords ? _ksContactText.PositionAndRange(contact, curTime) : string.Empty;
-
-        var nameDim = showName ? handle.GetDimensions(_ksFont, name, 0.7f) : Vector2.Zero;
-        var coordsDim = showCoords ? handle.GetDimensions(_ksFont, coords, 0.6f) : Vector2.Zero;
-
-        // Centre the stack on the rim point, then clamp it inside the control so the
-        // text never spills off screen.
-        var blockWidth = MathF.Max(nameDim.X, coordsDim.X);
-        // Guard against a label wider/taller than the control: a negative max would
-        // make Vector2.Clamp push the text off the top/left edge.
-        var extents = Vector2.Max(Vector2.Zero, PixelSize - new Vector2(blockWidth, nameDim.Y + coordsDim.Y));
-        var top = Vector2.Clamp(rimPos - new Vector2(blockWidth / 2f, 0f), Vector2.Zero, extents);
-
-        if (showName)
-            handle.DrawString(_ksFont, top, name, 0.7f, color);
-
-        if (showCoords)
-            handle.DrawString(_ksFont, top + new Vector2(0f, nameDim.Y), coords, 0.6f, color.WithAlpha(KsHud.ReadoutDetailAlpha));
-    }
-
-    /// <summary>
     ///     Draws a Bearing-quality contact: a wedge from the measuring grid along the
     ///         measured direction, its half-width the sensor's accuracy, plus a rim
     ///         marker and label where the centreline leaves the view. Range is unknown,
@@ -699,8 +662,9 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     ///         grid cannot place) draws nothing. Only a live track earns the wedge;
     ///         a memory strobe keeps just the rim marker and label.
     /// </summary>
-    private void KsDrawBearingContact(DrawingHandleScreen handle, KsSensorContactState contact, Matrix3x2 worldToView, Color color, TimeSpan curTime, bool reduced)
+    private void KsDrawBearingContact(DrawingHandleScreen handle, in KsScopeFrame frame, KsSensorContactState contact, Color color, TimeSpan curTime, bool reduced)
     {
+        var worldToView = frame.WorldToView;
         if (contact.Bearing is not { } strobe)
             return;
 
@@ -746,8 +710,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         handle.DrawCircle(rimPos, 3f, color, true);
 
-        if (KsReadoutDetail != KsContactDetail.None)
-            KsDrawBearingEdgeLabel(handle, rimPos, contact, strobe, color);
+        _ksContactLabels.DrawBearingRimLabel(handle, frame, contact, strobe, rimPos, color);
 
         KsDrawContactPing(handle, rimPos, contact.Grid, color, curTime, reduced);
         _ksContactHits.Add((rimPos, contact));
@@ -803,131 +766,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var probe = Vector2.Transform(worldOrigin + new Vector2(MathF.Cos(worldAngle), MathF.Sin(worldAngle)), worldToView);
         var dir = probe - apexView;
         return dir.LengthSquared() > 0f ? Vector2.Normalize(dir) : Vector2.UnitY;
-    }
-
-    /// <summary>
-    ///     The bearing contact's rim label: name, bearing line, and any resolved intel
-    ///         readouts. The full label roster is reserved for positioned contacts; at
-    ///         the rim only actual values earn a line.
-    /// </summary>
-    private void KsDrawBearingEdgeLabel(DrawingHandleScreen handle, Vector2 rimPos, KsSensorContactState contact, KsBearingLine strobe, Color color)
-    {
-        var lines = new List<(string Text, float Scale, float Alpha)>();
-
-        if (KsReadoutDetail >= KsHud.NameDetail)
-            lines.Add((_ksContactText.Name(contact), 0.7f, 1f));
-
-        // The bearing IS this contact's position line, so it answers to the same level.
-        if (KsReadoutDetail >= KsHud.PositionDetail)
-            lines.Add((_ksContactText.Bearing(strobe), 0.6f, KsHud.ReadoutDetailAlpha));
-
-        foreach (var (intelId, value) in contact.Intel)
-        {
-            if (_protoManager.TryIndex(intelId, out var proto) && KsReadoutDetail >= proto.Detail)
-                lines.Add(($"{Loc.GetString(proto.Label)}: {_ksContactText.Readout(value)}", 0.6f, KsHud.ReadoutDetailAlpha));
-        }
-
-        if (lines.Count == 0)
-            return;
-
-        var blockWidth = 0f;
-        var blockHeight = 0f;
-        var dims = new List<Vector2>(lines.Count);
-
-        foreach (var (text, scale, _) in lines)
-        {
-            var d = handle.GetDimensions(_ksFont, text, scale);
-            dims.Add(d);
-            blockWidth = MathF.Max(blockWidth, d.X);
-            blockHeight += d.Y;
-        }
-
-        // Same clamping as the positional edge label: centre the stack on the rim
-        // point, then keep it fully inside the control.
-        var extents = Vector2.Max(Vector2.Zero, PixelSize - new Vector2(blockWidth, blockHeight));
-        var linePos = Vector2.Clamp(rimPos - new Vector2(blockWidth / 2f, 0f), Vector2.Zero, extents);
-
-        for (var i = 0; i < lines.Count; i++)
-        {
-            handle.DrawString(_ksFont, linePos, lines[i].Text, lines[i].Scale, color.WithAlpha(lines[i].Alpha));
-            linePos += new Vector2(0f, dims[i].Y);
-        }
-    }
-
-    /// <summary>
-    ///     Anchors a contact's readout just outside the upper-right of its silhouette
-    ///         (max screen X, min screen Y of the four projected corners), so the
-    ///         left-aligned text sits beside the outline rather than over the centre of
-    ///         mass at any rotation. Blip-rendered contacts have no outline, so their
-    ///         anchor sits just off the marker; <paramref name="forceRect"/> uses the
-    ///         silhouette anyway for a live contact drawn as a full hull.
-    /// </summary>
-    private Vector2 KsReadoutAnchor(KsSensorContactState contact, Vector2 estPos, Matrix3x2 worldToView, bool forceRect = false)
-    {
-        var useBounds = forceRect || contact.RenderMode == KsContactRenderMode.Outline;
-
-        if (!useBounds)
-            return Vector2.Transform(estPos, worldToView) + new Vector2(6f, -6f);
-
-        var b = contact.LocalBounds;
-        var c = contact.LocalCenter;
-
-        var bl = Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Left, b.Bottom) - c), worldToView);
-        var br = Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Right, b.Bottom) - c), worldToView);
-        var tr = Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Right, b.Top) - c), worldToView);
-        var tl = Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Left, b.Top) - c), worldToView);
-
-        var right = MathF.Max(MathF.Max(bl.X, br.X), MathF.Max(tr.X, tl.X));
-        var top = MathF.Min(MathF.Min(bl.Y, br.Y), MathF.Min(tr.Y, tl.Y));
-
-        return new Vector2(right + 4f, top);
-    }
-
-    /// <summary>
-    ///     Draws a contact's text readout as a left-aligned stack starting at
-    ///         <paramref name="anchor"/> (the contact's upper-right corner): name,
-    ///         coordinates + range, memory age and the readout roster.
-    ///         <paramref name="intelOnly"/> draws only the roster, for a live contact
-    ///         whose real hull is on screen.
-    /// </summary>
-    private void KsDrawContactReadout(DrawingHandleScreen handle, Vector2 anchor, KsSensorContactState contact, Color color, TimeSpan curTime, bool intelOnly)
-    {
-        var line = anchor;
-
-        if (!intelOnly)
-        {
-            if (KsReadoutDetail >= KsHud.NameDetail)
-            {
-                handle.DrawString(_ksFont, line, _ksContactText.Name(contact), 0.7f, color);
-                line += new Vector2(0f, 11f);
-            }
-
-            if (KsReadoutDetail >= KsHud.PositionDetail)
-            {
-                handle.DrawString(_ksFont, line, _ksContactText.PositionAndRange(contact, curTime), 0.6f, color.WithAlpha(KsHud.ReadoutDetailAlpha));
-                line += new Vector2(0f, 10f);
-            }
-
-            if (!contact.Live && KsReadoutDetail >= KsHud.AgeDetail)
-            {
-                handle.DrawString(_ksFont, line, _ksContactText.LastSeen(contact, curTime), 0.6f, color.WithAlpha(KsHud.ReadoutDetailAlpha));
-                line += new Vector2(0f, 10f);
-            }
-        }
-
-        // The detail toggle is live between pushes, so its gate stays here.
-        if (_ksContactText.RosterLines(contact) is not { } roster)
-            return;
-
-        foreach (var (detail, hasValue, text) in roster)
-        {
-            if (KsReadoutDetail < detail)
-                continue;
-
-            var alpha = hasValue ? KsHud.ReadoutDetailAlpha : KsHud.ReadoutUnresolvedAlpha;
-            handle.DrawString(_ksFont, line, text, 0.6f, color.WithAlpha(alpha));
-            line += new Vector2(0f, 10f);
-        }
     }
 
     /// <summary>Hover tooltip attributing a contact to the sensors and ships that see it.</summary>
