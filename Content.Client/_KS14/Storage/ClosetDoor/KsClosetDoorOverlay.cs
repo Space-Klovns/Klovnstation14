@@ -57,7 +57,10 @@ public abstract partial class KsClosetDoorOverlay : Overlay
 
     private readonly KsShaderPool _snapUnshadedShaders;
 
-    private readonly KsClosetDoorOcclusionShaders? _occlusionShaders;
+    /// <summary>
+    ///     Null for a pass that doesn't hide doors behind other closets.
+    /// </summary>
+    protected readonly KsClosetDoorOcclusionShaders? OcclusionShaders;
 
     /// <summary>
     ///     The snapping shader drawn only outside the occlusion mask, for doors partly behind other closets.
@@ -77,7 +80,7 @@ public abstract partial class KsClosetDoorOverlay : Overlay
         _snapShaders = new KsShaderPool(snapShader);
         _snapUnshadedShaders = new KsShaderPool(snapUnshadedShader);
 
-        _occlusionShaders = occlusionShaders;
+        OcclusionShaders = occlusionShaders;
         if (occlusionShaders != null)
             _snapOccludedShaders = new KsShaderPool(occlusionShaders.SnapDraw);
     }
@@ -336,7 +339,7 @@ public abstract partial class KsClosetDoorOverlay : Overlay
 
         // Behind other closets the stencil-testing shaders are lit, so an unshaded layer is drawn with a negative
         //     colour, which tells any shader with the default wrapper to skip the light.
-        occluded &= _occlusionShaders != null;
+        occluded &= OcclusionShaders != null;
         var occludedColor = unshaded ? GetUnshadedColor(color) : color;
 
         if (PixelSnap)
@@ -353,7 +356,7 @@ public abstract partial class KsClosetDoorOverlay : Overlay
         }
 
         // The engine's own unshaded sprite layers are drawn the same way.
-        worldHandle.UseShader(occluded ? _occlusionShaders!.Draw : null);
+        worldHandle.UseShader(occluded ? OcclusionShaders!.Draw : null);
         worldHandle.DrawTextureRect(texture, quad, occludedColor);
         worldHandle.UseShader(null);
     }

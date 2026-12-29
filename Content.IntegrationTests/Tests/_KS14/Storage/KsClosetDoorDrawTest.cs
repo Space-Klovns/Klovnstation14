@@ -8,9 +8,11 @@ using System.Threading.Tasks;
 using Content.Client._KS14.Storage.ClosetDoor;
 using Content.IntegrationTests.Tests._KS14.Graphics;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.Storage.EntitySystems;
 using NUnit.Framework;
 using Robust.Client.Graphics;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
 using Robust.Shared.Map;
@@ -39,22 +41,26 @@ public sealed class KsClosetDoorDrawTest : InteractionTest
     private readonly ProtoId<ShaderPrototype> _occluderMask = "KsStencilMaskThirdBit";
     private readonly ProtoId<ShaderPrototype> _occluderClear = "KsStencilClearThirdBit";
 
-    private const string Door = "door";
+    private readonly ProtoId<ShaderPrototype> _occludedDraw = "KsStencilOutsideThirdBitDraw";
+
+    // The door drawn without a stencil shader: in whole sprite pixels, through an instance per draw, or with no shader.
+    private const string Door = "snapped door";
+    private const string PlainDoor = "plain door";
 
     /// <summary>
-    ///     The stages of a drawing, in order: the stencil shader's id, or <see cref="Door"/> for the door's own
-    ///         shaders, with repeats left out.
+    ///     The stages of a drawing, in order: the stencil shader's id, <see cref="PlainDoor"/> for no shader, or
+    ///         <see cref="Door"/> for any other, with repeats left out.
     /// </summary>
     private List<string> GetStages(KsRecordingWorldHandle handle)
     {
         ProtoId<ShaderPrototype>[] stencilShaders =
-            [_doorwayReset, _doorwayMask, _doorwayClear, _doorwayDraw, _occluderReset, _occluderMask, _occluderClear];
+            [_doorwayReset, _doorwayMask, _doorwayClear, _doorwayDraw, _occluderReset, _occluderMask, _occluderClear, _occludedDraw];
         var names = stencilShaders.ToDictionary(id => Client.ProtoMan.Index(id).Instance(), id => id.Id);
 
         var stages = new List<string>();
         foreach (var draw in handle.Draws)
         {
-            var stage = draw.Shader != null && names.TryGetValue(draw.Shader, out var name) ? name : Door;
+            var stage = draw.Shader == null ? PlainDoor : names.GetValueOrDefault(draw.Shader, Door);
             if (stages.LastOrDefault() != stage)
                 stages.Add(stage);
         }
@@ -131,11 +137,16 @@ public sealed class KsClosetDoorDrawTest : InteractionTest
         Assert.That(GetStages(alone), Is.EqualTo(new[] { Door }), "nothing is in front of it");
 
         await SpawnCloset(new Vector2(0f, 1f), open: false);
-        Assert.That(GetStages(await Record<KsClosetDoorBackOverlay>()), Is.EqualTo(new[] { Door }), "a closet higher on screen is behind it");
+        var behind = await Record<KsClosetDoorBackOverlay>();
+        Assert.That(GetStages(behind), Is.EqualTo(new[] { Door }), "a closet higher on screen is behind it");
+        Assert.That(behind.Draws[0].Shader, Is.SameAs(alone.Draws[0].Shader), "each frame reuses the instances of the last, or the next check of them says nothing");
 
         await SpawnCloset(new Vector2(0f, -1f), open: false);
         var covered = await Record<KsClosetDoorBackOverlay>();
         Assert.That(GetStages(covered), Is.EqualTo(new[] { _occluderReset.Id, _occluderMask.Id, Door, _occluderClear.Id }));
+
+        // Both snapping shaders are instances made as needed, so they are only known by which draw they were seen in.
+        Assert.That(covered.Draws.Select(draw => draw.Shader), Does.Not.Contain(alone.Draws[0].Shader), "the snapped door isn't masked");
 
         var mask = Client.ProtoMan.Index(_occluderMask).Instance();
         var clear = Client.ProtoMan.Index(_occluderClear).Instance();
@@ -144,6 +155,30 @@ public sealed class KsClosetDoorDrawTest : InteractionTest
             "what is cleared is not what was masked");
 
         Assert.That((await Record<KsClosetDoorFrontOverlay>()).Draws, Is.Empty, "an open door shows its back only");
+    }
+
+    [Test]
+    public async Task AnUnsnappedDoorIsDrawnOutsideTheClosetInFrontOfIt()
+    {
+        await SpawnCloset(Vector2.Zero, open: true);
+        await SetPixelSnap(false);
+        try
+        {
+            Assert.That(GetStages(await Record<KsClosetDoorBackOverlay>()), Is.EqualTo(new[] { PlainDoor }), "nothing is in front of it");
+
+            await SpawnCloset(new Vector2(0f, -1f), open: false);
+            Assert.That(GetStages(await Record<KsClosetDoorBackOverlay>()),
+                Is.EqualTo(new[] { _occluderReset.Id, _occluderMask.Id, _occludedDraw.Id, _occluderClear.Id }));
+        }
+        finally
+        {
+            await SetPixelSnap(KsCCVars.ClosetDoorPixelSnap.DefaultValue);
+        }
+    }
+
+    private async Task SetPixelSnap(bool pixelSnap)
+    {
+        await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>().SetCVar(KsCCVars.ClosetDoorPixelSnap, pixelSnap));
     }
 
     [Test]

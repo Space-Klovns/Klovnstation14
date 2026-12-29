@@ -171,7 +171,7 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
         if (state.EmitterCount > 0)
             AgeEmitters(state, frameTime);
 
-        if (!TryGetGround(state, transformComponent, out var gridUid) ||
+        if (!ResolveGround(state, transformComponent, out var gridUid) ||
             !TryTakeMovement(state, transformComponent, frameTime, out var elapsed))
             return;
 
@@ -218,7 +218,10 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     ///     The grid an entity stands on, if it stood in the same place last frame: on another map or parent it starts
     ///         afresh.
     /// </summary>
-    private bool TryGetGround(KsGroundEffectStateComponent state, TransformComponent transformComponent, out EntityUid gridUid)
+    /// <remarks>
+    ///     Notes the map and parent it is on now, and clears its emitters if the map changed.
+    /// </remarks>
+    private bool ResolveGround(KsGroundEffectStateComponent state, TransformComponent transformComponent, out EntityUid gridUid)
     {
         gridUid = transformComponent.GridUid ?? EntityUid.Invalid;
 

@@ -45,7 +45,6 @@ public sealed partial class KsClosetDoorBackOverlay(
     private static readonly Color DebugMaskColor = Color.Magenta.WithAlpha(0.35f);
     private static readonly Color DebugContentsColor = Color.Lime;
 
-    private readonly KsClosetDoorOcclusionShaders _occlusionShaders = occlusionShaders;
     private readonly HashSet<Entity<KsClosetDoorVisualsComponent>> _occluderCandidates = [];
     private readonly List<Occluder> _occluders = [];
 
@@ -156,7 +155,7 @@ public sealed partial class KsClosetDoorBackOverlay(
     private bool MaskOccluders(in DrawContext context, in DrawEntry entry, string? stateName)
     {
         _occluders.Clear();
-        if (!TryGetTexture(entry, stateName, out var doorTexture))
+        if (OcclusionShaders == null || !TryGetTexture(entry, stateName, out var doorTexture))
             return false;
 
         var doorMatrix = entry.BaseLayer.LocalMatrix * KsClosetDoorSystem.GetDoorTransform(entry.Door.Comp, entry.Angle) * entry.SpriteMatrix;
@@ -186,10 +185,10 @@ public sealed partial class KsClosetDoorBackOverlay(
             // The bit is cleared over the door first, as nothing can be assumed about the stencil here.
             if (_occluders.Count == 0)
             {
-                worldHandle.UseShader(_occlusionShaders.Reset);
+                worldHandle.UseShader(OcclusionShaders.Reset);
                 worldHandle.SetTransform(doorMatrix * context.SnappedWorldMatrix);
                 worldHandle.DrawTextureRect(doorTexture, doorQuad);
-                worldHandle.UseShader(_occlusionShaders.Mask);
+                worldHandle.UseShader(OcclusionShaders.Mask);
             }
 
             var occluder = new Occluder(spriteComponent,
@@ -223,8 +222,11 @@ public sealed partial class KsClosetDoorBackOverlay(
     /// </summary>
     private void ClearOccluders(in DrawContext context)
     {
+        if (OcclusionShaders == null)
+            return;
+
         var worldHandle = context.WorldHandle;
-        worldHandle.UseShader(_occlusionShaders.Clear);
+        worldHandle.UseShader(OcclusionShaders.Clear);
         foreach (var occluder in _occluders)
             DrawSpriteLayers(worldHandle, occluder.Sprite, context.EyeRotation, occluder.WorldRotation, occluder.WorldPosition, Color.White);
 
@@ -234,8 +236,8 @@ public sealed partial class KsClosetDoorBackOverlay(
 
     /// <summary>
     ///     Draws a sprite's layers where the engine's sprite renderer puts them, with whatever shader is in use and no
-    ///         layer shaders or post-shaders. Unshaded layers still draw unshaded, through a negative colour, so the shader in use needs the default
-    ///         wrapper.
+    ///         layer shaders or post-shaders. Unshaded layers still draw unshaded, through a negative colour, so the
+    ///         shader in use needs the default wrapper.
     /// </summary>
     private void DrawSpriteLayers(
         DrawingHandleWorld worldHandle,
