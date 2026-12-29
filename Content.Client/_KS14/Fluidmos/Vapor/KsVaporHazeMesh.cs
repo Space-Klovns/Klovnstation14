@@ -13,8 +13,8 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// <remarks>
 ///     A cell is the square between the middles of four tiles, drawn as four triangles around its own middle. Haze reaches
 ///         half a tile past its tiles, which is the middle of a wall. A cell with something airtight in it that holds haze
-///         back, or with a wall seen from behind, is drawn as its four quarters instead, each like a cell: see
-///         <see cref="KsHazeSplitCell"/> and <see cref="KsHazeCellSight"/>.
+///         back, or with a wall seen from behind, is drawn as the quarters its tiles take up of it instead, each as
+///         two triangles: see <see cref="KsHazeSplitCell"/> and <see cref="KsHazeCellSight"/>.
 /// </remarks>
 public sealed class KsVaporHazeMesh
 {
@@ -35,7 +35,7 @@ public sealed class KsVaporHazeMesh
     private bool _hasEdges;
     private KsHazeSight? _sight;
     private readonly KsHazeSplitCell _splitCell = new();
-    private readonly KsHazeCellSight _cellSight = new();
+    private readonly KsHazeCellSight _cellSight;
 
     private Box2i _tiles;
     private Box2i _visible;
@@ -59,6 +59,7 @@ public sealed class KsVaporHazeMesh
 
     public KsVaporHazeMesh()
     {
+        _cellSight = new KsHazeCellSight(_splitCell);
         for (var i = 0; i < Indices.Length; i++)
         {
             // Corner, next corner, middle, for each of the four sides.
@@ -240,7 +241,7 @@ public sealed class KsVaporHazeMesh
         _batchCells = 0;
         var columns = _tiles.Width - 1;
         var cells = columns * (_tiles.Height - 1);
-        for (; _nextCell < cells && _batchCells <= CellsPerBatch - KsHazeSplitCell.Tiles; _nextCell++)
+        for (; _nextCell < cells && _batchCells <= CellsPerBatch - 2 * KsHazeSplitCell.Tiles; _nextCell++)
         {
             var x = _tiles.Left + _nextCell % columns;
             var y = _tiles.Bottom + _nextCell / columns;
@@ -299,47 +300,56 @@ public sealed class KsVaporHazeMesh
         if ((first | second | third | fourth) == KsHazeEdges.None)
             return false;
 
-        var filled = Bit(first, KsHazeEdges.Full) | Bit(second, KsHazeEdges.Full) << 1 | Bit(third, KsHazeEdges.Full) << 2 | Bit(fourth, KsHazeEdges.Full) << 3;
-        var blockedNext = Bit(first, KsHazeEdges.East) | Bit(second, KsHazeEdges.North) << 1 | Bit(third, KsHazeEdges.West) << 2 | Bit(fourth, KsHazeEdges.South) << 3;
-        var blockedPrevious = Bit(first, KsHazeEdges.North) | Bit(second, KsHazeEdges.West) << 1 | Bit(third, KsHazeEdges.South) << 2 | Bit(fourth, KsHazeEdges.East) << 3;
-        _splitCell.Set(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], filled, blockedNext, blockedPrevious);
+        _splitCell.SetHaze(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above]);
+        _splitCell.SetEdges(first, second, third, fourth);
 
         // Both, as a cell can be split for either.
-        var hides = _cellSight.Look(_sight, corner, _splitCell);
+        var hides = _cellSight.Look(_sight, corner);
         if (!hides && !_splitCell.IsHeldBack())
             return false;
 
         _splitCell.Blend();
         return true;
-
-        static int Bit(KsHazeEdges edges, KsHazeEdges edge) => (edges & edge) != 0 ? 1 : 0;
     }
 
     /// <summary>
-    ///     The quarters of <see cref="_splitCell"/>. Two of the four triangles of each are flat and draw nothing.
+    ///     The quarters of <see cref="_splitCell"/>, each cut in half from the middle of its tile to that of the cell, as that is where a
+    ///         diagonal wall has its slanted face.
     /// </summary>
     private void AddSplitCell(Vector2 position, float maximumOpacity, Box2? uv)
     {
         for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
         {
-            var next = KsHazeSplitCell.Next(tile);
-            var previous = KsHazeSplitCell.Previous(tile);
-            var haze = _splitCell.Haze(tile);
-            var middle = Dimmed(_splitCell.Middle, _cellSight.Middle(tile));
-            var nextSide = Dimmed(_splitCell.Side(tile), _cellSight.Side(tile, tile));
-            var previousSide = Dimmed(_splitCell.Side(previous), _cellSight.Side(previous, tile));
-            if (!(haze.W + nextSide.W + previousSide.W + middle.W > 0f))
-                continue;
-
-            var vertex = _batchCells++ * VerticesPerCell;
-            Vertices[vertex] = Vertex(position, Corner(tile), haze, maximumOpacity, uv);
-            Vertices[vertex + 1] = Vertex(position, (Corner(tile) + Corner(next)) / 2f, nextSide, maximumOpacity, uv);
-            Vertices[vertex + 2] = Vertex(position, new Vector2(0.5f, 0.5f), middle, maximumOpacity, uv);
-            Vertices[vertex + 3] = Vertex(position, (Corner(tile) + Corner(previous)) / 2f, previousSide, maximumOpacity, uv);
-            Vertices[vertex + 4] = Vertices[vertex + 2];
+            AddHalfQuarter(position, tile, true, maximumOpacity, uv);
+            AddHalfQuarter(position, tile, false, maximumOpacity, uv);
         }
+    }
 
-        static Vector2 Corner(int tile) => KsHazeSplitCell.Offset(tile);
+    /// <summary>
+    ///     Three of its four triangles are flat and draw nothing.
+    /// </summary>
+    private void AddHalfQuarter(Vector2 position, int tile, bool towardsNext, float maximumOpacity, Box2? uv)
+    {
+        var other = towardsNext ? KsHazeSplitCell.Next(tile) : KsHazeSplitCell.Previous(tile);
+        var shares = _cellSight.Half(tile, towardsNext);
+        var haze = Dimmed(_splitCell.Haze(tile), shares.Center);
+        var side = Dimmed(_splitCell.Side(towardsNext ? tile : other), shares.Side);
+        var middle = Dimmed(_splitCell.Middle, shares.Middle);
+        if (!(haze.W + side.W + middle.W > 0f))
+            return;
+
+        Vector2 center = KsHazeSplitCell.Offset(tile);
+        var centerVertex = Vertex(position, center, haze, maximumOpacity, uv);
+        var sideVertex = Vertex(position, (center + KsHazeSplitCell.Offset(other)) / 2f, side, maximumOpacity, uv);
+        var middleVertex = Vertex(position, new Vector2(0.5f, 0.5f), middle, maximumOpacity, uv);
+
+        var vertex = _batchCells++ * VerticesPerCell;
+        Vertices[vertex] = towardsNext ? centerVertex : sideVertex;
+        Vertices[vertex + 1] = towardsNext ? sideVertex : centerVertex;
+        Vertices[vertex + 2] = middleVertex;
+        Vertices[vertex + 3] = middleVertex;
+        Vertices[vertex + 4] = middleVertex;
+        return;
 
         static Vector4 Dimmed(Vector4 haze, float share) => haze with { W = haze.W * share };
     }

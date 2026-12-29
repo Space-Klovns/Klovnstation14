@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Atmos.HazeSight;
+using Content.Client._KS14.Fluidmos.Vapor;
+using Content.Client.Atmos.Overlays;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.Doors.Systems;
+using Content.Shared.Atmos;
 using Robust.Client.Graphics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
@@ -17,7 +20,7 @@ using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Compone
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
 /// <summary>
-///     Whoever has field of view can't tell from the back of a wall that there is haze behind it. <see cref="KsHazeEdgeMeshTests"/>
+///     Whoever has field of view can't tell from the back of a wall that there is haze behind it. <see cref="KsHazeSightMeshTests"/>
 ///         has every side and corner of it.
 /// </summary>
 [TestOf(typeof(KsHazeSightSystem))]
@@ -26,6 +29,8 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     private static readonly EntProtoId Wall = "WallSolid";
     private static readonly EntProtoId Window = "Window";
     private static readonly EntProtoId Door = "Airlock";
+    private static readonly EntProtoId GlassDoor = "AirlockGlass";
+    private static readonly EntProtoId DiagonalWall = "WallSolidDiagonal";
 
     private static readonly Direction[] Directions = [Direction.North, Direction.East, Direction.South, Direction.West];
 
@@ -36,12 +41,18 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     private const float Outside = 5f;
 
     /// <param name="distance">Tiles from the middle of the room.</param>
-    private async Task<Eye> CreateEye(GridEntity room, float distance, Vector2i direction)
+    private Task<Eye> CreateEye(GridEntity room, float distance, Vector2i direction)
+    {
+        return CreateEye(room, (Vector2)direction * distance);
+    }
+
+    /// <param name="offset">Tiles from the middle of the room.</param>
+    private async Task<Eye> CreateEye(GridEntity room, Vector2 offset)
     {
         var eye = new Eye();
         await Pair.Client.WaitPost(() =>
         {
-            var place = (Vector2)Middle + new Vector2(0.5f, 0.5f) + (Vector2)direction * distance;
+            var place = Middle + new Vector2(0.5f, 0.5f) + offset;
             eye.Position = Pair.Client.System<SharedTransformSystem>().ToMapCoordinates(new EntityCoordinates(Pair.ToClientUid(room.Owner), place));
         });
         return eye;
@@ -139,14 +150,107 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
         bool IsHidden() => Pair.Client.System<KsHazeSightSystem>().Get(eye, gridUid) != null;
     }
 
+    /// <summary>
+    ///     A room with a real diagonal wall in every corner, and other walls behind those or nothing at all. Seen from its solid side, there is no
+    ///         haze on the solid half of it, nor on the walls behind.
+    /// </summary>
     [Test]
-    public async Task HazeOnAWindowShowsFromBothSides()
+    public async Task HazeOnADiagonalWallShowsOnlyFromItsOpenSide([Values(0, 37)] int degrees, [Values] bool wallsBehind)
+    {
+        // By how far a wall is turned, which has its solid corner in the south-east if it isn't.
+        Vector2i[] corners = [new(1, -1), new(1, 1), new(-1, 1), new(-1, -1)];
+        var room = await CreateSeenRoom();
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var turns = 0; turns < corners.Length; turns++)
+            {
+                var corner = corners[turns];
+                var tile = Middle + corner * 2;
+                Spawn(room, DiagonalWall, tile, Angle.FromDegrees(90 * turns));
+                foreach (var behind in new[] { tile + new Vector2i(corner.X, 0), tile + new Vector2i(0, corner.Y), tile + corner })
+                {
+                    foreach (var wallUid in Maps.GetAnchoredEntities(room.Owner, room.Comp3, behind).ToArray())
+                    {
+                        Pair.Server.EntMan.DeleteEntity(wallUid);
+                    }
+
+                    if (wallsBehind)
+                        Spawn(room, Wall, behind);
+                }
+            }
+        });
+        await AddUnits(room, Middle, Red, 500f, 300);
+        await Pair.Server.WaitPost(() =>
+        {
+            Pair.Server.System<SharedTransformSystem>().SetWorldPositionRotation(room.Owner, new Vector2(degrees / 10f, 0f), Angle.FromDegrees(degrees));
+        });
+        await RunHaze();
+        foreach (var corner in corners)
+        {
+            var solid = (Vector2)corner * 2.15f;
+            var open = (Vector2)corner * 1.85f;
+            var allSolid = await OpacityAt(room, solid, eye: null);
+            var allOpen = await OpacityAt(room, open, eye: null);
+            Assert.That(allSolid, Is.GreaterThan(0f), $"precondition: there is no haze on the wall at {corner}");
+            var outside = await CreateEye(room, (Vector2)corner * 5f);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await OpacityAt(room, solid, await CreateEye(room, Vector2.Zero)), Is.EqualTo(allSolid), $"The wall at {corner} has less haze from inside.");
+                Assert.That(await OpacityAt(room, solid, outside), Is.Zero, $"Haze shows on the solid half of the wall at {corner}.");
+                Assert.That(await OpacityAt(room, open, outside), Is.EqualTo(allOpen).Within(0.0001f), $"Haze is gone from the open half of the wall at {corner}.");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     What is really drawn goes by the eye of the viewport it is drawn in, whatever the player's own is.
+    /// </summary>
+    [Test]
+    public async Task OverlaysHideHazeFromTheEyeOfTheViewport([Values] bool visibleGas)
+    {
+        var direction = Vector2i.Up;
+        var (room, _) = await CreateHazyRoom(Wall, Direction.North);
+        if (visibleGas)
+        {
+            await Pair.Server.WaitPost(() =>
+            {
+                Air(room, Middle).AdjustMoles(Gas.Plasma, 5000f);
+                Cycle(room, 50);
+            });
+            await RunHaze();
+            await RunHaze();
+        }
+
+        var inside = await CreateEye(room, 0f, direction);
+        var outside = await CreateEye(room, Outside, direction);
+        var all = await Drawn(inside);
+        Assert.That(all, Is.GreaterThan(0f), "Nothing is drawn on the wall from inside.");
+        Assert.That(await Drawn(outside), Is.Zero, "Haze is drawn on the back of the wall.");
+        outside.DrawFov = false;
+        Assert.That(await Drawn(outside), Is.EqualTo(all), "Haze is hidden from an eye that sees through walls.");
+
+        async Task<float> Drawn(IEye eye)
+        {
+            var opacity = 0f;
+            await Pair.Client.WaitPost(() =>
+            {
+                var overlayManager = Pair.Client.ResolveDependency<IOverlayManager>();
+                Overlay overlay = visibleGas ? overlayManager.GetOverlay<GasTileVisibleGasOverlay>() : overlayManager.GetOverlay<KsVaporHazeOverlay>();
+                var point = MiddlePoint((Vector2)direction * OnWall);
+                opacity = KsHazeTriangles.At(KsRecordingWorldHandle.Draw(Pair.Client, overlay, eye), point.X, point.Y).W;
+            });
+            return opacity;
+        }
+    }
+
+    [Test]
+    public async Task HazeShowsFromBothSidesOfWhatOneSeesThrough([Values] bool door)
     {
         var direction = Vector2i.Right;
-        var (room, _) = await CreateHazyRoom(Window, Direction.East);
+        var (room, _) = await CreateHazyRoom(door ? GlassDoor : Window, Direction.East);
         var all = await OpacityAt(room, OnWall, direction);
-        Assert.That(all, Is.GreaterThan(0f), "precondition: there is no haze on the window");
-        Assert.That(await OpacityAt(room, OnWall, direction, await CreateEye(room, Outside, direction)), Is.EqualTo(all), "Haze doesn't show through a window.");
+        Assert.That(all, Is.GreaterThan(0f), "precondition: there is no haze on it");
+        Assert.That(await OpacityAt(room, OnWall, direction, await CreateEye(room, Outside, direction)), Is.EqualTo(all), "Haze doesn't show from behind.");
     }
 
     [Test]
@@ -164,7 +268,7 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     }
 
     /// <summary>
-    ///     Looks up what is on a tile, unlike in <see cref="KsHazeEdgeMeshTests"/>.
+    ///     Looks up what is on a tile, unlike in <see cref="KsHazeSightMeshTests"/>.
     /// </summary>
     [Test]
     public async Task LookingFromBehindAllocatesNothing()

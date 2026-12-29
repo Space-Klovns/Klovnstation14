@@ -18,20 +18,16 @@ public sealed partial class GasTileOverlaySystem
     private readonly KsGasHaze _ksHaze = new();
     private bool _ksGasHaze;
 
-    /// <summary>
-    ///     The eye of the viewport that gas is about to be drawn in.
-    /// </summary>
-    public IEye? KsHazeEye;
-
     /// <param name="view">What is on screen, in the grid's tiles.</param>
+    /// <param name="eye">Of the viewport it is drawn in.</param>
     /// <returns>False when gas is to be drawn tile by tile instead.</returns>
-    public bool KsTryDrawAsHaze(DrawingHandleWorld handle, Entity<GasTileOverlayComponent> grid, Box2 view, Texture[][] frames, int[] frameCounter)
+    public bool KsTryDrawAsHaze(DrawingHandleWorld handle, Entity<GasTileOverlayComponent> grid, Box2 view, Texture[][] frames, int[] frameCounter, IEye? eye)
     {
         if (!_ksGasHaze)
             return false;
 
         var edges = _ksHazeEdgesQuery.CompOrNull(grid.Owner)?.Chunks;
-        var sight = _ksHazeSightSystem.Get(KsHazeEye, grid.Owner);
+        var sight = _ksHazeSightSystem.Get(eye, grid.Owner);
         for (var gas = 0; gas < frames.Length; gas++)
         {
             _ksHaze.Begin(view);

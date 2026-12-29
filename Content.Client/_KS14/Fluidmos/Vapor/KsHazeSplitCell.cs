@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.Atmos.HazeEdges;
 
 namespace Content.Client._KS14.Fluidmos.Vapor;
 
@@ -20,8 +21,21 @@ public sealed class KsHazeSplitCell
 
     private readonly Vector4[] _haze = new Vector4[Tiles];
     private readonly Vector4[] _sides = new Vector4[Tiles];
+    private readonly KsHazeEdges[] _edges = new KsHazeEdges[Tiles];
+
+    /// <summary>
+    ///     A bit for each tile that is filled.
+    /// </summary>
     private int _filled;
+
+    /// <summary>
+    ///     A bit for each tile with something thin on its own side facing the next one.
+    /// </summary>
     private int _blockedNext;
+
+    /// <summary>
+    ///     The same, for the previous one.
+    /// </summary>
     private int _blockedPrevious;
 
     /// <summary>
@@ -29,18 +43,31 @@ public sealed class KsHazeSplitCell
     /// </summary>
     public Vector4 Middle { get; private set; }
 
-    /// <param name="filled">A bit for each tile that is filled.</param>
-    /// <param name="blockedNext">A bit for each tile with something thin on its own side facing the next one.</param>
-    /// <param name="blockedPrevious">The same, for the previous one.</param>
-    public void Set(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, int filled, int blockedNext, int blockedPrevious)
+    public void SetHaze(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth)
     {
         _haze[0] = first;
         _haze[1] = second;
         _haze[2] = third;
         _haze[3] = fourth;
-        _filled = filled;
-        _blockedNext = blockedNext;
-        _blockedPrevious = blockedPrevious;
+    }
+
+    public void SetEdges(KsHazeEdges first, KsHazeEdges second, KsHazeEdges third, KsHazeEdges fourth)
+    {
+        _edges[0] = first;
+        _edges[1] = second;
+        _edges[2] = third;
+        _edges[3] = fourth;
+        _filled = Bits(KsHazeEdges.Full, KsHazeEdges.Full, KsHazeEdges.Full, KsHazeEdges.Full);
+        _blockedNext = Bits(KsHazeEdges.East, KsHazeEdges.North, KsHazeEdges.West, KsHazeEdges.South);
+        _blockedPrevious = Bits(KsHazeEdges.North, KsHazeEdges.West, KsHazeEdges.South, KsHazeEdges.East);
+    }
+
+    /// <returns>A bit for each tile that has the edge given for it.</returns>
+    private int Bits(KsHazeEdges first, KsHazeEdges second, KsHazeEdges third, KsHazeEdges fourth)
+    {
+        return Bit(0, first) | Bit(1, second) | Bit(2, third) | Bit(3, fourth);
+
+        int Bit(int tile, KsHazeEdges edge) => (_edges[tile] & edge) != 0 ? 1 << tile : 0;
     }
 
     /// <summary>
@@ -62,6 +89,14 @@ public sealed class KsHazeSplitCell
     }
 
     /// <summary>
+    ///     The tile diagonal to this one.
+    /// </summary>
+    public static int Opposite(int tile)
+    {
+        return (tile + 2) % Tiles;
+    }
+
+    /// <summary>
     ///     The haze in the middle of a tile.
     /// </summary>
     public Vector4 Haze(int tile)
@@ -77,11 +112,25 @@ public sealed class KsHazeSplitCell
         return _sides[tile];
     }
 
-    public bool HasFilled => _filled != 0;
+    public bool HasHaze => _haze[0].W > 0f || _haze[1].W > 0f || _haze[2].W > 0f || _haze[3].W > 0f;
+
+    public KsHazeEdges Edges(int tile)
+    {
+        return _edges[tile];
+    }
 
     public bool IsFilled(int tile)
     {
         return (_filled >> tile & 1) != 0;
+    }
+
+    /// <summary>
+    ///     Whether something thin is on a tile's own side facing one beside it.
+    /// </summary>
+    public bool IsBlocked(int tile, int other)
+    {
+        var blocked = other == Next(tile) ? _blockedNext : _blockedPrevious;
+        return (blocked >> tile & 1) != 0;
     }
 
     /// <summary>
@@ -188,10 +237,6 @@ public sealed class KsHazeSplitCell
     /// </summary>
     private bool Passes(int tile, int other)
     {
-        if (IsFilled(other))
-            return true;
-
-        var blocked = other == Next(tile) ? _blockedNext : _blockedPrevious;
-        return !IsFilled(tile) && (blocked >> tile & 1) == 0;
+        return IsFilled(other) || !IsFilled(tile) && !IsBlocked(tile, other);
     }
 }

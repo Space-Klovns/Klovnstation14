@@ -24,12 +24,27 @@ public readonly record struct KsHazeSight(Vector2 Position, Entity<MapGridCompon
         return MathF.Min(Share(source.X, tile.X, Position.X), Share(source.Y, tile.Y, Position.Y));
     }
 
+    /// <summary>
+    ///     How much shows of what is behind the slanted face of a diagonal wall.
+    /// </summary>
+    /// <param name="solidCorner">The corner the wall fills, seen from the middle of the tile: 1 or -1 on both axes.</param>
+    public float SlantShare(Vector2i tile, Vector2 solidCorner)
+    {
+        var middle = tile + new Vector2(0.5f, 0.5f);
+        return Ramp(Vector2.Dot(middle - Position, solidCorner) / solidCorner.Length());
+    }
+
     private static float Share(int source, int tile, float position)
     {
         if (source == tile)
             return 1f;
 
-        var inFront = tile > source ? tile - position : position - source;
+        return Ramp(tile > source ? tile - position : position - source);
+    }
+
+    /// <param name="inFront">Tiles in front of the wall.</param>
+    private static float Ramp(float inFront)
+    {
         return Math.Clamp(inFront / RampTiles, 0f, 1f);
     }
 }

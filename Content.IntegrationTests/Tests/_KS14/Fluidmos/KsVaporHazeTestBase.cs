@@ -104,7 +104,13 @@ public abstract class KsVaporHazeTestBase : KsTileVaporTestBase
     ///     How thick haze is on the client, tiles away from the middle of the middle tile.
     /// </summary>
     /// <param name="eye">Whoever sees it, or null to see all there is.</param>
-    protected async Task<float> OpacityAt(GridEntity room, float distance, Vector2i direction, IEye? eye = null)
+    protected Task<float> OpacityAt(GridEntity room, float distance, Vector2i direction, IEye? eye = null)
+    {
+        return OpacityAt(room, (Vector2)direction * distance, eye);
+    }
+
+    /// <param name="offset">Tiles from the middle of the middle tile.</param>
+    protected async Task<float> OpacityAt(GridEntity room, Vector2 offset, IEye? eye)
     {
         var opacity = 0f;
         await Pair.Client.WaitPost(() =>
@@ -114,10 +120,16 @@ public abstract class KsVaporHazeTestBase : KsTileVaporTestBase
                 Pair.Client.EntMan.GetComponent<KsVaporHazeFadeComponent>(gridUid).Chunks,
                 Pair.Client.EntMan.GetComponentOrNull<KsHazeEdgesComponent>(gridUid)?.Chunks,
                 sight: Pair.Client.System<KsHazeSightSystem>().Get(eye, gridUid));
-            var point = (Vector2)Middle + new Vector2(0.51f, 0.52f) + (Vector2)direction * distance;
+            var point = MiddlePoint(offset);
             opacity = KsHazeTriangles.At(vertices, point.X, point.Y).W;
         });
         return opacity;
+    }
+
+    /// <returns>Where that is on the grid, off any line the triangles are cut along.</returns>
+    protected static Vector2 MiddlePoint(Vector2 offset)
+    {
+        return Middle + new Vector2(0.51f, 0.52f) + offset;
     }
 
     protected EntityUid Spawn(GridEntity grid, EntProtoId prototype, Vector2i tile, Angle angle = default)
