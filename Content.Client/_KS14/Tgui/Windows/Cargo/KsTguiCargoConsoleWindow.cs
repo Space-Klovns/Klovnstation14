@@ -83,14 +83,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
     private readonly BoxContainer _checkoutPage;
     private readonly BoxContainer _checkoutBox;
 
-    private readonly BoxContainer _fundsPage;
-    private readonly Label _transferLimitLabel;
-    private readonly Label _unlimitedLabel;
-    private readonly OptionButton _actionOptions;
-    private readonly KsTguiNumberInput _transferSpinBox;
-    private readonly KsTguiButton _accountActionButton;
-    private readonly KsTguiButton _limitToggleButton;
-
+    private readonly KsTguiCargoFundsPage _fundsPage;
     private readonly KsTguiCargoOrderModal _orderWindow;
 
     public List<ProtoId<CargoProductPrototype>> ProductCatalogue = new();
@@ -226,57 +219,9 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         root.AddChild(_checkoutPage);
 
         // Funds
-        _fundsPage = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true, Visible = false };
-        var fundsSection = new KsTguiSection { Fill = true, Scrollable = true };
-        var fundsList = new KsTguiLabeledList();
-
-        _transferLimitLabel = new Label();
-        _unlimitedLabel = new Label
-        {
-            Text = Loc.GetString("ks-tgui-cargo-unlimited"),
-            FontColorOverride = KsTguiCargoColors.Gold,
-            Visible = false,
-            Margin = new Thickness(8f, 0f, 0f, 0f),
-        };
-        var limitItem = fundsList.AddItem(Loc.GetString("ks-tgui-cargo-transfer-limit"));
-        limitItem.AddChild(_transferLimitLabel);
-        limitItem.AddChild(_unlimitedLabel);
-
-        _actionOptions = new OptionButton { HorizontalExpand = true };
-        _actionOptions.OnItemSelected += args => _actionOptions.SelectId(args.Id);
-        fundsList.AddItem(Loc.GetString("ks-tgui-cargo-account-action")).AddChild(_actionOptions);
-
-        _transferSpinBox = new KsTguiNumberInput { Format = "0", WidthPixels = 75f, MinValue = 0f };
-        _transferSpinBox.SetValue(10f);
-        fundsList.AddItem(Loc.GetString("ks-tgui-cargo-amount")).AddChild(_transferSpinBox);
-        fundsSection.AddChild(fundsList);
-
-        _accountActionButton = new KsTguiButton
-        {
-            Text = Loc.GetString("cargo-console-menu-account-action-button"),
-            Icon = KsTguiIcons.Check,
-            Color = KsTguiColor.Green,
-            Fluid = true,
-            Margin = new Thickness(0f, 6f, 0f, 0f),
-        };
-        _accountActionButton.OnPressed += _ =>
-        {
-            var account = SelectedAccount();
-            OnAccountAction?.Invoke(account, (int)_transferSpinBox.Value);
-        };
-        fundsSection.AddChild(_accountActionButton);
-
-        _limitToggleButton = new KsTguiButton
-        {
-            Text = Loc.GetString("cargo-console-menu-toggle-account-lock-button"),
-            Icon = KsTguiIcons.Lock,
-            Fluid = true,
-            Margin = new Thickness(0f, 6f, 0f, 0f),
-        };
-        _limitToggleButton.OnPressed += _ => OnToggleUnboundedLimit?.Invoke();
-        fundsSection.AddChild(_limitToggleButton);
-
-        _fundsPage.AddChild(fundsSection);
+        _fundsPage = new KsTguiCargoFundsPage(protoManager) { Visible = false };
+        _fundsPage.OnAccountAction += (account, amount) => OnAccountAction?.Invoke(account, amount);
+        _fundsPage.OnToggleLimit += () => OnToggleUnboundedLimit?.Invoke();
         root.AddChild(_fundsPage);
 
         // The order form is a modal over the whole window: the host stacks it on the page.
@@ -286,17 +231,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         ContentsContainer.AddChild(host);
 
         SelectPage(Page.Catalog);
-    }
-
-    /// <summary>
-    ///     The account picked in the action list; null for a withdrawal, which has none.
-    /// </summary>
-    private ProtoId<CargoAccountPrototype>? SelectedAccount()
-    {
-        if (_actionOptions.ItemCount == 0)
-            return null;
-
-        return (ProtoId<CargoAccountPrototype>?)_actionOptions.SelectedMetadata;
     }
 
     private void SelectPage(Page page)
@@ -377,7 +311,9 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         PopulateCategories();
         PopulateProducts();
         PopulateOrders();
-        PopulateAccountActions();
+
+        if (_bankQuery.TryComp(_station, out var bank) && _orderConsoleQuery.TryComp(_owner, out var console))
+            _fundsPage.PopulateActions(bank, console);
     }
 
     private void PopulateCategories()
@@ -552,38 +488,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         _checkoutBox.AddChild(table);
     }
 
-    private void PopulateAccountActions()
-    {
-        if (!_bankQuery.TryComp(_station, out var bank) ||
-            !_orderConsoleQuery.TryComp(_owner, out var console))
-            return;
-
-        var selectedAccount = SelectedAccount();
-        var selectedId = _actionOptions.SelectedId;
-
-        var i = 0;
-        _actionOptions.Clear();
-        _actionOptions.AddItem(Loc.GetString("cargo-console-menu-account-action-option-withdraw"), i);
-        _actionOptions.SetItemMetadata(i, null!);
-        i++;
-        foreach (var account in bank.Accounts.Keys)
-        {
-            if (account == console.Account)
-                continue;
-
-            var accountProto = _protoManager.Index(account);
-            _actionOptions.AddItem(Loc.GetString("cargo-console-menu-account-action-option-transfer", ("code", Loc.GetString(accountProto.Code))), i);
-            _actionOptions.SetItemMetadata(i, account);
-            i++;
-        }
-
-        // Keep the player's choice across the state updates that rebuild the list.
-        if (selectedId > 0 && selectedId < i && Equals(_actionOptions.GetItemMetadata(selectedId), (object?)selectedAccount))
-            _actionOptions.SelectId(selectedId);
-        else
-            _actionOptions.SelectId(0);
-    }
-
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
@@ -596,13 +500,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
 
         var balance = _cargoSystem.GetBalanceFromAccount((_station.Value, bankAccount), orderConsole.Account);
         _balanceLabel.Value = (float)balance;
-        _transferLimitLabel.Text = Loc.GetString("ks-tgui-cargo-transfer-limit-value", ("limit", (int)(balance * orderConsole.TransferLimit)));
-
-        _unlimitedLabel.Visible = orderConsole.TransferUnbounded;
-        _transferSpinBox.MaxValue = (int)(orderConsole.TransferLimit * balance);
-        _accountActionButton.Disabled = _transferSpinBox.Value <= 0 ||
-                                        _transferSpinBox.Value > bankAccount.Accounts[orderConsole.Account] * orderConsole.TransferLimit ||
-                                        _timing.CurTime < orderConsole.NextAccountActionTime;
+        _fundsPage.Refresh(balance, orderConsole, _timing.CurTime);
 
         // A slip printer has no requests to approve and no orders to wait on.
         var printSlip = orderConsole.Mode == CargoOrderConsoleMode.PrintSlip;
