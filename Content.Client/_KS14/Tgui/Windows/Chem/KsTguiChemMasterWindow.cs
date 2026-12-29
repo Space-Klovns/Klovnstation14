@@ -33,19 +33,9 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     private readonly KsTguiSection _inputSection;
     private readonly KsTguiSection _bufferSection;
     private readonly KsTguiSection _outputSection;
-    private readonly BoxContainer _inputInfo;
-    private readonly BoxContainer _bufferInfo;
-    private readonly BoxContainer _outputInfo;
-    private readonly KsTguiAnimatedNumber _bufferListVolume = MakeVolume();
-    private readonly KsTguiAnimatedNumber _inputVolume = MakeVolume();
-    private readonly KsTguiAnimatedNumber _outputVolume = MakeVolume();
-
-    private bool _firstStateShown;
-
-    // Each list's reagent rows are rebuilt on every state, and their amounts outlive them.
-    private readonly KsTguiAnimatedNumberPool<(string Name, ReagentId Reagent)> _inputNumbers = new(MakeRowVolume);
-    private readonly KsTguiAnimatedNumberPool<(string Name, ReagentId Reagent)> _outputNumbers = new(MakeRowVolume);
-    private readonly KsTguiAnimatedNumberPool<(string Name, ReagentId Reagent)> _bufferNumbers = new(MakeRowVolume);
+    private readonly KsTguiReagentList _inputList = new();
+    private readonly KsTguiReagentList _bufferList = new();
+    private readonly KsTguiReagentList _outputList = new();
     private readonly KsTguiButton _sortButton;
 
     public event Action<ItemSlotButtonPressedEvent>? OnInputEjectPressed;
@@ -95,7 +85,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         ValveButton.OnPressed += _ => OnToggleValveButtonPressed?.Invoke();
         InputEjectButton = new KsTguiItemSlotButton { SlotId = SharedChemMaster.InputSlotName };
         InputEjectButton.SlotPressed += message => OnInputEjectPressed?.Invoke(message);
-        _inputInfo = MakeInfoBox();
         _inputSection = new KsTguiSection
         {
             Title = Loc.GetString("ks-tgui-chem-input-container"),
@@ -114,7 +103,8 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         _inputLabelRow = MakeRow(_inputLabelEdit, relabelButton);
         _inputLabelRow.Margin = new Thickness(0f, 0f, 0f, 4f);
         _inputSection.AddChild(_inputLabelRow);
-        _inputSection.AddChild(_inputInfo);
+        _inputList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, false);
+        _inputSection.AddChild(_inputList);
 
         // Buffer.
         _sortButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-sort-type-none"), Icon = KsTguiIcons.Exchange };
@@ -123,24 +113,23 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         BufferTransferButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Transfer);
         BufferDiscardButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-discard-button"), Icon = KsTguiIcons.Trash };
         BufferDiscardButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Discard);
-        _bufferInfo = MakeInfoBox();
         _bufferSection = new KsTguiSection
         {
             Title = Loc.GetString("chem-master-window-buffer-text"),
             Buttons = MakeRow(_sortButton, BufferTransferButton, BufferDiscardButton),
         };
-        _bufferSection.AddChild(_bufferInfo);
+        _bufferList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, true);
+        _bufferSection.AddChild(_bufferList);
 
         // Output container.
         OutputEjectButton = new KsTguiItemSlotButton { SlotId = SharedChemMaster.OutputSlotName };
         OutputEjectButton.SlotPressed += message => OnOutputEjectPressed?.Invoke(message);
-        _outputInfo = MakeInfoBox();
         _outputSection = new KsTguiSection
         {
             Title = Loc.GetString("ks-tgui-chem-output-container"),
             Buttons = OutputEjectButton,
         };
-        _outputSection.AddChild(_outputInfo);
+        _outputSection.AddChild(_outputList);
 
         // Packaging.
         OutputBufferDraw = new KsTguiButton { Text = Loc.GetString("chem-master-output-buffer-draw") };
@@ -262,37 +251,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         return new Label { Text = Loc.GetString(key), StyleClasses = { StyleClass.LabelWeak }, Margin = new Thickness(5f, 0f, 3f, 0f) };
     }
 
-    /// <summary>
-    ///     A volume that eases to its new value, as tgui's <c>AnimatedNumber</c> in the container headers.
-    /// </summary>
-    private static KsTguiAnimatedNumber MakeVolume()
-    {
-        return new KsTguiAnimatedNumber { StyleClasses = { StyleClass.LabelWeak } };
-    }
-
-    /// <summary>
-    ///     Where a volume seen for the first time starts. tgui starts them all from 0 (<c>initial={0}</c>), which counts every
-    ///         one up each time the window opens, so that is kept for what arrives while it is open.
-    /// </summary>
-    private float? NewVolumeStart => _firstStateShown ? 0f : null;
-
-    private static KsTguiAnimatedNumber MakeRowVolume()
-    {
-        var number = MakeVolume();
-        number.Format = displayed => $"{Units(displayed)}u";
-        return number;
-    }
-
-    private static string Units(float volume)
-    {
-        return volume.ToString("0.##");
-    }
-
-    private static BoxContainer MakeInfoBox()
-    {
-        return new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, HorizontalExpand = true };
-    }
-
     private static BoxContainer MakeRow(params Control[] children)
     {
         var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
@@ -352,7 +310,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         ValveButton.Selected = state.ValveOpen;
 
         UpdateDosageFields(state);
-        _firstStateShown = true;
     }
 
     private void UpdateDosageFields(ChemMasterBoundUserInterfaceState state)
@@ -415,8 +372,9 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         BufferTransferButton.Selected = state.Mode == ChemMasterMode.Transfer;
         BufferDiscardButton.Color = state.Mode == ChemMasterMode.Discard ? KsTguiColor.Red : KsTguiColor.Default;
 
-        BuildContainerUi(_inputInfo, state.InputContainerInfo, addReagentButtons: true, _inputVolume, _inputNumbers);
-        BuildContainerUi(_outputInfo, state.OutputContainerInfo, addReagentButtons: false, _outputVolume, _outputNumbers);
+        ShowContainer(_inputList, state.InputContainerInfo, canMove: true);
+        ShowContainer(_outputList, state.OutputContainerInfo, canMove: false);
+        ShowBuffer(state);
 
         _sortButton.Text = state.SortingType switch
         {
@@ -428,165 +386,53 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
         OutputBufferDraw.Selected = state.DrawSource == ChemMasterDrawSource.Internal;
         OutputBeakerDraw.Selected = state.DrawSource == ChemMasterDrawSource.External;
-
-        BuildBufferUi(state);
     }
 
-    private void BuildBufferUi(ChemMasterBoundUserInterfaceState state)
+    private void ShowBuffer(ChemMasterBoundUserInterfaceState state)
     {
-        _bufferInfo.RemoveAllChildren();
-
         if (!state.BufferReagents.Any())
         {
-            _bufferInfo.AddChild(new Label { Text = Loc.GetString("chem-master-window-buffer-empty-text") });
-            _bufferNumbers.Sweep();
-            _bufferListVolume.ShowText(string.Empty); // the next amount starts over, not from the one that left
+            _bufferList.ShowEmpty(Loc.GetString("chem-master-window-buffer-empty-text"));
             return;
         }
 
-        var volumeRow = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
-        volumeRow.AddChild(new Label { Text = $"{Loc.GetString("chem-master-window-buffer-label")} " });
-        _bufferListVolume.Initial = NewVolumeStart;
-        _bufferListVolume.Format = displayed => $"{Units(displayed)}u";
-        _bufferListVolume.Value = (float)(state.BufferCurrentVolume ?? FixedPoint2.Zero);
-        _bufferListVolume.Orphan();
-        volumeRow.AddChild(_bufferListVolume);
-        _bufferInfo.AddChild(volumeRow);
-
-        var reagentList = new List<(ReagentId ReagentId, string Name, Color Color, FixedPoint2 Quantity)>();
-        foreach (var (reagent, quantity) in state.BufferReagents)
+        var rows = state.BufferReagents.Select(ToRow);
+        rows = state.SortingType switch
         {
-            _prototypeManager.TryIndex(reagent.Prototype, out ReagentPrototype? prototype);
-            var name = prototype?.LocalizedName ?? Loc.GetString("chem-master-window-unknown-reagent-text");
-            reagentList.Add((reagent, name, prototype?.SubstanceColor ?? default(Color), quantity));
-        }
-
-        switch (state.SortingType)
-        {
-            case ChemMasterSortingType.Alphabetical:
-                reagentList = reagentList.OrderBy(x => x.Name).ToList();
-                break;
-            case ChemMasterSortingType.Quantity:
-                reagentList = reagentList.OrderByDescending(x => x.Quantity).ToList();
-                break;
-            case ChemMasterSortingType.Latest:
-                reagentList = Enumerable.Reverse(reagentList).ToList();
-                break;
-        }
-
-        foreach (var reagent in reagentList)
-        {
-            _bufferInfo.AddChild(BuildReagentRow(reagent.Color, reagent.Name, reagent.ReagentId, reagent.Quantity, true, true, _bufferNumbers));
-        }
-
-        _bufferNumbers.Sweep();
-    }
-
-    private void BuildContainerUi(
-        BoxContainer control,
-        ContainerInfo? info,
-        bool addReagentButtons,
-        KsTguiAnimatedNumber volume,
-        KsTguiAnimatedNumberPool<(string Name, ReagentId Reagent)> rowNumbers)
-    {
-        control.RemoveAllChildren();
-
-        if (info is null)
-        {
-            control.AddChild(new Label { Text = Loc.GetString("chem-master-window-no-container-loaded-text") });
-            volume.ShowText(string.Empty); // the next container starts over, not from the one that left
-            rowNumbers.Sweep();
-            return;
-        }
-
-        var header = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
-        header.AddChild(new Label { Text = $"{info.DisplayName}: " });
-        var maxVolume = info.MaxVolume;
-        volume.Initial = NewVolumeStart;
-        volume.Format = displayed => $"{Units(displayed)}/{maxVolume}";
-        volume.Value = (float)info.CurrentVolume;
-        volume.Orphan(); // still inside the last state's header
-        header.AddChild(volume);
-        control.AddChild(header);
-
-        if (info.Entities != null)
-        {
-            foreach (var (id, quantity) in info.Entities.Select(x => (x.Id, x.Quantity)))
-            {
-                control.AddChild(BuildReagentRow(default, id, default, quantity, false, addReagentButtons, rowNumbers));
-            }
-        }
-
-        if (info.Reagents != null)
-        {
-            foreach (var reagent in info.Reagents)
-            {
-                _prototypeManager.TryIndex(reagent.Reagent.Prototype, out ReagentPrototype? prototype);
-                var name = prototype?.LocalizedName ?? Loc.GetString("chem-master-window-unknown-reagent-text");
-                control.AddChild(BuildReagentRow(
-                    prototype?.SubstanceColor ?? default(Color), name, reagent.Reagent, reagent.Quantity, false, addReagentButtons, rowNumbers));
-            }
-        }
-
-        rowNumbers.Sweep();
-    }
-
-    /// <summary>
-    ///     One reagent: name and amount at the left, its colour, then the transfer amounts when it can be moved.
-    /// </summary>
-    private Control BuildReagentRow(
-        Color reagentColor,
-        string name,
-        ReagentId reagent,
-        FixedPoint2 quantity,
-        bool isBuffer,
-        bool addReagentButtons,
-        KsTguiAnimatedNumberPool<(string Name, ReagentId Reagent)> rowNumbers)
-    {
-        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 1 };
-        row.AddChild(new Label { Text = $"{name}: " });
-        var quantityNumber = rowNumbers.Get((name, reagent));
-        quantityNumber.Initial = NewVolumeStart;
-        quantityNumber.Value = (float)quantity;
-        row.AddChild(quantityNumber);
-        row.AddChild(new Control { HorizontalExpand = true });
-
-        if (!addReagentButtons)
-            return row;
-
-        if (reagentColor != default(Color))
-        {
-            row.AddChild(new PanelContainer
-            {
-                VerticalExpand = true,
-                MinWidth = 4f,
-                Margin = new Thickness(0f, 1f, 4f, 1f),
-                PanelOverride = new StyleBoxFlat { BackgroundColor = reagentColor },
-            });
-        }
-
-        var amounts = new (string Text, ChemMasterReagentAmount Amount)[]
-        {
-            ("1", ChemMasterReagentAmount.U1),
-            ("5", ChemMasterReagentAmount.U5),
-            ("10", ChemMasterReagentAmount.U10),
-            ("15", ChemMasterReagentAmount.U15),
-            ("20", ChemMasterReagentAmount.U20),
-            ("30", ChemMasterReagentAmount.U30),
-            ("40", ChemMasterReagentAmount.U40),
-            ("60", ChemMasterReagentAmount.U60),
-            ("120", ChemMasterReagentAmount.U120),
-            (Loc.GetString("chem-master-window-buffer-all-amount"), ChemMasterReagentAmount.All),
+            ChemMasterSortingType.Alphabetical => rows.OrderBy(row => row.Name),
+            ChemMasterSortingType.Quantity => rows.OrderByDescending(row => row.Quantity),
+            ChemMasterSortingType.Latest => rows.Reverse(),
+            _ => rows,
         };
 
-        foreach (var (text, amount) in amounts)
+        _bufferList.Show(
+            $"{Loc.GetString("chem-master-window-buffer-label")} ",
+            state.BufferCurrentVolume ?? FixedPoint2.Zero,
+            unit: "u",
+            rows,
+            canMove: true);
+    }
+
+    private void ShowContainer(KsTguiReagentList list, ContainerInfo? info, bool canMove)
+    {
+        if (info is null)
         {
-            var pressedAmount = amount;
-            var button = new KsTguiButton { Text = text, Compact = true };
-            button.OnPressed += _ => OnReagentButtonPressed?.Invoke(reagent, pressedAmount, isBuffer);
-            row.AddChild(button);
+            list.ShowEmpty(Loc.GetString("chem-master-window-no-container-loaded-text"));
+            return;
         }
 
-        return row;
+        var rows = new List<KsReagentListRow>();
+        foreach (var (id, quantity) in info.Entities ?? [])
+            rows.Add(new KsReagentListRow(default, id, null, quantity));
+
+        rows.AddRange((info.Reagents ?? []).Select(ToRow));
+        list.Show($"{info.DisplayName}: ", info.CurrentVolume, unit: $"/{info.MaxVolume}", rows, canMove);
+    }
+
+    private KsReagentListRow ToRow(ReagentQuantity reagent)
+    {
+        _prototypeManager.TryIndex(reagent.Reagent.Prototype, out ReagentPrototype? prototype);
+        var name = prototype?.LocalizedName ?? Loc.GetString("chem-master-window-unknown-reagent-text");
+        return new KsReagentListRow(reagent.Reagent, name, prototype?.SubstanceColor, reagent.Quantity);
     }
 }
