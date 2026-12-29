@@ -1,9 +1,12 @@
 #nullable enable
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests.Helpers;
 using Content.Server.Anomaly;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Anomaly.Components;
 using Content.Shared._KS14.Anomaly.Prototypes;
+using Content.Shared.Anomaly;
 using Content.Shared.Anomaly.Components;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -57,6 +60,7 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
   id: KsTestGasConsumingAnomaly
   components:
   - type: Anomaly
+    pulseVariation: 0
     corePrototype: null
     coreInertPrototype: null
   - type: AnomalyGasConsumer
@@ -64,9 +68,19 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
     maxPressureCap: 110
     consumptionRate: 2
     secondaryGasPenalty: 0.5
+
+- type: entity
+  parent: KsTestGasConsumingAnomaly
+  id: KsTestGasConsumingAnomalyQuick
+  components:
+  - type: Anomaly
+    minPulseLength: 12
+    maxPulseLength: 12.5
 ";
 
     private readonly EntProtoId _anomalyPrototype = "KsTestGasConsumingAnomaly";
+    private readonly EntProtoId _quickAnomalyPrototype = "KsTestGasConsumingAnomalyQuick";
+    private static readonly EntProtoId ScannerPrototype = "AnomalyScanner";
     private readonly ProtoId<AnomalyGasEffectPrototype> _primaryEffect = "KsTestAnomalyPrimaryEffect";
     private readonly ProtoId<AnomalyGasEffectPrototype> _secondaryEffect = "KsTestAnomalySecondaryEffect";
     private static readonly EntProtoId WallPrototype = "WallSolid";
@@ -77,7 +91,7 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
     /// <summary>
     ///     An anomaly in a cell of its own, so nothing but it changes the cell's air.
     /// </summary>
-    private async Task SetUpAnomaly()
+    private async Task SetUpAnomaly(EntProtoId? prototype = null)
     {
         var testMap = await Pair.CreateTestMap();
         _gridUid = testMap.Grid.Owner;
@@ -97,7 +111,7 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
             }
 
             SEntMan.EnsureComponent<GridAtmosphereComponent>(_gridUid);
-            _anomalyUid = SEntMan.SpawnEntity(_anomalyPrototype, new EntityCoordinates(_gridUid, 0.5f, 0.5f));
+            _anomalyUid = SEntMan.SpawnEntity(prototype ?? _anomalyPrototype, new EntityCoordinates(_gridUid, 0.5f, 0.5f));
         });
 
         await Server.WaitRunTicks(30);
@@ -185,6 +199,97 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
     }
 
     /// <summary>
+    ///     Gases change how long it is until the next pulse as soon as they come and go, and how long the one after that takes.
+    /// </summary>
+    [Test]
+    public async Task TestGasesChangeHowOftenItPulses()
+    {
+        await SetUpAnomaly();
+        var anomalySystem = SEntMan.System<AnomalySystem>();
+        var anomaly = SEntMan.GetComponent<AnomalyComponent>(_anomalyUid);
+        var timing = Server.ResolveDependency<IGameTiming>();
+        // At full strength, so it is the prototype's own.
+        var frequency = SProtoMan.Index(_primaryEffect).PulseFrequencyMultiplier;
+        const float strong = 200f;
+
+        double Remaining() => (anomaly.NextPulseTime - timing.CurTime).TotalSeconds;
+
+        var before = 0d;
+        await Server.WaitPost(() =>
+        {
+            anomalySystem.RefreshPulseTimer(_anomalyUid);
+            before = Remaining();
+            Assert.That(before, Is.EqualTo(anomalySystem.GetPulseLength(anomaly).TotalSeconds).Within(0.01), "Nothing is acting on it yet.");
+        });
+
+        await BreatheAsync((PrimaryGas, strong));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Remaining(), Is.EqualTo(before / frequency).Within(1), "The wait should follow the gas.");
+
+            anomalySystem.RefreshPulseTimer(_anomalyUid);
+            Assert.That(Remaining(), Is.EqualTo(anomalySystem.GetPulseLength(anomaly).TotalSeconds / frequency).Within(0.01),
+                "The next wait should follow the gas too.");
+            before = Remaining();
+        });
+
+        await BreatheAsync((Gas.Nitrogen, strong));
+        await Server.WaitAssertion(() =>
+            Assert.That(Remaining(), Is.EqualTo(before * frequency).Within(1), "With the gas gone the wait should be as it was."));
+    }
+
+    /// <summary>
+    ///     A scanner counts down the last seconds to a pulse, and must stop if gas puts the pulse off.
+    /// </summary>
+    [Test]
+    public async Task TestScannerCountdownEndsWhenGasPutsAPulseOff()
+    {
+        await SetUpAnomaly(_quickAnomalyPrototype);
+        var scannerUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            scannerUid = SEntMan.SpawnEntity(ScannerPrototype, new EntityCoordinates(_gridUid, 0.5f, 0.5f));
+            SEntMan.System<AnomalyScannerSystem>().UpdateScannerWithNewAnomaly(scannerUid, _anomalyUid);
+        });
+
+        int Countdown()
+        {
+            SEntMan.System<SharedAppearanceSystem>().TryGetData(scannerUid, AnomalyScannerVisuals.AnomalyNextPulse, out int seconds);
+            return seconds;
+        }
+
+        // How long that takes depends on the behavior the anomaly gets at random.
+        for (var i = 0; i < 3000 && Countdown() == 0; i++)
+        {
+            await Server.WaitRunTicks(1);
+        }
+
+        Assert.That(Countdown(), Is.Positive, "The test needs the scanner to be counting down.");
+        await BreatheAsync((PrimaryGas, 200f));
+        await Server.WaitAssertion(() => Assert.That(Countdown(), Is.Zero));
+    }
+
+    [Test]
+    public async Task TestGasesChangeHowHardItPulses()
+    {
+        await SetUpAnomaly();
+        var listenerSystem = SEntMan.System<KsTestAnomalyPulseListenerSystem>();
+        await Server.WaitPost(() => SEntMan.EnsureComponent<TestListenerComponent>(_anomalyUid));
+
+        await Server.WaitPost(() => SEntMan.System<AnomalySystem>().DoAnomalyPulse(_anomalyUid));
+        await BreatheAsync((PrimaryGas, 200f));
+        await Server.WaitPost(() => SEntMan.System<AnomalySystem>().DoAnomalyPulse(_anomalyUid));
+
+        await Server.WaitAssertion(() =>
+        {
+            var powers = listenerSystem.GetEvents(_anomalyUid).Select(ev => ev.PowerModifier).ToArray();
+            Assert.That(powers, Has.Length.EqualTo(2));
+            // Against its own first pulse, as the behavior it gets at random has a say in both.
+            Assert.That(powers[1] / powers[0], Is.EqualTo(SProtoMan.Index(_primaryEffect).PulsePowerMultiplier).Within(0.001f));
+        });
+    }
+
+    /// <summary>
     ///     Clients are told only of changes they could notice, or every anomaly breathing gas would send its state all the time.
     /// </summary>
     [Test]
@@ -235,3 +340,5 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
         });
     }
 }
+
+public sealed partial class KsTestAnomalyPulseListenerSystem : TestListenerSystem<AnomalyPulseEvent>;

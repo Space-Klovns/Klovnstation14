@@ -1,3 +1,4 @@
+using Content.Shared.Anomaly;
 using Content.Shared.Atmos;
 using Robust.Shared.GameStates;
 
@@ -69,7 +70,11 @@ public sealed partial class AnomalyGasConsumerComponent : Component
 
     [AutoNetworkedField] public float PointMultiplier = 1f;
 
-    [AutoNetworkedField]
+    /// <summary>
+    /// How many times as often the anomaly pulses.
+    /// </summary>
+    /// <seealso cref="SharedAnomalySystem.KsSetPulseFrequency"/>
+    [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField, Access(typeof(SharedAnomalySystem))]
     public float PulseFrequencyMultiplier = 1f;
 
     [AutoNetworkedField]
