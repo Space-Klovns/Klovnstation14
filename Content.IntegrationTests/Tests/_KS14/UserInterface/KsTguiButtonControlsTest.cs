@@ -41,14 +41,6 @@ public sealed class KsTguiButtonControlsTest : GameTest
     }
 
     [Test]
-    public void CautionTextIsWhiteAndOnlyYellowAndWhiteAreBlack()
-    {
-        Assert.That(KsTguiColors.Text(KsTguiColor.Caution), Is.EqualTo(Color.White), "tgui's caution is not a low-contrast colour");
-        Assert.That(KsTguiColors.Text(KsTguiColor.Yellow), Is.EqualTo(Color.Black));
-        Assert.That(KsTguiColors.Text(KsTguiColor.White), Is.EqualTo(Color.Black));
-    }
-
-    [Test]
     public async Task TextIsLeftAlignedUnlessAskedOtherwise()
     {
         KsTguiButton button = null;

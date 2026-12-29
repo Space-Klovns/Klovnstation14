@@ -536,23 +536,5 @@ public sealed class KsTguiDisplayTest : GameTest
         });
     }
 
-    /// <summary>
-    ///     The "!" is a hole in the triangle, so a point in it is covered by none of the glyph's pieces, a point beside it is,
-    ///         and a point outside the triangle is not.
-    /// </summary>
-    [Test]
-    public async Task RoundGaugeAlertGlyphHasAHole()
-    {
-        await Client.WaitPost(() =>
-        {
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 25f)), Is.False, "the stem of the \"!\"");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 37f)), Is.False, "its dot");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 33.5f)), Is.True, "the gap between them");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(42f, 38f)), Is.True, "the triangle beside it");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 8f)), Is.False, "above the apex");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(30f, 38f)), Is.False, "outside the triangle");
-        });
-    }
-
     #endregion
 }

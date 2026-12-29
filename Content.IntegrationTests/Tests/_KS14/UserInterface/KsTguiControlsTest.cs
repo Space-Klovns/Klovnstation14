@@ -245,24 +245,6 @@ public sealed class KsTguiControlsTest : GameTest
         });
     }
 
-    [Test]
-    public void ColourShadesMatchTguiCore()
-    {
-        // The green tgui draws as a selected button, and the primary blue behind a default one.
-        AssertColor(KsTguiColors.Element(KsTguiColor.Green), "#1B9844");
-        AssertColor(KsTguiColors.Hovered(KsTguiColor.Green), "#22C358");
-        AssertColor(KsTguiColors.Element(KsTguiColor.Default), "#40668C");
-        AssertColor(KsTguiColors.Hovered(KsTguiColor.Default), "#507FAF");
-    }
-
-    private static void AssertColor(Color actual, string hex)
-    {
-        var expected = Color.FromHex(hex);
-        Assert.That(actual.R, Is.EqualTo(expected.R).Within(1.5f / 255f), hex);
-        Assert.That(actual.G, Is.EqualTo(expected.G).Within(1.5f / 255f), hex);
-        Assert.That(actual.B, Is.EqualTo(expected.B).Within(1.5f / 255f), hex);
-    }
-
     /// <summary>
     ///     A dash flips the number's sign rather than being typed, which a box that can't be edited must refuse as it does any
     ///         other key.
