@@ -54,10 +54,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
     private EntityUid? _station;
     private Page _page;
     private int _orderCount;
-    private string? _category;
     private List<CargoOrderData> _orders = new();
-
-    private readonly List<string> _categoryStrings = new();
 
     private readonly KsTguiSection _statusSection;
     private readonly KsTguiLabeledListItem _accountItem;
@@ -70,10 +67,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
     private readonly KsTguiTabItem _checkoutTab;
     private readonly KsTguiButton _clearButton;
 
-    private readonly BoxContainer _catalogPage;
-    private readonly KsTguiSearchBar _searchBar;
-    private readonly KsTguiTabs _categoryTabs;
-    private readonly BoxContainer _productsBox;
+    private readonly KsTguiCargoCatalogPage _catalogPage;
 
     private readonly BoxContainer _requestsPage;
     private readonly BoxContainer _requestsBox;
@@ -85,8 +79,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
 
     private readonly KsTguiCargoFundsPage _fundsPage;
     private readonly KsTguiCargoOrderModal _orderWindow;
-
-    public List<ProtoId<CargoProductPrototype>> ProductCatalogue = new();
 
     /// <summary>
     ///     Requester, reason, product and amount of an order the player filled in.
@@ -175,31 +167,9 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         root.AddChild(_tabsSection);
 
         // Catalog
-        _catalogPage = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, VerticalExpand = true };
-
-        var sidebar = new KsTguiSection { Fill = true, HorizontalExpand = true, SizeFlagsStretchRatio = 1f };
-        var sidebarBox = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            VerticalExpand = true,
-            SeparationOverride = 6,
-        };
-        // tg's CargoCatalog puts a SearchBar here: the magnifier, then the input.
-        _searchBar = new KsTguiSearchBar { PlaceHolder = Loc.GetString("cargo-console-menu-search-bar-placeholder") };
-        _searchBar.Input.OnTextChanged += _ => PopulateProducts();
-        sidebarBox.AddChild(_searchBar);
-        _categoryTabs = new KsTguiTabs { Vertical = true, Candystripe = true };
-        _categoryTabs.OnTabSelected += OnCategorySelected;
-        var categoryScroll = new KsTguiScrollContainer { VerticalExpand = true, HScrollEnabled = false };
-        categoryScroll.AddChild(_categoryTabs);
-        sidebarBox.AddChild(categoryScroll);
-        sidebar.AddChild(sidebarBox);
-        _catalogPage.AddChild(sidebar);
-
-        var productSection = new KsTguiSection { Fill = true, Scrollable = true, HorizontalExpand = true, SizeFlagsStretchRatio = 3f };
-        _productsBox = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 2 };
-        productSection.AddChild(_productsBox);
-        _catalogPage.AddChild(productSection);
+        _catalogPage = new KsTguiCargoCatalogPage(owner, entityManager, protoManager, spriteSystem);
+        _catalogPage.OnProductPressed += (product, cost) =>
+            _orderWindow.Show(product, product.Name, product.Description, cost, _defaultRequester);
         root.AddChild(_catalogPage);
 
         // Requests
@@ -265,35 +235,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
             OnOrderCanceled?.Invoke(order);
     }
 
-    private IEnumerable<CargoProductPrototype> ProductPrototypes
-    {
-        get
-        {
-            var allowedGroups = _entityManager.GetComponentOrNull<CargoOrderConsoleComponent>(_owner)?.AllowedGroups;
-
-            foreach (var cargoPrototypeId in ProductCatalogue)
-            {
-                var cargoPrototype = _protoManager.Index(cargoPrototypeId);
-
-                if (!allowedGroups?.Contains(cargoPrototype.Group) ?? false)
-                    continue;
-
-                yield return cargoPrototype;
-            }
-        }
-    }
-
-    private void OnCategorySelected(KsTguiTabItem item)
-    {
-        var index = _categoryTabs.SelectedIndex;
-        if (index < 0 || index >= _categoryStrings.Count)
-            return;
-
-        _category = index == 0 ? null : _categoryStrings[index];
-        _searchBar.Input.Text = "";
-        PopulateProducts();
-    }
-
     /// <summary>
     ///     Takes a new state from the console: the catalogue, the orders and the shuttle's capacity.
     /// </summary>
@@ -304,77 +245,14 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         _awaiting = state.KsAwaiting;
         _orderCount = state.Count;
         _orderWindow.Capacity = state.Capacity;
-        ProductCatalogue = state.Products;
 
         _capacityItem.Text = Loc.GetString("cargo-console-menu-order-capacity-number", ("count", state.Count), ("capacity", state.Capacity));
 
-        PopulateCategories();
-        PopulateProducts();
+        _catalogPage.Populate(state.Products);
         PopulateOrders();
 
         if (_bankQuery.TryComp(_station, out var bank) && _orderConsoleQuery.TryComp(_owner, out var console))
             _fundsPage.PopulateActions(bank, console);
-    }
-
-    private void PopulateCategories()
-    {
-        _categoryStrings.Clear();
-        _categoryTabs.RemoveAllChildren();
-
-        var counts = new Dictionary<string, int>();
-        var total = 0;
-        foreach (var prototype in ProductPrototypes)
-        {
-            var category = Loc.GetString(prototype.Category);
-            counts[category] = counts.GetValueOrDefault(category) + 1;
-            total++;
-        }
-
-        _categoryStrings.AddRange(counts.Keys.OrderBy(name => name));
-        _categoryStrings.Insert(0, Loc.GetString("cargo-console-menu-populate-categories-all-text"));
-
-        // The tabs are rebuilt under a selection that stays: the category is kept, and a vanished one falls back to all.
-        var selected = _category == null ? 0 : _categoryStrings.IndexOf(_category);
-        if (selected < 0)
-        {
-            _category = null;
-            selected = 0;
-        }
-
-        for (var i = 0; i < _categoryStrings.Count; i++)
-        {
-            var count = i == 0 ? total : counts[_categoryStrings[i]];
-            _categoryTabs.AddTab(_categoryStrings[i], count: count.ToString(), selected: i == selected);
-        }
-    }
-
-    private void PopulateProducts()
-    {
-        _productsBox.RemoveAllChildren();
-        var products = ProductPrototypes.ToList();
-        products.Sort((x, y) => string.Compare(x.Name, y.Name, StringComparison.CurrentCultureIgnoreCase));
-
-        // A search looks through every category, as the stock console's does.
-        var search = _searchBar.Input.Text.Trim().ToLowerInvariant();
-        foreach (var prototype in products)
-        {
-            if (!(search.Length == 0 && _category == null ||
-                  search.Length != 0 && prototype.Name.ToLowerInvariant().Contains(search) ||
-                  search.Length != 0 && prototype.Description.ToLowerInvariant().Contains(search) ||
-                  search.Length == 0 && _category != null && Loc.GetString(prototype.Category).Equals(_category)))
-            {
-                continue;
-            }
-
-            var cost = Loc.GetString("cargo-console-menu-points-amount", ("amount", prototype.Cost.ToString()));
-            var row = new KsTguiCargoProductRow(prototype, _spriteSystem.Frame0(prototype.Icon), prototype.Name, cost)
-            {
-                ToolTip = prototype.Description,
-            };
-            var captured = prototype;
-            row.OnPressed += _ => _orderWindow.Show(captured, captured.Name, captured.Description, cost, _defaultRequester);
-            _productsBox.AddChild(row);
-        }
     }
 
     private void PopulateOrders()
