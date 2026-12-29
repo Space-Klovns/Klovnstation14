@@ -20,8 +20,8 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.extraction.npc_damage_multiplier", 1.8f, CVar.SERVER | CVar.REPLICATED | CVar.ARCHIVE);
 
     /// <summary>
-    ///     How close, in tiles, a contractor in a raid must come to an extraction point to find it: what it is, and
-    ///         whether it works, appear on their exfil panel. Read by the server only.
+    ///     How close, in tiles, a contractor in a raid must come to an extraction point to find it: what it is, where
+    ///         it is, and whether it works, appear on their exfil panel. Read by the server only.
     /// </summary>
     public static readonly CVarDef<float> ExtractionExfilDiscoveryRange =
         CVarDef.Create("klovn.extraction.exfil_discovery_range", 12f, CVar.SERVERONLY);
