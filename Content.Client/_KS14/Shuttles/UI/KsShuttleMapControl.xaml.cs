@@ -145,7 +145,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
 
                 var mapTransform = Matrix3Helpers.CreateInverseTransform(Offset, Angle.Zero);
 
-                if (beaconsOnly && TryGetBeacon(_beacons, mapTransform, args.RelativePixelPosition, PixelRect, out var foundBeacon, out _))
+                if (beaconsOnly && TryGetBeacon(_beacons, mapTransform, args.RelativePixelPosition, PixelSizeBox, out var foundBeacon, out _))
                 {
                     RequestBeaconFTL?.Invoke(foundBeacon.Entity, _ftlAngle);
                 }
@@ -322,7 +322,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         if (InFtl || mapObjects.Count == 0 && !ksSensors && !ksAllies)
         {
             // Fork change: the dead screen wears the instrument palette and face font.
-            KsInstrumentDraw.DrawDeadScreen(handle, PixelSizeBox, MidPointVector, Width,
+            KsInstrumentDraw.DrawDeadScreen(handle, PixelSizeBox, MidPointVector, PixelWidth,
                 Loc.GetString("shuttle-console-no-signal"), _ksFont, KsPalette);
             return;
         }
@@ -396,7 +396,8 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         _strings.Clear();
 
         var beaconsOnly = _shuttles.IsBeaconMap(viewedMapUid);
-        var controlLocalBounds = PixelRect;
+        // Upstream uses PixelRect, which is where the control is in its parent, not in its own coordinates.
+        var controlLocalBounds = PixelSizeBox;
         _beacons.Clear();
         _ksBeaconLabels.Clear();
 

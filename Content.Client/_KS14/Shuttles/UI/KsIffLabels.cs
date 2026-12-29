@@ -20,14 +20,14 @@ public sealed class KsIffLabels(Font font, SharedShuttleSystem shuttleSystem, Sh
         Entity<MapGridComponent, PhysicsComponent, IFFComponent?> grid,
         Matrix3x2 gridToView,
         float pixelsPerMetre,
-        TransformComponent shuttleTransform,
+        Vector2 centre,
         Color color)
     {
         if (shuttleSystem.GetIFFLabel(grid, self: false, grid.Comp3) is not { } name)
             return;
 
         var localCentre = grid.Comp2.LocalCenter;
-        var distance = (localCentre - shuttleTransform.LocalPosition).Length();
+        var distance = DistanceTo((grid.Owner, grid.Comp2), centre);
         var labelText = Loc.GetString("shuttle-console-iff-label", ("name", name), ("distance", $"{distance:0.0}"));
 
         var mapPosition = transformSystem.GetWorldPosition(grid.Owner);
@@ -52,5 +52,12 @@ public sealed class KsIffLabels(Font font, SharedShuttleSystem shuttleSystem, Sh
 
         var coordinatesColor = new Color(color.R * 0.8f, color.G * 0.8f, color.B * 0.8f, 0.5f);
         handle.DrawString(font, position - new Vector2(coordinatesSize.X / 2f, -labelSize.Y), coordinatesText, 0.7f, coordinatesColor);
+    }
+
+    /// <summary>How far a grid's centre of mass is from the radar's centre, both in the world, as its range rings show it.</summary>
+    /// <remarks>Upstream takes the shuttle's position from the centre in the grid's own coordinates, so its distance is wrong for nearly every grid.</remarks>
+    public float DistanceTo(Entity<PhysicsComponent> grid, Vector2 centre)
+    {
+        return Vector2.Distance(centre, Vector2.Transform(grid.Comp.LocalCenter, transformSystem.GetWorldMatrix(grid.Owner)));
     }
 }

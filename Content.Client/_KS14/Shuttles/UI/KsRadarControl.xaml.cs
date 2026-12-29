@@ -366,7 +366,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             var color = _shuttles.GetIFFColor(grid, self: false, iff);
 
             if (KsOpenPicture)
-                _ksIffLabels.Draw(handle, frame, (grid.Owner, grid.Comp, gridBody, iff), gridToView, MinimapScale, shuttleTransform, color);
+                _ksIffLabels.Draw(handle, frame, (grid.Owner, grid.Comp, gridBody, iff), gridToView, MinimapScale, centre, color);
 
             if (!gridToWorld.TransformBox(grid.Comp.LocalAABB).Intersects(viewAABB))
                 continue;
