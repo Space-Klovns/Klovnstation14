@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._KS14.ZLevel.Mapping;
+using Content.Client.Options.UI.Tabs;
 using Content.Server.Administration.Managers;
 using Content.Shared._KS14.Input;
 using Content.Client.Viewport;
@@ -265,9 +266,26 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
         await Client.WaitAssertion(() =>
         {
             var loc = Client.ResolveDependency<ILocalizationManager>();
-            Assert.That(loc.HasString("ui-options-function-ks-mapping-level-up"), Is.True);
-            Assert.That(loc.HasString("ui-options-function-ks-mapping-level-down"), Is.True);
+            var inputManager = Client.ResolveDependency<IInputManager>();
+            var rows = Descendants(new KeyRebindTab()).OfType<Label>().Select(label => label.Text).ToList();
+
+            Assert.That(inputManager.TryGetKeyBinding(EngineKeyFunctions.MoveUp, out _), Is.True, "precondition: the default bindings are loaded");
+            foreach (var (function, name) in new[]
+                     {
+                         (KsKeyFunctions.MappingLevelUp, "ui-options-function-ks-mapping-level-up"),
+                         (KsKeyFunctions.MappingLevelDown, "ui-options-function-ks-mapping-level-down"),
+                     })
+            {
+                Assert.That(loc.HasString(name), Is.True, $"{name} has no text");
+                Assert.That(rows, Has.One.EqualTo(loc.GetString(name)), $"the key rebind tab doesn't list {function.FunctionName}");
+                Assert.That(inputManager.TryGetKeyBinding(function, out _), Is.False, $"{function.FunctionName} should come without a binding");
+            }
         });
+    }
+
+    private static IEnumerable<Control> Descendants(Control control)
+    {
+        return control.Children.SelectMany(child => Descendants(child).Prepend(child));
     }
 
     [Test]

@@ -49,53 +49,18 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
             twoBelow = entManager.GetNetEntity(entManager.SpawnEntity(null, new MapCoordinates(0.5f, 0.5f, bottomMapId)));
         });
 
-        // Long enough for the PVS sweep, which runs on its own interval rather than every tick.
-        await Pair.RunTicksSync(30);
-
         return (oneBelow, twoBelow);
     }
 
-    [Test]
-    public async Task TestOnlyTheLevelDirectlyBelowIsSentByDefault()
-    {
-        await OverrideCVar(Side.Server, CVars.NetPVS, true);
-        await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, 1);
-
-        var (oneBelow, twoBelow) = await SetUpAsync();
-        var clientEntManager = Pair.Client.ResolveDependency<IEntityManager>();
-
-        await Pair.Client.WaitAssertion(() =>
-        {
-            Assert.That(clientEntManager.TryGetEntity(oneBelow, out _), Is.True,
-                "an entity on the z-level directly below the player should reach the client");
-            Assert.That(clientEntManager.TryGetEntity(twoBelow, out _), Is.False,
-                "with one level sent below, an entity two z-levels down should not have arrived");
-        });
-    }
-
-    [Test]
-    public async Task TestMoreLevelsBelowAreSentWhenAskedFor()
-    {
-        await OverrideCVar(Side.Server, CVars.NetPVS, true);
-        await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, 2);
-
-        var (oneBelow, twoBelow) = await SetUpAsync();
-        var clientEntManager = Pair.Client.ResolveDependency<IEntityManager>();
-
-        await Pair.Client.WaitAssertion(() =>
-        {
-            Assert.That(clientEntManager.TryGetEntity(oneBelow, out _), Is.True,
-                "an entity on the z-level directly below the player should reach the client");
-            Assert.That(clientEntManager.TryGetEntity(twoBelow, out _), Is.True,
-                "with two levels sent below, an entity two z-levels down should reach the client");
-        });
-    }
-
     /// <summary>
-    ///     At zero, none are.
+    ///     As many z-levels below the player are sent as the cvar asks for, and no more.
     /// </summary>
+    /// <remarks>
+    ///     Raised step by step: a client knows an entity it was ever sent for good, so what must not arrive has to be
+    ///         checked before anything sends it. That it arrives at the next step shows it only took the cvar.
+    /// </remarks>
     [Test]
-    public async Task TestNoLevelsBelowAreSentAtZero()
+    public async Task TestAsManyLevelsBelowAreSentAsAskedFor()
     {
         await OverrideCVar(Side.Server, CVars.NetPVS, true);
         await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, 0);
@@ -103,12 +68,20 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
         var (oneBelow, twoBelow) = await SetUpAsync();
         var clientEntManager = Pair.Client.ResolveDependency<IEntityManager>();
 
-        await Pair.Client.WaitAssertion(() =>
+        for (var levelsBelow = 0; levelsBelow <= 2; levelsBelow++)
         {
-            Assert.That(clientEntManager.TryGetEntity(oneBelow, out _), Is.False,
-                "with no levels sent below, an entity on the z-level directly below should not have arrived");
-            Assert.That(clientEntManager.TryGetEntity(twoBelow, out _), Is.False,
-                "nor one two z-levels down");
-        });
+            await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, levelsBelow);
+
+            // Long enough for the PVS sweep, which runs on its own interval rather than every tick.
+            await Pair.RunTicksSync(30);
+
+            await Pair.Client.WaitAssertion(() =>
+            {
+                Assert.That(clientEntManager.TryGetEntity(oneBelow, out _), Is.EqualTo(levelsBelow >= 1),
+                    $"with {levelsBelow} levels sent below, whether an entity on the z-level directly below the player reached the client");
+                Assert.That(clientEntManager.TryGetEntity(twoBelow, out _), Is.EqualTo(levelsBelow >= 2),
+                    $"with {levelsBelow} levels sent below, whether an entity two z-levels down reached the client");
+            });
+        }
     }
 }

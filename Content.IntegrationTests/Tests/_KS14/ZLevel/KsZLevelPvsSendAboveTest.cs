@@ -44,47 +44,32 @@ public sealed class KsZLevelPvsSendAboveTest : KsZLevelTestBase
             netEntity = entManager.GetNetEntity(entManager.SpawnEntity(null, stack.SupportedCoords));
         });
 
-        // Long enough for the PVS sweep, which runs on its own interval rather than every tick.
-        await Pair.RunTicksSync(30);
-
         return netEntity;
     }
 
-    [Test]
-    public async Task TestAboveIsSentWhenAskedFor()
-    {
-        await OverrideCVar(Side.Server, CVars.NetPVS, true);
-        await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsSendAbove, true);
-
-        var stack = await CreateStack();
-        var netEntity = await SetUpAsync(stack);
-
-        var client = Pair.Client;
-        var clientEntManager = client.ResolveDependency<IEntityManager>();
-
-        await client.WaitAssertion(() =>
-            Assert.That(clientEntManager.TryGetEntity(netEntity, out _), Is.True,
-                "with pvs_send_above on, an entity on the z-level above the player should reach the client"));
-    }
-
     /// <summary>
-    ///     The other half: without this, the test above could pass because something else sends it anyway, and
-    ///         would prove nothing about the cvar.
+    ///     The z-level above is sent only with the cvar on. Off comes first: a client knows an entity it was ever sent for
+    ///         good, and without that half something else could be sending it.
     /// </summary>
     [Test]
-    public async Task TestAboveIsNotSentOtherwise()
+    public async Task TestAboveIsSentOnlyWhenAskedFor()
     {
         await OverrideCVar(Side.Server, CVars.NetPVS, true);
         await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsSendAbove, false);
 
-        var stack = await CreateStack();
-        var netEntity = await SetUpAsync(stack);
+        var netEntity = await SetUpAsync(await CreateStack());
+        var clientEntManager = Pair.Client.ResolveDependency<IEntityManager>();
 
-        var client = Pair.Client;
-        var clientEntManager = client.ResolveDependency<IEntityManager>();
-
-        await client.WaitAssertion(() =>
+        // Long enough for the PVS sweep, which runs on its own interval rather than every tick.
+        await Pair.RunTicksSync(30);
+        await Pair.Client.WaitAssertion(() =>
             Assert.That(clientEntManager.TryGetEntity(netEntity, out _), Is.False,
                 "nothing else sends the z-level above, so with the cvar off it should not have arrived"));
+
+        await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsSendAbove, true);
+        await Pair.RunTicksSync(30);
+        await Pair.Client.WaitAssertion(() =>
+            Assert.That(clientEntManager.TryGetEntity(netEntity, out _), Is.True,
+                "with pvs_send_above on, an entity on the z-level above the player should reach the client"));
     }
 }

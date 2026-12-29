@@ -938,51 +938,30 @@ public sealed class KsZLevelTransitTest : KsZLevelTestBase
 
     /// <summary>
     ///     The crush is filtered by the same fixture rules the broadphase uses, so a faller does not damage
-    ///         things it could never have touched on the way down.
+    ///         things it could never have touched on the way down, and only hard fixtures land on anything: a faller
+    ///         made entirely of sensors passes through.
     /// </summary>
     [Test]
     public async Task TestLandingDoesNotCrushWhatItCannotCollideWith()
     {
         await OverrideTransitCVars();
 
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-
-        var (victim, damage) = await DropOnto(FallerProto, UncollidableVictimProto);
-
-        await server.WaitAssertion(() =>
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(damage, Is.EqualTo(FixedPoint2.Zero),
-                    "the faller and this victim share no collision layer or mask, so landing on it should do nothing at all");
-                Assert.That(entManager.HasComponent<StunnedComponent>(victim), Is.False,
-                    "something the faller cannot collide with should not be stunned by it either");
-            });
-        });
+        await AssertCrushesNothing(FallerProto, UncollidableVictimProto,
+            "the faller and this victim share no collision layer or mask");
+        await AssertCrushesNothing(SoftFallerProto, VictimProto,
+            "a faller with no hard fixtures has nothing to land on anyone with");
     }
 
-    /// <summary>
-    ///     Only hard fixtures land on anything. A faller made entirely of sensors passes through.
-    /// </summary>
-    [Test]
-    public async Task TestSoftFallerCrushesNothing()
+    private async Task AssertCrushesNothing(string fallerProto, string victimProto, string reason)
     {
-        await OverrideTransitCVars();
+        var (victim, damage) = await DropOnto(fallerProto, victimProto);
 
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-
-        var (victim, damage) = await DropOnto(SoftFallerProto, VictimProto);
-
-        await server.WaitAssertion(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
             Assert.Multiple(() =>
             {
-                Assert.That(damage, Is.EqualTo(FixedPoint2.Zero),
-                    "a faller with no hard fixtures has nothing to land on anyone with");
-                Assert.That(entManager.HasComponent<StunnedComponent>(victim), Is.False,
-                    "a faller with no hard fixtures should not stun what it passes through either");
+                Assert.That(damage, Is.EqualTo(FixedPoint2.Zero), $"{reason}, so landing on it should do no damage");
+                Assert.That(SEntMan.HasComponent<StunnedComponent>(victim), Is.False, $"{reason}, so landing on it should not stun it");
             });
         });
     }
@@ -1288,22 +1267,8 @@ public sealed class KsZLevelTransitTest : KsZLevelTestBase
 
     /// <summary>
     ///     A landing is a step taken on whatever stopped it, so it goes out through the ordinary footstep
-    ///         chain rather than through a sound of its own.
-    /// </summary>
-    [Test]
-    public async Task TestLandingPlaysAFootstep()
-    {
-        await OverrideTransitCVars();
-
-        var (_, sounds) = await DropAndListen(ModifiedStepperProto);
-
-        Assert.That(sounds, Has.Count.EqualTo(1),
-            "landing should have played exactly one footstep on the entity that landed");
-    }
-
-    /// <summary>
-    ///     The landing step is deliberately louder than a walked one - that is the difference between arriving
-    ///         on your feet and arriving from a storey up.
+    ///         chain rather than through a sound of its own. It is deliberately louder than a walked one - that is
+    ///         the difference between arriving on your feet and arriving from a storey up.
     /// </summary>
     [Test]
     public async Task TestLandingFootstepIsLouderThanAWalkedOne()
@@ -1314,7 +1279,7 @@ public sealed class KsZLevelTransitTest : KsZLevelTestBase
         var (_, sounds) = await DropAndListen(ModifiedStepperProto);
 
         Assert.That(sounds, Has.Count.EqualTo(1),
-            "there has to be a landing step before its volume means anything");
+            "landing should have played exactly one footstep on the entity that landed");
         Assert.That(sounds[0].Comp.Params.Volume, Is.GreaterThan(InputMoverComponent.SprintingSoundModifier),
             $"a landing step given {LandingFootstepVolume} should be louder than even a sprinting one");
     }
