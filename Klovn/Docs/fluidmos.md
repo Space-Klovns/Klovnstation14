@@ -339,15 +339,16 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
 - **`KsTileVaporSystem`** runs after LINDA in the active tiles stage, once per atmos cycle and grid, within atmos's time
   budget. Each reagent moves between two tiles by its own difference over the number of neighbours plus one, and takes
   its heat along.
-- **The awake list** (`KsTileVaporComponent`, on the grid) holds the tiles that share. A tile holding vapor is added
+- **The awake list** (`KsTileVaporComponent`, on the grid) holds the tiles that share or condense. A tile holding vapor is added
   while LINDA has it active and at the moment LINDA lets go of it, so vapor put into calm air doesn't freeze in place. It
-  leaves the list once it is even with its neighbours and holds no trace. A grid without vapor never gets the component.
+  leaves the list once it is even with its neighbours, holds no trace and has nothing to condense. A grid without vapor never gets the component.
 - **A pair shares once per cycle**: `TileAtmosphere.KsVaporCycle` is the cycle the tile last shared in.
 - **Fronts.** Less than `klovn.atmos.tile_vapor_minimum_moles` doesn't start a reagent on a tile without it, so clouds end
   instead of thinning out over the station.
 - **Traces fade.** Under 0.01u of a reagent on a tile is less than a solution can hold, so nobody could breathe it in. It
   loses 0.01u per `klovn.atmos.tile_vapor_trace_seconds` (60) and keeps its tile awake until it is gone. This is the one
   place matter is given up on purpose. It is slow so that a leak of a little at a time still builds up.
+- **Condensing.** Past saturation it becomes a puddle: oils rain out, solvents linger. See *Vapor that condenses* below.
 - **Breathing.** A breath is a 5000th of a tile, so `RespiratorSystem.KsBreatheInVapor` draws the vapor of
   `klovn.atmos.vapor_breath_multiplier` (2000) times as much air: 40% of the tile's every 4 seconds, which is the 10% a second that
   smoke gives. Unlike smoke's, it leaves the air. Lockers and cabins work the same, by their volume. Tanks don't: their
@@ -366,13 +367,42 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   the dark. See *Showing vapor* below.
 - **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
   keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
-- **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind.
+- **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind. It
+  doesn't condense either.
   Its haze goes too. Switched on again, every tile holding vapor wakes, and is seen again.
 - **Known limit: vapor doesn't strain windows.** Delta pressure works from gas moles only
   (`AtmosphereSystem.API.cs`), so a window with nothing but vapor pressing on it holds, whatever the analyzer reads.
 
 `ksaddvapor <reagent> <units>` puts vapor into the air of the tile you stand on. It refuses linked reagents, whose vapor
 has to be the gas.
+
+### Vapor that condenses
+
+`KsTileVaporCondensationSystem` takes vapor past saturation out of a tile's air and queues it for the tile's puddle
+(`QueueCondensate`), as part of the vapor pass. `KsTileCondensation` is the law, and is the same for linked gas
+(`KsCondensationReaction`).
+
+- **How much.** At 293 K a tile holds about 350u of ethanol, but only a few units of something that boils at 500 K.
+- **How fast.** Hertz–Knudsen over one square metre, about 0.2 to 0.6% of the excess a second. So a thick cloud takes minutes, and
+  scrubbers are far quicker. The last few units come to less than 0.01u a turn, which would round to nothing for good, so 0.01u
+  goes as long as that much is past saturation.
+- **Turns.** A tile condenses once per `klovn.atmos.tile_vapor_condense_interval` (3 s), for that long at once and all its reagents
+  together, and tiles take turns. This is only for cost: the rate stays the same.
+- **Starting a puddle** takes `klovn.atmos.tile_vapor_condense_minimum_units` (0.25u) past saturation, all reagents together.
+  Less stays in the air, too thin to see, and gathers in puddles there already are. Otherwise a cloud thinning out would
+  leave a puddle nobody can see on every tile. Linked gas has no such minimum.
+- **Heat.** What condenses leaves at the air's temperature, and its latent heat warms the air, by the scaled heat capacity puddles
+  use. That is `BoilTileEffect`'s vapor in reverse. No more condenses than warms the air to the dew point, which matters
+  in air of nearly nothing but vapor. The tile is made active, so that atmos spreads the heat.
+- **When it stops.** At `SupersaturationMargin` past saturation. A puddle only gives off unlinked vapor by boiling, below
+  saturation, so the two leave each other alone in between.
+- **Mixtures.** Each reagent goes by its own saturation pressure, not by its share of the puddle (Raoult), as if none of them mixed.
+  Puddles boil that way too, so the two agree. Mixed solvents therefore stay in the air a little longer than in a pipe.
+- **Cooling a calm cloud.** Air can cool without atmos noticing: a puddle or ice sheet changing it by under 1 K a step wakes nothing. So a tile
+  that leaves the awake list goes on a resting one (`KsTileVaporComponent.Resting`), and still gets its turn to condense, but
+  nothing else. That needs no upstream line.
+- **Where it can't.** Space, a planet's air and walls hold no vapor of their own. Over a tile that a spill would fall through
+  (`CanHoldPuddle`), nothing condenses, linked gas included.
 
 ### Showing vapor
 
@@ -418,7 +448,7 @@ effects and reactions, not through `KsFluidMixture`.
 | --- | --- | --- |
 | Water puddles slowly dry into humidity, slower in humid rooms | Hertz–Knudsen at `PuddleHertzKnudsenAlpha`, calibrated to upstream's evaporation rate on a dry tile, toward the tile's partial pressure. Linked reagents skip upstream evaporation. | `SharedPuddleSystem.Evaporation.cs` (KS14 block) |
 | In vacuum they boil away | `BoilTileEffect`: boil above the boiling point at the tile's partial pressure, evaporate below it, capped at the dew point | `Content.Shared/_KS14/TileEffects/Effects/BoilTileEffect.cs` |
-| Humid air on a cold floor condenses into a puddle | `KsCondensationReaction`, a gas reaction per linked gas, past saturation by `SupersaturationMargin` so puddle and air don't trade the same vapor; `maximumTemperature` is Tc. It steps by `RealAtmosTime()`, since tile air reacts once a cycle, not once an atmos tick (more often only in a fire) | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs`, `reactions.yml` |
+| Humid air on a cold floor condenses into a puddle, and so do thick fumes | `KsTileCondensation`, past saturation by `SupersaturationMargin` so puddle and air don't trade the same vapor. For fumes see *Vapor that condenses*. For linked gas `KsCondensationReaction`, a gas reaction each; `maximumTemperature` is Tc. It steps by `RealAtmosTime()`, since tile air reacts once a cycle, not once an atmos tick (more often only in a fire) | `Content.Server/_KS14/Fluidmos/KsTileCondensation.cs`, `KsCondensationReaction.cs`, `reactions.yml` |
 | A puddle on a freezing floor turns into ice | `FreezeTileEffect`, an energy-limited plateau, into one `KsIceSheet` per tile | `FreezeTileEffect.cs` |
 | Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetHeatSystem` exchanges heat with its air and its puddle; `KsIceSheetPhaseSystem` melts into the puddle and sublimes into the air capped at the frost point; `KsIceSheetSystem` holds the sheets | `Content.Server/_KS14/Fluidmos/Ice/` |
 | Cold liquid boils off into its gas | `KsVaporizeTileReaction` (sprays, e.g. the CO2 extinguisher) and `BoilTileEffect` | `Content.Server/_KS14/TileEffects/KsVaporizeTileReaction.cs` |
@@ -738,6 +768,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsFluidmosPhaseTests` | Boiling, condensing, freezing, flash, triple point, critical temperature |
 | `KsCondensationTests`, `KsPuddlePhaseTests`, `KsIceSheetTests` | The tile side |
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
+| `KsTileVaporCondensationTests` | Vapor turning into puddles: matter, rate, heat, when it starts, stops and wakes |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |

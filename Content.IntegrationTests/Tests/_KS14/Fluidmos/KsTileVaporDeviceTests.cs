@@ -138,7 +138,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
         {
             Add(room, Middle, Ethanol, 5f);
             Cycle(room, 3);
-            Vapor.StartCycle(room.Owner);
+            Vapor.StartCycle(room.Owner, -1);
             Assert.That(Vapor.Continue(room.Owner, -1, 2), Is.False, "Two tiles were the whole cloud, so this shows nothing.");
             Assert.That(Vapor.IsMidCycle(room.Owner));
             while (!Vapor.Continue(room.Owner, -1, 2))

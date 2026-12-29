@@ -35,7 +35,7 @@ public sealed partial class AtmosphereSystem
                 KsWakeTileVapor(tile);
             }
 
-            _ksTileVaporSystem.StartCycle(ent.Owner);
+            _ksTileVaporSystem.StartCycle(ent.Owner, ent.Comp1.UpdateCounter);
         }
 
         while (!_ksTileVaporSystem.Continue(ent.Owner, ent.Comp1.UpdateCounter, LagCheckIterations))
@@ -57,6 +57,12 @@ public sealed partial class AtmosphereSystem
     public KsFluidMixture? KsGetTileFluid(GridAtmosphereComponent gridAtmosphereComponent, Vector2i indices)
     {
         return gridAtmosphereComponent.Tiles.TryGetValue(indices, out var tile) ? tile.Air?.Fluid : null;
+    }
+
+    /// <returns>The tile at a position if its air holds vapor and can change, or else null.</returns>
+    public TileAtmosphere? KsGetVaporTile(GridAtmosphereComponent gridAtmosphereComponent, Vector2i indices)
+    {
+        return gridAtmosphereComponent.Tiles.TryGetValue(indices, out var tile) && tile.Air is { Fluid: not null, Immutable: false } ? tile : null;
     }
 
     /// <summary>

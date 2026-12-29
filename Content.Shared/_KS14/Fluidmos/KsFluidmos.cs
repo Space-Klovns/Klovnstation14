@@ -140,7 +140,7 @@ public static class KsFluidmos
     public const float MinActivePressure = 0.01f;
 
     /// <summary>
-    ///     Fraction past saturation linked vapor on a tile must reach before it condenses, so a puddle and its tile do
+    ///     Fraction past saturation vapor on a tile, linked or not, must reach before it condenses, so a puddle and its tile do
     ///         not oscillate.
     /// </summary>
     public const float SupersaturationMargin = 0.05f;

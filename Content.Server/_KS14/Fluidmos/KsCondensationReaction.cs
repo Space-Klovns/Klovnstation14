@@ -3,6 +3,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Reactions;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
 using JetBrains.Annotations;
 
@@ -15,9 +16,7 @@ namespace Content.Server._KS14.Fluidmos;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The rate is Hertz–Knudsen over the tile's floor, one square metre, at the puddle coefficient, capped at the
-///             excess over saturation. The margin keeps the puddle and the tile from trading the same vapor back and
-///             forth against the puddle's own evaporation.
+///         How much is <see cref="KsTileCondensation"/>'s, shared with vapor that has no gas.
 ///     </para>
 ///     <para>
 ///         The energy is <c>BoilTileEffect</c>'s accounting in reverse: the condensed units take their sensible heat
@@ -49,53 +48,29 @@ public sealed partial class KsCondensationReaction : IGasReactionEffect
             _propertiesSystem.ByGas[(int)Gas] is not { Volatile: true } properties)
             return ReactionResult.NoReaction;
 
+        // Nearly every humid tile stops here.
+        var moles = mixture.GetMoles(Gas);
+        if (KsTileCondensation.GetExcessMoles(properties, mixture, moles) <= 0f)
+            return ReactionResult.NoReaction;
+
         var temperature = mixture.Temperature;
+        var heatCapacity = atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true);
         // Tile air reacts once per atmos cycle, not once per atmos tick (a fire makes it react more often).
-        var condensedMoles = GetCondensingMoles(properties, mixture, Gas, atmosphereSystem.RealAtmosTime());
-        if (condensedMoles <= 0f)
+        var units = KsTileCondensation.GetCondensingUnits(properties, mixture, moles, heatCapacity, atmosphereSystem.RealAtmosTime());
+        if (units <= 0f || !_tileSystem.CanHoldPuddle(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices))
             return ReactionResult.NoReaction;
-
-        var units = (float)FixedPoint2.New(condensedMoles / properties.MolesPerUnit);
-        if (units <= 0f)
-            return ReactionResult.NoReaction;
-
-        condensedMoles = units * properties.MolesPerUnit;
 
         // The reverse of boiling: the liquid leaves with its sensible heat, and its latent heat stays in the air.
-        var heatCapacity = atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true);
         var energy = heatCapacity * temperature - units * properties.SpecificHeat * temperature + units * properties.LatentHeat;
 
-        mixture.AdjustMoles(Gas, -condensedMoles);
+        mixture.AdjustMoles(Gas, -units * properties.MolesPerUnit);
 
         var heatCapacityAfter = atmosphereSystem.GetHeatCapacity(mixture, applyScaling: true);
         if (heatCapacityAfter > Atmospherics.MinimumHeatCapacity)
             mixture.Temperature = MathF.Max(energy / heatCapacityAfter, Atmospherics.TCMB);
 
-        _tileSystem.QueueCondensate(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices, properties.Id, units, temperature);
+        _tileSystem.QueueCondensate(tileAtmosphere.GridIndex, tileAtmosphere.GridIndices,
+            new Solution(properties.Id, FixedPoint2.New(units)) { Temperature = temperature });
         return ReactionResult.Reacting;
-    }
-
-    /// <summary>
-    ///     Moles of a linked gas that condense out of <paramref name="mixture"/> over <paramref name="seconds"/>: none at
-    ///         or above the critical temperature or within the supersaturation margin, otherwise the Hertz–Knudsen flux
-    ///         over one square metre, capped at the excess over saturation.
-    /// </summary>
-    public static float GetCondensingMoles(KsFluidReagentProperties properties, GasMixture mixture, Gas gas, float seconds)
-    {
-        var temperature = mixture.Temperature;
-        if (mixture.Volume <= 0f || temperature <= 0f || temperature >= properties.CriticalTemperature)
-            return 0f;
-
-        var moles = mixture.GetMoles(gas);
-        var partialPressure = moles * Atmospherics.R * temperature / mixture.Volume;
-        var saturationPressure = KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
-        if (partialPressure <= saturationPressure * (1f + KsFluidmos.SupersaturationMargin))
-            return 0f;
-
-        // Condensing is the Hertz-Knudsen flux with its sign reversed, over the tile's floor.
-        var flux = KsPhaseMath.HertzKnudsenFlux(KsFluidmos.PuddleHertzKnudsenAlpha, partialPressure - saturationPressure,
-            properties.InverseSqrtTwoPiMR, temperature);
-        var excessMoles = moles - saturationPressure * mixture.Volume / (Atmospherics.R * temperature);
-        return MathF.Max(0f, MathF.Min(flux * seconds, excessMoles));
     }
 }

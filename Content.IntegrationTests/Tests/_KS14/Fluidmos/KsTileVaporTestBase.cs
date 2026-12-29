@@ -150,17 +150,18 @@ public abstract class KsTileVaporTestBase : GameTest
     /// <summary>
     ///     Runs the vapor's own pass and nothing else of atmos: no LINDA, wind or breaches.
     /// </summary>
-    protected void RunPassAlone(GridEntity grid, int cycles)
+    /// <param name="wake">Whether to wake every tile holding vapor each time, as air that keeps changing does.</param>
+    protected void RunPassAlone(GridEntity grid, int cycles, bool wake = true)
     {
         for (var i = 0; i < cycles; i++)
         {
             foreach (var tile in grid.Comp1.Tiles.Values)
             {
-                if (tile.Air is { Fluid: not null, Immutable: false })
+                if (wake && tile.Air is { Fluid: not null, Immutable: false })
                     Vapor.Wake(grid.Owner, tile);
             }
 
-            Vapor.StartCycle(grid.Owner);
+            Vapor.StartCycle(grid.Owner, _passCycle);
             Vapor.Continue(grid.Owner, _passCycle++, int.MaxValue);
         }
     }

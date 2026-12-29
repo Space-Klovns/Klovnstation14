@@ -196,6 +196,20 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.tile_vapor_trace_seconds", 60f, CVar.SERVERONLY);
 
     /// <summary>
+    ///     Seconds between two times that vapor past saturation condenses out of a tile's air, up to 60. The rate stays the same:
+    ///         longer means fewer, bigger drops, and puddles that change less often. 0 is every atmos cycle.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosTileVaporCondenseInterval =
+        CVarDef.Create("klovn.atmos.tile_vapor_condense_interval", 3f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Units past saturation a tile's vapor needs to start a puddle. Less stays in the air, or gathers where there is a puddle
+    ///         already. Keeps a thin cloud from leaving a puddle nobody can see on every tile.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosTileVaporCondenseMinimumUnits =
+        CVarDef.Create("klovn.atmos.tile_vapor_condense_minimum_units", 0.25f, CVar.SERVERONLY);
+
+    /// <summary>
     ///     How many times its own volume of air a breath draws vapor from, when breathing the air around one and not a tank.
     ///         A breath is a 5000th of a tile, so without this fumes would do next to nothing. At the default a breath, every
     ///         4 seconds, takes 40% of the tile's vapor: 10% a second, as smoke gives. What is breathed in leaves the air.
