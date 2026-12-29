@@ -21,6 +21,53 @@ public sealed partial class KsWallHealerSystem
     }
 
     /// <summary>
+    ///     Cuts one treatment's <paramref name="doses"/> down to what the patient's ID card still allows, if the station
+    ///         has an allowance. Refuses, telling the patient, if the card allows nothing more, or if the station
+    ///         requires a card and they have none.
+    /// </summary>
+    /// <param name="allowance">What the treatment is to be spent from, if anything.</param>
+    private bool TryLimitByAllowance(Entity<KsWallHealerComponent> healer,
+        EntityUid patient,
+        float[] doses,
+        float totalDose,
+        out Entity<KsWallHealerAllowanceComponent>? allowance)
+    {
+        allowance = null;
+        if (!healer.Comp.RequiresIdCard && healer.Comp.Allowance == null)
+            return true;
+
+        if (!_idCardSystem.TryFindIdCard(patient, out var idCard))
+        {
+            if (!healer.Comp.RequiresIdCard)
+                return true;
+
+            FailTreatment(healer, patient, "ks-wall-healer-no-id");
+            return false;
+        }
+
+        // Only the server adds the allowance, so a client's first prediction for a card goes unlimited.
+        if (healer.Comp.Allowance is not { } allowanceId || ResolveAllowance(idCard) is not { } cardAllowance)
+            return true;
+
+        var remaining = GetRemainingAllowance(cardAllowance, allowanceId);
+        if (remaining <= 0f)
+        {
+            FailTreatment(healer, patient, "ks-wall-healer-allowance-spent", arguments: [("card", idCard.Owner)]);
+            return false;
+        }
+
+        allowance = cardAllowance;
+        if (totalDose > remaining)
+        {
+            var scale = remaining / totalDose;
+            for (var i = 0; i < doses.Length; i++)
+                doses[i] *= scale;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///     How much of <paramref name="allowance"/> is spent, after what has recovered since it was last spent.
     /// </summary>
     private float GetSpentAllowance(Entity<KsWallHealerAllowanceComponent> card, KsWallHealerAllowancePrototype allowance)
