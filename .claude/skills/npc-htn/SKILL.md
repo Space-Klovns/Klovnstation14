@@ -462,9 +462,9 @@ may. `ks_squaddebug` draws every meter a member has as a bar under it.
 ## Tile dangers
 
 Fires start and go out too often for the navmesh, which every NPC shares and which is dear to rebuild, so dangers sit
-beside it (`PathfindingSystem.Klovn.Danger.cs`), in a small array per burning chunk. They raise what a poly costs a path
-request that avoids them, and are never walls, so an NPC with no other way still gets through. Tiles touching a danger
-cost a little more (`marginCost`), so a path leaves a gap where that is a short way round.
+beside it (`PathfindingSystem.Klovn.Danger.cs`), in a small array per burning chunk (`TileDangerLayer`). They raise what
+a poly costs a path request that avoids them, and are never walls, so an NPC with no other way still gets through. Tiles
+touching a danger cost a little more (`marginCost`), so a path leaves a gap where that is a short way round.
 
 - **What is dangerous:** an entity with `NpcTileDanger` makes its whole tile so. Gas fires have no entity and come from
   `AtmosphereSystem.GetGasFires`. Primed explosives and flashes make every tile they would reach a `Blast` or `Flash`
