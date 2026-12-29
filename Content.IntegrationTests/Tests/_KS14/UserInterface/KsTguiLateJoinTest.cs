@@ -14,6 +14,7 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
@@ -145,7 +146,7 @@ public sealed class KsTguiLateJoinTest : GameTest
                 var entry = window.JobEntries.Single();
                 var department = Client.ResolveDependency<IPrototypeManager>().EnumeratePrototypes<DepartmentPrototype>()
                     .First(department => department.Roles.Contains(JanitorJob));
-                var (departmentColor, _) = KsTguiLateJoinWindow.DepartmentLook(department);
+                var (departmentColor, _) = KsTguiLateJoinCard.DepartmentLook(department);
 
                 var rowBox = (StyleBoxFlat) entry.StyleBoxOverride;
                 Control parent = entry;
@@ -167,9 +168,9 @@ public sealed class KsTguiLateJoinTest : GameTest
                 }
                 else
                 {
-                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinWindow.BaronCardBackground),
+                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinCard.BaronCardBackground),
                         "Baron's card is its dark panel");
-                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinWindow.Darken(departmentColor, 10f)),
+                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinCard.Darken(departmentColor, 10f)),
                         "Baron's row is not filled with the department's colour");
                     Assert.That(rowBox.BorderColor, Is.EqualTo(departmentColor), "Baron's row has a bar in the department's colour");
                     Assert.That(rowBox.BorderThickness.Left, Is.GreaterThan(0f));
@@ -180,6 +181,49 @@ public sealed class KsTguiLateJoinTest : GameTest
                 window.Dispose();
             }
         });
+    }
+
+    /// <summary>
+    ///     A card's heading counts its open slots, and follows them.
+    /// </summary>
+    [Test]
+    public async Task ACardCountsItsOpenSlots()
+    {
+        var station = new NetEntity(901);
+        await Client.WaitAssertion(() =>
+        {
+            var window = new KsTguiLateJoinWindow((_, _) => { });
+            window.Populate(
+                new Dictionary<NetEntity, string> { [station] = "First" },
+                new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>
+                {
+                    [station] = new() { [JanitorJob] = 2, [ClownJob] = 3 },
+                });
+
+            var janitor = window.JobEntries.Single(entry => entry.JobId == JanitorJob);
+            var heading = Heading(janitor);
+            Assert.That(heading, Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots", ("count", 5))));
+
+            janitor.SetAmount(1);
+            Assert.That(Heading(janitor), Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots", ("count", 4))));
+
+            janitor.SetAmount(null);
+            Assert.That(Heading(janitor), Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots-unlimited")));
+            window.Dispose();
+        });
+    }
+
+    /// <summary>
+    ///     The slots in the heading of the card this job is on: the second label of the card's title.
+    /// </summary>
+    private static string Heading(Control entry)
+    {
+        var card = entry;
+        while (card is not PanelContainer { ToolTip: not null })
+            card = card.Parent!;
+
+        var title = (PanelContainer)card.GetChild(0).GetChild(0);
+        return ((Label)title.GetChild(0).GetChild(1)).Text;
     }
 
     private static void Press(BaseButton button)

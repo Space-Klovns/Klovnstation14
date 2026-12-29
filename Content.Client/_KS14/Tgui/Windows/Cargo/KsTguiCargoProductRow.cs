@@ -3,7 +3,6 @@ using Content.Shared.Cargo.Prototypes;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using XColor = Robust.Shared.Maths.Color;
 
 namespace Content.Client._KS14.Tgui.Windows.Cargo;
 
@@ -13,8 +12,6 @@ namespace Content.Client._KS14.Tgui.Windows.Cargo;
 /// </summary>
 public sealed class KsTguiCargoProductRow : KsTguiImageButton
 {
-    private static readonly XColor Gold = XColor.FromHex("#FFD700");
-
     public CargoProductPrototype Product { get; }
 
     public KsTguiCargoProductRow(CargoProductPrototype product, Texture? icon, string productName, string cost)
@@ -32,7 +29,7 @@ public sealed class KsTguiCargoProductRow : KsTguiImageButton
             HorizontalExpand = true,
             MouseFilter = MouseFilterMode.Ignore,
         });
-        row.AddChild(new Label { Text = cost, FontColorOverride = Gold, MouseFilter = MouseFilterMode.Ignore });
+        row.AddChild(new Label { Text = cost, FontColorOverride = KsTguiCargoColors.Gold, MouseFilter = MouseFilterMode.Ignore });
         Content = row;
     }
 }

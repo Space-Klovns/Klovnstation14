@@ -21,6 +21,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -233,6 +234,256 @@ public sealed class KsTguiCargoWindowTest : GameTest
             Assert.That(notices.Select(notice => notice.Text), Does.Contain(Loc.GetString("ks-tgui-cargo-empty-checkout")));
             bui.Dispose();
         });
+    }
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsTestCargoConsoleSlips
+  components:
+  - type: CargoOrderConsole
+    mode: PrintSlip
+
+- type: entity
+  id: KsTestCargoConsoleSender
+  components:
+  - type: CargoOrderConsole
+    mode: SendToPrimary
+
+- type: entity
+  id: KsTestCargoConsoleDirect
+  components:
+  - type: CargoOrderConsole
+    baseTransferLimit: 0.25
+    allowedGroups: [ market ]
+
+- type: entity
+  id: KsTestCargoStation
+  components:
+  - type: StationBankAccount
+    accounts:
+      Cargo: 1000
+      Medical: 50
+      Science: 50
+";
+
+    private readonly EntProtoId _slipConsole = "KsTestCargoConsoleSlips";
+    private readonly EntProtoId _senderConsole = "KsTestCargoConsoleSender";
+    private readonly EntProtoId _directConsole = "KsTestCargoConsoleDirect";
+    private readonly EntProtoId _bankStation = "KsTestCargoStation";
+
+    private (KsTguiCargoConsoleWindow Window, EntityUid Station, CargoOrderConsoleComponent Console) MakeWindow(EntProtoId consoleId)
+    {
+        var console = Client.EntMan.SpawnEntity(consoleId, new MapCoordinates(0f, 0f, MapId.Nullspace));
+        var station = Client.EntMan.SpawnEntity(_bankStation, new MapCoordinates(0f, 0f, MapId.Nullspace));
+        var window = new KsTguiCargoConsoleWindow(console, Client.EntMan, Client.ProtoMan, Client.System<SpriteSystem>(), "Requester");
+        return (window, station, Client.EntMan.GetComponent<CargoOrderConsoleComponent>(console));
+    }
+
+    private static List<string> Texts(KsTguiCargoConsoleWindow window)
+    {
+        var labels = new List<Label>();
+        Collect(window, labels);
+        return labels.Select(label => label.Text).ToList();
+    }
+
+    /// <summary>
+    ///     A request's row says what was ordered, by whom, why and for how much, and can only be approved by a console that
+    ///         approves, while the shuttle has room.
+    /// </summary>
+    [Test]
+    public async Task ARequestRowShowsTheOrderAndWhoCanApproveIt()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var product = Client.ProtoMan.EnumeratePrototypes<CargoProductPrototype>().First(product => product.Cost > 0);
+
+            foreach (var (consoleId, count, approves, enabled) in new[]
+                     {
+                         (_directConsole, 3, true, true),
+                         (_directConsole, 6, true, false),
+                         (_senderConsole, 3, false, false),
+                     })
+            {
+                var (window, station, console) = MakeWindow(consoleId);
+                List<CargoOrderData> orders =
+                [
+                    new(11, product.ID, 2, "Somebody", "Because", console.Account),
+                    new(12, product.ID, 1, "", "", console.Account),
+                    new(13, product.ID, 1, "Approved", "", console.Account) { Approved = true },
+                ];
+                window.UpdateState(new CargoConsoleInterfaceState("Cargo", count, 6, NetEntity.Invalid, orders, []), station);
+
+                var texts = Texts(window);
+                Assert.That(texts, Does.Contain("#11").And.Contain("#12").And.Not.Contain("#13"));
+                Assert.That(texts, Does.Contain($"{product.Name} x2").And.Contain("Somebody"));
+                Assert.That(texts, Does.Contain(Loc.GetString("cargo-console-menu-points-amount", ("amount", product.Cost * 2))));
+                Assert.That(texts, Does.Contain(Loc.GetString("cargo-console-menu-order-row-alerts-requester-unknown")));
+                Assert.That(texts, Does.Contain(Loc.GetString(Client.ProtoMan.Index(console.Account).Code)));
+
+                var reasons = new List<RichTextLabel>();
+                Collect(window, reasons);
+                Assert.That(reasons.Select(label => label.Text), Does.Contain("Because"));
+                Assert.That(reasons.Select(label => label.Text), Does.Contain(Loc.GetString("cargo-console-menu-order-row-alerts-reason-absent")));
+
+                var buttons = new List<KsTguiButton>();
+                Collect(window, buttons);
+                var approve = buttons.Where(button => button.Icon == KsTguiIcons.Check && string.IsNullOrEmpty(button.Text)).ToList();
+                var deny = buttons.Where(button => button.Icon == KsTguiIcons.Times && string.IsNullOrEmpty(button.Text)).ToList();
+                Assert.That(approve, Has.Count.EqualTo(approves ? 2 : 0));
+                Assert.That(approve.Select(button => button.Disabled), Is.All.EqualTo(!enabled), "A full shuttle takes no more orders.");
+                Assert.That(deny, Has.Count.EqualTo(2));
+                window.Dispose();
+            }
+        });
+    }
+
+    /// <summary>
+    ///     The transfer page: the limit follows the balance, the amount can't pass it, and the picked account stays picked
+    ///         when a state builds the list again.
+    /// </summary>
+    [Test]
+    public async Task TransfersKeepToTheLimitAndThePickedAccount()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var (window, station, console) = MakeWindow(_directConsole);
+            var state = new CargoConsoleInterfaceState("Cargo", 0, 6, NetEntity.Invalid, [], []);
+            window.UpdateState(state, station);
+            var limit = (int)(1000 * console.TransferLimit);
+
+            var actions = new List<(ProtoId<CargoAccountPrototype>? Account, int Amount)>();
+            window.OnAccountAction += (account, amount) => actions.Add((account, amount));
+
+            var options = new List<OptionButton>();
+            Collect(window, options);
+            var accounts = options.Single();
+            var inputs = new List<KsTguiNumberInput>();
+            Collect(window, inputs);
+            var amount = inputs.Single();
+            var buttons = new List<KsTguiButton>();
+            Collect(window, buttons);
+            var transfer = buttons.Single(button => button.Icon == KsTguiIcons.Check && !string.IsNullOrEmpty(button.Text));
+
+            Frame(window);
+            Assert.That(Texts(window), Does.Contain(Loc.GetString("ks-tgui-cargo-transfer-limit-value", ("limit", limit))));
+            Assert.That(amount.MaxValue, Is.EqualTo((float)limit));
+            Assert.That(transfer.Disabled, Is.False);
+
+            Press(transfer);
+            Assert.That(actions[^1].Account, Is.Null, "The first choice is a withdrawal.");
+
+            Assert.That(accounts.ItemCount, Is.EqualTo(3), "A withdrawal, and every account but the console's own.");
+            accounts.SelectId(2);
+            var picked = (ProtoId<CargoAccountPrototype>?)accounts.SelectedMetadata;
+            window.UpdateState(state, station);
+            Assert.That(accounts.SelectedId, Is.EqualTo(2));
+            amount.SetValue(20f);
+            Press(transfer);
+            Assert.That(actions[^1], Is.EqualTo((picked, 20)));
+
+            amount.SetValue(0f);
+            Frame(window);
+            Assert.That(transfer.Disabled, Is.True, "Nothing to transfer.");
+            window.Dispose();
+        });
+    }
+
+    /// <summary>
+    ///     A console that only prints slips has no requests and no checkout, and leaves such a page when it is on one.
+    /// </summary>
+    [Test]
+    public async Task ASlipPrinterHasNoRequestsOrCheckout()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var (window, station, _) = MakeWindow(_slipConsole);
+            window.UpdateState(new CargoConsoleInterfaceState("Cargo", 0, 6, NetEntity.Invalid, [], []), station);
+
+            var tabs = new List<KsTguiTabItem>();
+            Collect(window, tabs);
+            PressTab(tabs[1]);
+            Assert.That(tabs[1].Selected, Is.True, "precondition: on the requests page");
+
+            Frame(window);
+            Assert.That(tabs.Take(4).Select(tab => tab.Visible), Is.EqualTo(new[] { true, false, false, true }));
+            Assert.That(tabs[0].Selected, Is.True);
+            Assert.That(tabs[1].Selected, Is.False);
+            window.Dispose();
+        });
+    }
+
+    /// <summary>
+    ///     The catalog lists a category at a time and keeps the picked one over a new state. A search looks through all of them,
+    ///         and picking a category ends it.
+    /// </summary>
+    [Test]
+    public async Task TheCatalogFiltersByCategoryOrSearch()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var (window, station, console) = MakeWindow(_directConsole);
+            var allowed = console.AllowedGroups;
+            var categories = Client.ProtoMan.EnumeratePrototypes<CargoProductPrototype>()
+                .Where(product => allowed.Contains(product.Group))
+                .GroupBy(product => Loc.GetString(product.Category))
+                .OrderBy(category => category.Key)
+                .Take(2)
+                .ToList();
+            var first = categories[0].DistinctBy(product => product.Name).Take(2).ToList();
+            var second = categories[1].Where(product => first.All(other => other.Name != product.Name)).Take(1).ToList();
+            var all = first.Concat(second).ToList();
+            var refused = Client.ProtoMan.EnumeratePrototypes<CargoProductPrototype>().First(product => !allowed.Contains(product.Group));
+            var ids = all.Append(refused).Select(product => new ProtoId<CargoProductPrototype>(product.ID)).ToList();
+            var state = new CargoConsoleInterfaceState("Cargo", 0, 6, NetEntity.Invalid, [], ids);
+            window.UpdateState(state, station);
+
+            IEnumerable<string> Shown()
+            {
+                var rows = new List<KsTguiCargoProductRow>();
+                Collect(window, rows);
+                return rows.Select(row => row.Product.ID);
+            }
+
+            List<KsTguiTabItem> CategoryTabs()
+            {
+                var tabs = new List<KsTguiTabItem>();
+                Collect(window, tabs);
+                return tabs.Skip(4).ToList(); // the pages come first
+            }
+
+            Assert.That(CategoryTabs().Select(tab => tab.Count), Is.EqualTo(new[] { all.Count, first.Count, 1 }.Select(count => count.ToString())));
+            Assert.That(Shown(), Is.EquivalentTo(all.Select(product => product.ID)));
+
+            PressTab(CategoryTabs()[2]);
+            Assert.That(Shown(), Is.EqualTo(second.Select(product => product.ID)));
+
+            window.UpdateState(state, station);
+            Assert.That(CategoryTabs()[2].Selected, Is.True, "A new state keeps the category.");
+            Assert.That(Shown(), Is.EqualTo(second.Select(product => product.ID)));
+
+            var searches = new List<KsTguiSearchBar>();
+            Collect(window, searches);
+            searches.Single().Input.SetText(first[0].Name.ToUpperInvariant(), invokeEvent: true);
+            Assert.That(Shown(), Does.Contain(first[0].ID), "A search is not held to the category.");
+            Assert.That(Shown(), Does.Not.Contain(refused.ID));
+
+            PressTab(CategoryTabs()[0]);
+            Assert.That(searches.Single().Input.Text, Is.Empty);
+            Assert.That(Shown(), Is.EquivalentTo(all.Select(product => product.ID)));
+            window.Dispose();
+        });
+    }
+
+    private static void PressTab(KsTguiTabItem tab)
+    {
+        var press = typeof(BaseButton).GetField("OnPressed", Any)!;
+        ((System.Delegate)press.GetValue(tab))!.DynamicInvoke([new BaseButton.ButtonEventArgs(tab, null)]);
+    }
+
+    private static void Frame(Control control)
+    {
+        typeof(Control).GetMethod("FrameUpdate", Any)!.Invoke(control, [new FrameEventArgs(0.1f)]);
     }
 
     private static void Press(BaseButton button)

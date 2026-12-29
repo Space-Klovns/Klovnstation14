@@ -57,6 +57,26 @@ public class KsTguiRightAlignedLineEdit : LineEdit
         _box.SetContentMarginOverride(StyleBox.Margin.Left, margin);
     }
 
+    /// <summary>
+    ///     Shows the box, for a control that turns into one while its number is typed, with everything selected.
+    /// </summary>
+    public void OpenWith(string text)
+    {
+        Visible = true;
+        Text = text;
+        UpdateAlignment();
+        GrabKeyboardFocus();
+        CursorPosition = Text.Length;
+        SelectionStart = 0;
+    }
+
+    public void Close()
+    {
+        Visible = false;
+        if (HasKeyboardFocus())
+            ReleaseKeyboardFocus();
+    }
+
     protected override void Resized()
     {
         base.Resized();
