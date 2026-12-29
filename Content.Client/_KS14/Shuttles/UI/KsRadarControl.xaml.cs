@@ -1261,9 +1261,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             // exposes you to enemy ELINT; passive fans hold steady. Reduce-motion holds
             // it at its peak instead of blinking.
             var pulse = region.Emitting
-                ? reduced
-                    ? KsHud.ConePulse.Base + KsHud.ConePulse.Amplitude
-                    : KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds)
+                ? KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds, reduced)
                 : 1f;
 
             var count = KsRegionDraw.BuildVerts(region, gridToView, worldToView, ref _ksRegionVerts);
@@ -1338,9 +1336,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var dims = handle.GetDimensions(_ksFont, text, scale);
         var pos = new Vector2((PixelSize.X - dims.X) / 2f, 6f * UIScale);
 
-        var pulse = _cfg.GetCVar(KsCCVars.HudReducedMotion)
-            ? KsHud.JammedPulse.Base + KsHud.JammedPulse.Amplitude
-            : KsHud.JammedPulse.Eval(_timing.CurTime.TotalSeconds);
+        var pulse = KsHud.JammedPulse.Eval(_timing.CurTime.TotalSeconds, _cfg.GetCVar(KsCCVars.HudReducedMotion));
         handle.DrawString(_ksFont, pos, text, scale, KsHud.JammedColor.WithAlpha(Math.Clamp(pulse, 0f, 1f)));
     }
 

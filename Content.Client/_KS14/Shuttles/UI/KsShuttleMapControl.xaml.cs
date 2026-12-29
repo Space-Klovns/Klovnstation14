@@ -346,9 +346,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
             var tint = KsHud.GetContactColor(region.Type);
 
             var pulse = region.Emitting
-                ? reduced
-                    ? KsHud.ConePulse.Base + KsHud.ConePulse.Amplitude
-                    : KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds)
+                ? KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds, reduced)
                 : 1f;
 
             var count = KsRegionDraw.BuildVerts(region, gridToView, worldToView, ref _ksConeVerts);
