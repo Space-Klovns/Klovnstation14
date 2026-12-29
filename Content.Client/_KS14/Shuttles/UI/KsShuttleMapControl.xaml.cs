@@ -13,7 +13,6 @@ using Robust.Client.Input;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.XAML;
-using Robust.Shared.Collections;
 using Robust.Shared.Configuration;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
@@ -564,7 +563,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
                 var existingVerts = _verts.GetOrNew(beaconColor);
                 var existingEdges = _edges.GetOrNew(beaconColor);
 
-                KsAddBeaconGlyph(existingEdges, existingVerts, beaconUiPos, GetMapObjectRadius() * MinimapScale);
+                KsMapGlyphs.AddBeacon(existingEdges, existingVerts, beaconUiPos, GetMapObjectRadius() * MinimapScale);
                 _beacons.Add(mapO);
 
                 _ksBeaconLabels.Add((beaconUiPos, beaconName));
@@ -602,7 +601,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
 
             // KS survey glyph instead of the stock wizden diamond: corner brackets
             // around a small lozenge read as "charted return" on the instrument face.
-            KsAddScannedGridGlyph(existingEdges, existingVerts, gridUiPos, GetMapObjectRadius() * MinimapScale);
+            KsMapGlyphs.AddScannedGrid(existingEdges, existingVerts, gridUiPos, GetMapObjectRadius() * MinimapScale);
 
             if (iffComp != null && (iffComp.Flags & IFFFlags.HideLabel) != 0x0)
                 continue;
@@ -699,7 +698,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
                     // Might need to clip the line if it's too far.
                     handle.DrawDottedLine(gridUiPos, mouseLocalPos, color, (float)realTime.TotalSeconds * 30f);
 
-                    KsDrawFtlDesignator(handle, mouseLocalPos, _ftlAngle, GetMapObjectRadius() * MinimapScale, color);
+                    KsMapGlyphs.DrawFtlDesignator(handle, mouseLocalPos, _ftlAngle, GetMapObjectRadius() * MinimapScale, color);
                 }
             }
         }
@@ -715,104 +714,6 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         mapOffset = InverseMapPosition(mapOffset);
         var coordsText = $"{mapOffset.X:0.0}, {mapOffset.Y:0.0}";
         DrawData(handle, coordsText);
-    }
-
-    /// <summary>
-    ///     The scanned-grid marker: four corner brackets around a small centre lozenge,
-    ///         appended to the same per-colour batches the stock diamonds ride so the
-    ///         IFF tint and the faint fill keep working unchanged. Sized in screen
-    ///         pixels off the stock diamond radius, so it keeps the constant on-chart
-    ///         footprint across zoom.
-    /// </summary>
-    private static void KsAddScannedGridGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
-    {
-        var half = radiusPx * 1.4f;
-        var arm = half * 0.5f;
-        var lozenge = radiusPx * 0.45f;
-
-        for (var sx = -1; sx <= 1; sx += 2)
-        {
-            for (var sy = -1; sy <= 1; sy += 2)
-            {
-                var corner = centre + new Vector2(sx * half, sy * half);
-
-                edges.Add(corner);
-                edges.Add(corner - new Vector2(sx * arm, 0f));
-                edges.Add(corner);
-                edges.Add(corner - new Vector2(0f, sy * arm));
-            }
-        }
-
-        var top = centre + new Vector2(0f, -lozenge);
-        var right = centre + new Vector2(lozenge, 0f);
-        var bottom = centre + new Vector2(0f, lozenge);
-        var left = centre + new Vector2(-lozenge, 0f);
-
-        edges.Add(top);
-        edges.Add(right);
-        edges.Add(right);
-        edges.Add(bottom);
-        edges.Add(bottom);
-        edges.Add(left);
-        edges.Add(left);
-        edges.Add(top);
-
-        // The faint interior fill the stock diamonds had, kept on the lozenge only.
-        verts.Add(top);
-        verts.Add(right);
-        verts.Add(bottom);
-        verts.Add(top);
-        verts.Add(bottom);
-        verts.Add(left);
-    }
-
-    /// <summary>
-    ///     The beacon glyph: a small open triangle, the classic chart symbol for a
-    ///         fixed nav mark, batched like the grid glyphs so the faint interior
-    ///         fill keeps working unchanged.
-    /// </summary>
-    private static void KsAddBeaconGlyph(List<Vector2> edges, List<Vector2> verts, Vector2 centre, float radiusPx)
-    {
-        var top = centre + new Vector2(0f, -radiusPx);
-        var right = centre + new Vector2(radiusPx * 0.866f, radiusPx * 0.5f);
-        var left = centre + new Vector2(-radiusPx * 0.866f, radiusPx * 0.5f);
-
-        edges.Add(top);
-        edges.Add(right);
-        edges.Add(right);
-        edges.Add(left);
-        edges.Add(left);
-        edges.Add(top);
-
-        verts.Add(top);
-        verts.Add(right);
-        verts.Add(left);
-    }
-
-    /// <summary>
-    ///     The FTL landing designator: an open footprint box turned to the dialled
-    ///         facing with a heading spike off its leading edge, replacing the stock
-    ///         diamond so the cursor speaks the instrument's glyph language. The
-    ///         colour carries the verdict, Good for clear and Warning for blocked.
-    /// </summary>
-    private static void KsDrawFtlDesignator(DrawingHandleScreen handle, Vector2 centre, Angle facing, float radiusPx, Color color)
-    {
-        var half = radiusPx * 1.2f;
-
-        var box = new ValueList<Vector2>(4)
-        {
-            centre + facing.RotateVec(new Vector2(-half, -half)),
-            centre + facing.RotateVec(new Vector2(half, -half)),
-            centre + facing.RotateVec(new Vector2(half, half)),
-            centre + facing.RotateVec(new Vector2(-half, half)),
-        };
-
-        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, box.Span, color.WithAlpha(0.05f));
-        handle.DrawPrimitives(DrawPrimitiveTopology.LineLoop, box.Span, color);
-
-        var spikeStart = centre + facing.RotateVec(new Vector2(0f, -half));
-        var spikeEnd = centre + facing.RotateVec(new Vector2(0f, -half - radiusPx * 1.6f));
-        handle.DrawLine(spikeStart, spikeEnd, color);
     }
 
     /// <summary>Returns the beacons that intersect the viewport.</summary>
