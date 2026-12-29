@@ -372,7 +372,7 @@ public sealed partial class ShuttleSystem
 
             // Process entities on this tile
             entitiesOnTile.Clear();
-            _lookup.GetLocalEntitiesIntersecting(uid, tileData.Tile, entitiesOnTile, gridComp: grid);
+            _lookup.GetLocalEntitiesIntersecting(uid, tileData.Tile, entitiesOnTile, flags: LookupFlags.Uncontained /* KS14: not what is inside others, as organs are damageable */, gridComp: grid);
 
             // this loop is a hotspot so tell if you know how to optimise it
             foreach (var localEnt in entitiesOnTile)
