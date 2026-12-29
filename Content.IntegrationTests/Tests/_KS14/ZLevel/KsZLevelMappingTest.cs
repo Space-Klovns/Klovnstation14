@@ -174,6 +174,9 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
         await Send(new KsZLevelMappingMoveLevelEvent(Net(original[0]), up: true));
         Assert.That(Stack(mapped.MapUid), Is.EqualTo(new[] { original[1], original[0] }), "the top level cannot go further up");
 
+        await Send(new KsZLevelMappingMoveLevelEvent(Net(original[0]), up: false));
+        Assert.That(Stack(mapped.MapUid), Is.EqualTo(original), "and back down");
+
         var created = original[1];
         await Send(new KsZLevelMappingDetachLevelEvent(Net(created)));
         Assert.That(Stack(created), Is.EqualTo(new[] { created }), "the detached level is a stack of one");

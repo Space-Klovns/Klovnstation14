@@ -341,6 +341,12 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         await Server.WaitPost(() => Stun());
         await RunTicks(1);
         await AssertDropped(gunUid, "Having fired a while ago");
+
+        // The control: none of that left the shooter unable to have one.
+        await GetUp();
+        gunUid = await HoldGun(FullAutoGun);
+        await GoDownFiring(gunUid, Stun);
+        await Server.WaitAssertion(() => Assert.That(IsSpasming(gunUid), Is.True, "After all that, a held full-auto trigger no longer starts a spasm."));
     }
 
     /// <summary>

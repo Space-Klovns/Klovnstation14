@@ -43,7 +43,7 @@ public sealed class KsHristovMagazineTest : GameTest
         var testMap = await Pair.CreateTestMap();
         EntityUid shooter = default, gun = default;
 
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             var mapSystem = SEntMan.System<SharedMapSystem>();
             for (var x = -1; x < 12; x++)

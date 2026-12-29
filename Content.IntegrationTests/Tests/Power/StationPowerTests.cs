@@ -156,7 +156,10 @@ public sealed class StationPowerTests : GameTest
 
         // Check that no APCs start overloaded
         var apcQuery = entMan.EntityQueryEnumerator<ApcComponent, PowerNetworkBatteryComponent>();
-        var apcCount = 0; // KS14
+        // KS14 start: a map with no APCs passes, one that didn't load doesn't
+        Assert.That(entMan.System<MapSystem>().GetAllGrids(loadedMapId).Any(), Is.True, $"precondition: {mapProtoId} loaded with a grid");
+        var apcCount = 0;
+        // KS14 end
         Assert.Multiple(() =>
         {
             while (apcQuery.MoveNext(out var uid, out var apc, out var battery))

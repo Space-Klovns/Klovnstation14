@@ -22,7 +22,7 @@ public sealed class KsZLevelStackTest : KsZLevelTestBase
     ///         down it themselves.
     /// </summary>
     [Test]
-    public async Task TestAddedLevelEndsUpUnderTheTarget()
+    public async Task TestAddedLevelSharesTheStackAndIsWalkedAsTheOneBelow()
     {
         var stack = await CreateStack();
         var zLevelSystem = SEntMan.System<KsZLevelSystem>();

@@ -21,9 +21,10 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
     public override PoolSettings PoolSettings => new() { Connected = true };
 
     /// <summary>
-    ///     Puts the player on the top of a stack of three, and something on each of the two z-levels under them.
+    ///     Puts the player on the top of a stack of three, and returns where the two z-levels under them are straight below,
+    ///         so that being out of range is not why something there does not arrive.
     /// </summary>
-    private async Task<(NetEntity OneBelow, NetEntity TwoBelow)> SetUpAsync()
+    private async Task<(MapCoordinates OneBelow, MapCoordinates TwoBelow)> SetUpAsync()
     {
         var stack = await CreateStack();
         var server = Pair.Server;
@@ -32,8 +33,8 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
         var session = Pair.Player;
         Assert.That(session, Is.Not.Null, "this test needs a connected session for anything to replicate to");
 
-        var oneBelow = NetEntity.Invalid;
-        var twoBelow = NetEntity.Invalid;
+        var oneBelow = MapCoordinates.Nullspace;
+        var twoBelow = MapCoordinates.Nullspace;
 
         await server.WaitPost(() =>
         {
@@ -44,9 +45,8 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
             var viewerUid = entManager.SpawnEntity(null, stack.SupportedCoords);
             server.PlayerMan.SetAttachedEntity(session, viewerUid);
 
-            // Directly under the viewer, so that being out of range is not why one does not arrive.
-            oneBelow = entManager.GetNetEntity(entManager.SpawnEntity(null, stack.UnderFloorCoords));
-            twoBelow = entManager.GetNetEntity(entManager.SpawnEntity(null, new MapCoordinates(0.5f, 0.5f, bottomMapId)));
+            oneBelow = entManager.System<SharedTransformSystem>().ToMapCoordinates(stack.UnderFloorCoords);
+            twoBelow = new MapCoordinates(0.5f, 0.5f, bottomMapId);
         });
 
         return (oneBelow, twoBelow);
@@ -56,8 +56,8 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
     ///     As many z-levels below the player are sent as the cvar asks for, and no more.
     /// </summary>
     /// <remarks>
-    ///     Raised step by step: a client knows an entity it was ever sent for good, so what must not arrive has to be
-    ///         checked before anything sends it. That it arrives at the next step shows it only took the cvar.
+    ///     New entities at every step: a client knows an entity it was ever sent for good, so one from an earlier step
+    ///         would seem to arrive whatever the code did.
     /// </remarks>
     [Test]
     public async Task TestAsManyLevelsBelowAreSentAsAskedFor()
@@ -65,14 +65,25 @@ public sealed class KsZLevelPvsLevelsBelowTest : KsZLevelTestBase
         await OverrideCVar(Side.Server, CVars.NetPVS, true);
         await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, 0);
 
-        var (oneBelow, twoBelow) = await SetUpAsync();
+        var (oneBelowCoordinates, twoBelowCoordinates) = await SetUpAsync();
         var clientEntManager = Pair.Client.ResolveDependency<IEntityManager>();
 
         for (var levelsBelow = 0; levelsBelow <= 2; levelsBelow++)
         {
             await OverrideCVar(Side.Server, KsCCVars.ZLevelPvsLevelsBelow, levelsBelow);
 
-            // Long enough for the PVS sweep, which runs on its own interval rather than every tick.
+            // The PVS sweep runs on its own interval rather than every tick. Until it has, the last step's setting still
+            //      sends what is put down.
+            await Pair.RunTicksSync(30);
+
+            var oneBelow = NetEntity.Invalid;
+            var twoBelow = NetEntity.Invalid;
+            await Pair.Server.WaitPost(() =>
+            {
+                oneBelow = SEntMan.GetNetEntity(SEntMan.SpawnEntity(null, oneBelowCoordinates));
+                twoBelow = SEntMan.GetNetEntity(SEntMan.SpawnEntity(null, twoBelowCoordinates));
+            });
+
             await Pair.RunTicksSync(30);
 
             await Pair.Client.WaitAssertion(() =>
