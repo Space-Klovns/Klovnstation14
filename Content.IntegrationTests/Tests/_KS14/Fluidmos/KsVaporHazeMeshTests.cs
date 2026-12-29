@@ -40,17 +40,7 @@ public sealed class KsVaporHazeMeshTests
 
     private static List<DrawVertexUV2DColor> Build(Dictionary<Vector2i, KsVaporHazeFade> fades)
     {
-        var mesh = new KsVaporHazeMesh();
-        var vertices = new List<DrawVertexUV2DColor>();
-        if (!mesh.Gather(fades, View))
-            return vertices;
-
-        while (mesh.BuildBatch(MaximumOpacity))
-        {
-            vertices.AddRange(mesh.Indices.Take(mesh.IndexCount).Select(index => mesh.Vertices[index]));
-        }
-
-        return vertices;
+        return KsHazeTriangles.Build(fades, null, MaximumOpacity);
     }
 
     [Test]

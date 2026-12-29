@@ -1,0 +1,109 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Fluidmos;
+using Content.Shared._KS14.Fluidmos.Vapor;
+using Robust.Client.Console;
+using Robust.Shared;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Network;
+using Robust.Shared.Timing;
+using Robust.UnitTesting.Pool;
+using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Components.GridAtmosphereComponent, Content.Shared.Atmos.Components.GasTileOverlayComponent, Robust.Shared.Map.Components.MapGridComponent, Robust.Shared.GameObjects.TransformComponent>;
+
+namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
+
+/// <summary>
+///     What tests of haze share: a player to see it, vapor in two colors, and time for it to get there.
+/// </summary>
+public abstract class KsVaporHazeTestBase : KsTileVaporTestBase
+{
+    [TestPrototypes]
+    private const string HazePrototypes = @"
+- type: reagent
+  id: KsVaporHazeTestRed
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
+  color: '#FF0000'
+
+- type: reagent
+  id: KsVaporHazeTestBlue
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
+  color: '#0000FF'
+";
+
+    protected static readonly KsFluidReagentKey Red = new("KsVaporHazeTestRed", null);
+    protected static readonly KsFluidReagentKey Blue = new("KsVaporHazeTestBlue", null);
+
+    protected static readonly Vector2i Middle = new(2, 2);
+
+    protected EntityUid ViewerUid;
+
+    protected async Task<GridEntity> CreateSeenRoom(Vector2? viewerPosition = null)
+    {
+        // The engine keeps what PVS last sent a player, and asserts on it if PVS was off in between, as it is from one test to
+        //      the next. A player who just joined was sent nothing.
+        await Reconnect();
+        // Pooled pairs send everything to everyone otherwise.
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+        var room = await CreateRoom();
+        await Pair.Server.WaitPost(() =>
+        {
+            ViewerUid = Pair.Server.EntMan.SpawnEntity(null, new MapCoordinates(viewerPosition ?? Vector2.Zero, room.Comp4.MapID));
+            AttachViewer();
+        });
+        await RunHaze();
+        await Pair.Client.WaitPost(() => Updates.Clear());
+        return room;
+    }
+
+    protected void AttachViewer()
+    {
+        Pair.Server.PlayerMan.SetAttachedEntity(Pair.Server.PlayerMan.Sessions.Single(), ViewerUid);
+    }
+
+    protected List<KsVaporHazeUpdateEvent> Updates => Pair.Client.System<KsVaporHazeProbeSystem>().Updates;
+
+    /// <summary>
+    ///     Long enough for the haze to be looked at, sent, and have faded to what it is now.
+    /// </summary>
+    protected async Task RunHaze()
+    {
+        var interval = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeInterval);
+        await Pair.RunTicksSync((int)(interval * 5f * (float)Pair.Server.ResolveDependency<IGameTiming>().TickRate) + 10);
+    }
+
+    protected float MolesOf(KsFluidReagentKey key, float units)
+    {
+        return units * Pair.Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(key.Prototype);
+    }
+
+    protected async Task AddUnits(GridEntity room, Vector2i indices, KsFluidReagentKey key, float units, int cycles)
+    {
+        await Pair.Server.WaitPost(() =>
+        {
+            Add(room, indices, key, MolesOf(key, units));
+            Cycle(room, cycles);
+        });
+    }
+
+    protected async Task Reconnect()
+    {
+        var client = Pair.Client;
+        await client.WaitPost(() => client.ResolveDependency<IClientConsoleHost>().ExecuteCommand("disconnect"));
+        await Pair.RunTicksSync(5);
+        client.SetConnectTarget(Pair.Server);
+        await client.WaitPost(() => client.ResolveDependency<IClientNetManager>().ClientConnect(null!, 0, null!));
+        await Pair.RunTicksSync(10);
+        await Task.WhenAll(client.WaitIdleAsync(), Pair.Server.WaitIdleAsync());
+        Assert.That(client.ResolveDependency<IClientNetManager>().IsConnected, Is.True, "The client did not reconnect.");
+    }
+}

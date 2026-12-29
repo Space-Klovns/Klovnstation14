@@ -178,7 +178,7 @@ public sealed partial class GasTileVisibleGasOverlay : Overlay
                 // by chunk, even though its currently slower.
 
                 state.drawHandle.UseShader(null);
-                if (state.ksFadeSystem.KsTryDrawAsHaze(state.drawHandle, comp, floatBounds, state.frames, state.frameCounter)) return true; // KS14: gas drawn as haze, without edges between tiles
+                if (state.ksFadeSystem.KsTryDrawAsHaze(state.drawHandle, (uid, comp), floatBounds, state.frames, state.frameCounter)) return true; // KS14: gas drawn as haze, without edges between tiles
                 foreach (var chunk in comp.Chunks.Values)
                 {
                     // KS14 start: chunks mid-blend are drawn separately

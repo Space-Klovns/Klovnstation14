@@ -425,12 +425,23 @@ has to be the gas.
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
   middle of the next (`KsVaporHazeMesh`), with no shader. So haze reaches to the middle of a wall,
   window or closed door, not the room behind it.
-- **Known limit: thin barriers.** Across something airtight on the edge of a tile, such as a directional window, haze still
-  fades out over the first half of the dry tile behind it, and a little past the corner where two walls only touch. The client isn't told what is airtight (`AirtightComponent` is the
-  server's), and a tile has no bits to spare for it.
+- **Edges.** Haze stops right at the edge of its tile, from both sides, where something thin and airtight is between it and the
+  next one, on either tile: a directional fan or window, a closed windoor. It creeps halfway into a tile that is filled: by one
+  thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air. It
+  doesn't slip through where two walls only touch, nor come out of a closed airlock, which can hold vapor of its own.
+  - It all follows from `AirtightComponent`, so a new entity needs nothing to be set for it. A tiny fan blocks every side of
+    its tile, so it counts as filling it.
+  - `KsHazeEdgeSystem` (server) works out three bits per tile (`KsHazeEdges`) for the 8 by 8 chunks with vapor haze or visible
+    gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
+    deletion, a grid split. `KsVaporHazeSenderSystem` sends them in the same message as the haze.
+  - They cost about 11 bytes a chunk: 253 bytes for a grid of 30 by 17 tiles full of rooms with haze in 8 chunks, next to 1089
+    for that haze. A chunk is sent once to each player near it, and again when something in it changes. In component state
+    they would go to everyone, and would tell a modified client about every door on the grid.
+  - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
+    drawn as before.
 
 **Visible gases look alike.** On trial: `KsGasHaze` draws plasma, tritium and the like through the same mesh, each with its own
-texture and as opaque as the server says. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
+texture and as opaque as the server says, and they stop at the same edges. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
 canisters and the air of a whole map are drawn as before.
 
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it
@@ -728,7 +739,7 @@ Breathing, puddles, reagents and interface:
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
 | `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
-| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
+| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze, up to its edges | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
 | `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
@@ -737,6 +748,10 @@ Breathing, puddles, reagents and interface:
 | `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml.cs` | Calls `KsGenerateFluidReactions` | Cards don't show pipe reactions | `KsFluidGuidebookTests` | The order the sections are filled in |
 | `Resources/Prototypes/Guidebook/engineering.yml` | Links the Fluidmos pages | The pages can't be reached | none | The Atmospherics entry's children |
 | `Resources/Prototypes/_StarLight/Entities/Objects/Tools/tools.yml` | The RPD builds the Fluidmos devices | They can't be built | none | The tool's recipe list |
+
+One thing hangs on upstream without a line of ours: `KsHazeEdgeSystem` listens to `AirtightChanged` and reads
+`AirtightComponent`. If upstream stops raising it for a change, haze keeps stopping where it did before; `KsHazeEdgeTests`
+notices.
 
 Our own code sits next to upstream's in these `partial` files, which never conflict but stop compiling when upstream renames
 what they use:
@@ -777,6 +792,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
+| `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
 | `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |

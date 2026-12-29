@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client._KS14.Atmos.GasHaze;
 using Content.Client._KS14.Atmos.GasOverlayFade;
+using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Robust.Client.Graphics;
@@ -9,26 +10,29 @@ namespace Content.Client.Atmos.EntitySystems;
 
 public sealed partial class GasTileOverlaySystem
 {
+    [Dependency] private EntityQuery<KsHazeEdgesComponent> _ksHazeEdgesQuery = default!;
+
     private readonly KsGasHaze _ksHaze = new();
     private bool _ksGasHaze;
 
     /// <param name="view">What is on screen, in the grid's tiles.</param>
     /// <returns>False when gas is to be drawn tile by tile instead.</returns>
-    public bool KsTryDrawAsHaze(DrawingHandleWorld handle, GasTileOverlayComponent overlayComponent, Box2 view, Texture[][] frames, int[] frameCounter)
+    public bool KsTryDrawAsHaze(DrawingHandleWorld handle, Entity<GasTileOverlayComponent> grid, Box2 view, Texture[][] frames, int[] frameCounter)
     {
         if (!_ksGasHaze)
             return false;
 
+        var edges = _ksHazeEdgesQuery.CompOrNull(grid.Owner)?.Chunks;
         for (var gas = 0; gas < frames.Length; gas++)
         {
             _ksHaze.Begin(view);
-            foreach (var chunk in overlayComponent.Chunks.Values)
+            foreach (var chunk in grid.Comp.Chunks.Values)
             {
                 if (_ksHaze.IsVisible(chunk.Index))
                     KsAddToHaze(chunk, gas);
             }
 
-            _ksHaze.Draw(handle, frames[gas][frameCounter[gas]]);
+            _ksHaze.Draw(handle, frames[gas][frameCounter[gas]], edges);
         }
 
         return true;

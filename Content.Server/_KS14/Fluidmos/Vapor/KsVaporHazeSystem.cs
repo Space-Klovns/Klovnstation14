@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.Atmos.HazeEdges;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
@@ -24,6 +25,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
     [Dependency] private KsTileVaporSystem _tileVaporSystem = default!;
     [Dependency] private KsVaporHazeSenderSystem _senderSystem = default!;
+    [Dependency] private KsHazeEdgeSystem _hazeEdgeSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<KsVaporHazeComponent> _hazeQuery = default!;
@@ -114,6 +116,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
             UpdateGrid((gridUid, vaporComponent, gridAtmosphereComponent));
         }
 
+        _hazeEdgeSystem.Refresh();
         _sendNextTick = true;
     }
 
