@@ -260,7 +260,7 @@ public sealed partial class ExplosionSystem
             }
 
             var toleranceValue = damagePerIntensity > 0
-                ? (float) ((totalDamageTarget - _damageableSystem.GetTotalDamage(uid)) / damagePerIntensity)
+                ? MathF.Max(0f /* KS14: never negative, as broken blockers may still stand */, (float) ((totalDamageTarget - _damageableSystem.GetTotalDamage(uid)) / damagePerIntensity))
                 : ToleranceValues.Invulnerable;
 
             explosionTolerance[index] = toleranceValue;
