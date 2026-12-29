@@ -20,6 +20,7 @@ public sealed partial class KsAnomalyGasConsumptionSystem : EntitySystem
     /// </summary>
     private const float NetworkedScalingChange = 0.1f;
 
+    [Dependency] private AnomalyScannerSystem _anomalyScannerSystem = default!;
     [Dependency] private AnomalySystem _anomalySystem = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
 
@@ -99,7 +100,7 @@ public sealed partial class KsAnomalyGasConsumptionSystem : EntitySystem
                 _atmosphereSystem.GetContainingMixture(uid, ignoreExposed: false, excite: true) is not { TotalMoles: > 0f } mixture ||
                 !TryGetInfluences(consumerComponent, mixture, out var primary, out var primaryEffect, out var secondary))
             {
-                ResetGasState((uid, consumerComponent));
+                ResetGasState((uid, consumerComponent, anomalyComponent));
                 continue;
             }
 
@@ -185,6 +186,9 @@ public sealed partial class KsAnomalyGasConsumptionSystem : EntitySystem
 
     private void ApplyModifiers(Entity<AnomalyGasConsumerComponent, AnomalyComponent> anomaly, GasModifiers modifiers, float elapsed)
     {
+        // Before the changes below, which have scanners show when the next pulse is.
+        _anomalySystem.KsSetPulseFrequency(anomaly, 1f + modifiers.PulseFrequencyBonus);
+
         if (modifiers.StabilityDelta != 0f)
             _anomalySystem.ChangeAnomalyStability(anomaly.Owner, modifiers.StabilityDelta * elapsed, anomaly.Comp2);
         if (modifiers.SeverityDelta != 0f)
@@ -194,7 +198,6 @@ public sealed partial class KsAnomalyGasConsumptionSystem : EntitySystem
 
         var consumerComponent = anomaly.Comp1;
         consumerComponent.PointMultiplier = 1f + modifiers.PointBonus;
-        consumerComponent.PulseFrequencyMultiplier = 1f + modifiers.PulseFrequencyBonus;
         consumerComponent.DecayBuffer = 1f + modifiers.DecayBufferBonus;
         consumerComponent.PulsePowerMultiplier = 1f + modifiers.PulsePowerBonus;
     }
@@ -225,26 +228,29 @@ public sealed partial class KsAnomalyGasConsumptionSystem : EntitySystem
         consumer.Comp.LastSentPrimaryScaling = primary.Scaling;
         consumer.Comp.LastSentSecondaryScaling = secondaryScaling;
         Dirty(consumer);
+        _anomalyScannerSystem.KsUpdateScannersOf(consumer.Owner);
     }
 
     /// <summary>
     ///     Puts the anomaly back to how it is with no gas acting on it.
     /// </summary>
-    private void ResetGasState(Entity<AnomalyGasConsumerComponent> consumer)
+    private void ResetGasState(Entity<AnomalyGasConsumerComponent, AnomalyComponent> anomaly)
     {
-        if (consumer.Comp.PrimaryGas == null && consumer.Comp.LastSentPrimaryScaling == -1f)
+        var consumerComponent = anomaly.Comp1;
+        if (consumerComponent.PrimaryGas == null && consumerComponent.LastSentPrimaryScaling == -1f)
             return;
 
-        consumer.Comp.PrimaryGas = null;
-        consumer.Comp.SecondaryGas = null;
-        consumer.Comp.PrimaryScalingFactor = 0f;
-        consumer.Comp.SecondaryScalingFactor = 0f;
-        consumer.Comp.LastSentPrimaryScaling = -1f;
-        consumer.Comp.LastSentSecondaryScaling = -1f;
-        consumer.Comp.PointMultiplier = 1f;
-        consumer.Comp.PulseFrequencyMultiplier = 1f;
-        consumer.Comp.DecayBuffer = 1f;
-        consumer.Comp.PulsePowerMultiplier = 1f;
-        Dirty(consumer);
+        consumerComponent.PrimaryGas = null;
+        consumerComponent.SecondaryGas = null;
+        consumerComponent.PrimaryScalingFactor = 0f;
+        consumerComponent.SecondaryScalingFactor = 0f;
+        consumerComponent.LastSentPrimaryScaling = -1f;
+        consumerComponent.LastSentSecondaryScaling = -1f;
+        consumerComponent.PointMultiplier = 1f;
+        consumerComponent.DecayBuffer = 1f;
+        consumerComponent.PulsePowerMultiplier = 1f;
+        _anomalySystem.KsSetPulseFrequency(anomaly, 1f);
+        Dirty(anomaly.Owner, consumerComponent);
+        _anomalyScannerSystem.KsUpdateScannersOf(anomaly.Owner);
     }
 }
