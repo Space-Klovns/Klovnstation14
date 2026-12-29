@@ -63,17 +63,26 @@ public sealed partial class GasMixture
     public float KsGasAndVaporMoles => TotalMoles + (Fluid?.VaporMoles ?? 0f);
 
     /// <summary>
+    ///     What a device that works its flow out in moles has to draw from: gas and unlinked vapor, which sweep the liquid along
+    ///         (<see cref="KsRemoveGasShare"/>), or the liquid by <see cref="TransferMoles"/> when it is all there is.
+    /// </summary>
+    [ViewVariables]
+    public float KsDrawableMoles => KsGasAndVaporMoles is > 0f and var moles ? moles : TransferMoles;
+
+    /// <summary>
     ///     Pressure with fluid present: gas and vapor over the free volume, plus a hydraulic term once liquid and solid
-    ///         overfill past the free-volume floor.
+    ///         overfill past the free-volume floor. Never below <see cref="KsFluidmos.MinLiquidPressure"/> with liquid.
     /// </summary>
     private float KsFluidPressure(KsFluidMixture fluid)
     {
-        return KsPressureWithCondensedUnits(fluid.CondensedUnits);
+        var pressure = KsPressureWithCondensedUnits(fluid.CondensedUnits);
+        return fluid.LiquidUnits > 0f ? MathF.Max(pressure, KsFluidmos.MinLiquidPressure) : pressure;
     }
 
     /// <summary>
     ///     What <see cref="Pressure"/> would be if this mixture held <paramref name="condensedUnits"/> of liquid and solid,
-    ///         with its gas, vapor and temperature unchanged. For flows that must not overshoot.
+    ///         with its gas, vapor and temperature unchanged, and without <see cref="KsFluidmos.MinLiquidPressure"/>. For
+    ///         flows that must not overshoot.
     /// </summary>
     public float KsPressureWithCondensedUnits(float condensedUnits)
     {
@@ -114,12 +123,20 @@ public sealed partial class GasMixture
     /// </summary>
     /// <remarks>
     ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
-    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid.
+    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid. Below
+    ///         <see cref="KsFluidmos.MinLiquidPressure"/> the flow is worked out from more gas than there is, so it is a share
+    ///         of that: a share of the trace there is would be all of the liquid, back and forth every update.
     /// </remarks>
     public GasMixture KsRemoveGasShare(float moles)
     {
         var gasAndVaporMoles = KsGasAndVaporMoles;
-        return gasAndVaporMoles > 0f ? RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f)) : Remove(moles);
+        if (gasAndVaporMoles <= 0f)
+            return Remove(moles);
+
+        if (Fluid is { LiquidUnits: > 0f })
+            gasAndVaporMoles = MathF.Max(gasAndVaporMoles, KsFluidmos.MinLiquidPressure * FreeVolume / (Atmospherics.R * Temperature));
+
+        return RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f));
     }
 
     /// <summary>

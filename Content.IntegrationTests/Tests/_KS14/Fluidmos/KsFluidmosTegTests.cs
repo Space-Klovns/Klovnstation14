@@ -9,6 +9,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
@@ -33,22 +34,7 @@ public sealed class KsFluidmosTegTests : KsFluidmosDeviceTestBase
         var server = Pair.Server;
         var entityManager = server.EntMan;
         var testMap = await CreateBreathableTestMap();
-        var centre = TileCentre(testMap);
-        EntityUid generatorUid = default;
-        EntityUid circulatorUid = default;
-
-        await server.WaitPost(() =>
-        {
-            var mapSystem = entityManager.System<SharedMapSystem>();
-            for (var y = -1; y <= 1; y++)
-                mapSystem.SetTile(testMap.Grid.Owner, testMap.Grid.Comp, testMap.Tile.GridIndices + new Vector2i(0, y), testMap.Tile.Tile);
-
-            generatorUid = entityManager.SpawnEntity(GeneratorPrototype, centre);
-            circulatorUid = SpawnCirculator(Direction.South);
-            SpawnCirculator(Direction.North);
-            server.System<PowerReceiverSystem>().SetNeedsPower(generatorUid, false);
-        });
-        await server.WaitRunTicks(10);
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
 
         await server.WaitAssertion(() =>
         {
@@ -75,7 +61,53 @@ public sealed class KsFluidmosTegTests : KsFluidmosDeviceTestBase
                     Is.EqualTo(moved).Within(0.1f).Percent, "The circulator doesn't count the vapor it moved.");
             }
         });
-        return;
+    }
+
+    /// <summary>
+    ///     Pressure drives a circulator, and liquid alone has next to none: it stays, and makes no nonsense of the flow.
+    /// </summary>
+    [Test]
+    public async Task CirculatorMovesNoLiquidAlone()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
+
+        await server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(circulatorUid, "inlet");
+            inlet.Temperature = Atmospherics.T20C;
+            inlet.Fluid = new KsFluidMixture();
+            inlet.Fluid.AddLiquid(WaterKey, SweptUnits);
+
+            UpdateDevice(testMap, generatorUid);
+
+            Assert.That(Water(inlet), Is.EqualTo(SweptUnits).Within(0.01f));
+        });
+    }
+
+    private async Task<(EntityUid Generator, EntityUid Circulator)> SpawnGenerator(TestMapData testMap)
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var centre = TileCentre(testMap);
+        EntityUid generatorUid = default;
+        EntityUid circulatorUid = default;
+
+        await server.WaitPost(() =>
+        {
+            var mapSystem = entityManager.System<SharedMapSystem>();
+            for (var y = -1; y <= 1; y++)
+                mapSystem.SetTile(testMap.Grid.Owner, testMap.Grid.Comp, testMap.Tile.GridIndices + new Vector2i(0, y), testMap.Tile.Tile);
+
+            generatorUid = entityManager.SpawnEntity(GeneratorPrototype, centre);
+            circulatorUid = SpawnCirculator(Direction.South);
+            SpawnCirculator(Direction.North);
+            server.System<PowerReceiverSystem>().SetNeedsPower(generatorUid, false);
+        });
+        await server.WaitRunTicks(10);
+
+        return (generatorUid, circulatorUid);
 
         // A circulator faces a quarter turn clockwise of the side of the generator it is on.
         EntityUid SpawnCirculator(Direction side)

@@ -110,6 +110,11 @@ Frezon are unlinked.
 - Pressure is gas and unlinked vapor over the free volume, plus a hydraulic term of `HydraulicStiffness` kPa per percent
   overfilled past that floor, capped at `MaxHydraulicPressure`. The cap exists because overfill is unbounded (a deleted
   pipe shrinks its net, a merge never checks capacity), and an infinite pressure becomes NaN in the transfer helpers.
+- **A pipe of only liquid is close to a vacuum, but never quite one**: with any liquid, `Pressure` is at least
+  `MinLiquidPressure` (0.02 kPa). Upstream's pumps take 0.01 kPa and less for an empty pipe, so they would never draw
+  liquid with no gas over it. The floor is here so that no device needs a check of its own. It is flat, not the liquid's
+  weight: scaled by how full the pipe is, the last drops would fall under a pump's threshold, and two half-full nets
+  would push liquid at each other. The orifice law's own pressures (`KsPressureWithCondensedUnits`) don't have it.
 - `TransferMoles` is what a transfer divides by: gas moles, plus unlinked vapor, plus liquid at
   `LiquidPseudoMolesPerUnit` moles per unit. `TotalMoles` stays gas-only, so gas fractions keep their meaning.
 - **Solids never move with a transfer.** `RemoveRatio` leaves them behind, which is why "ice in a pipe stays put" and
@@ -244,7 +249,9 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
 
 - **Pumps and filters** move liquid as part of the packet, through `TransferMoles`.
 - **Mixers and TEG circulators** work out their flow from gas and vapor, and sweep along the same share of the liquid
-  (`KsRemoveGasShare`).
+  (`KsRemoveGasShare`). A mixer draws an inlet of only liquid by its pseudo-moles (`KsDrawableMoles`). A flow worked
+  out from `MinLiquidPressure` is a share of the gas that pressure would be, or a radiator holding a trace of gas would
+  throw all its liquid back and forth.
 - **Passive devices** (passive gate, regulator, pressure-controlled valve, passive vent) move liquid separately, by the
   orifice law, in `KsLiquidFlowSystem.Transfer`: `conductance * √ΔP * dt` units, bisected so the flow can't overshoot
   the pressures it equalises. `DefaultLiquidConductance` gives 100 u/s at 100 kPa. The regulator passes
@@ -254,6 +261,11 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   pressure (`KsWallCondensationSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
   `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded, a condenser condensed at exactly ambient, and
   the chain's pressure drop re-boiled its liquid before the valve.
+
+What forces its flow (pumps, filters, mixers, the injector, the phase separator) draws a pipe of only liquid until it is
+empty. What only lets it pass (passive gates, regulators, valves, vents, radiators, circulators) doesn't, against any
+pressure: there is nothing to push with. A manual valve joins its nets, so it shares liquid anyway, and a passive vent
+lets the room's air in, which then drives the liquid out. `KsLiquidOnlyDeviceTests` runs each of them.
 
 Every upstream device that touches this carries a `KS14` marker. *Merging upstream*, below, lists them
 all.
@@ -621,7 +633,7 @@ the lost line too; the others only show the broken behaviour.
 To list the files again (the reagents aside), run this. A few classes elsewhere have an `InitialiseKlovn` of their own.
 
 ```sh
-git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
+git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
   -- 'Content.*' Resources/Prototypes ':!*_KS14/*' ':!*Klovn*' ':!*_KsModule*' ':!*.Ks.*' ':!Content.IntegrationTests/*'
 ```
 
@@ -663,7 +675,7 @@ Devices:
 | `Content.Server/Atmos/Piping/Trinary/Components/PressureControlledValveComponent.cs` | `KsLiquidConductance` | Doesn't compile | the build | As above |
 | `Content.Server/Atmos/Piping/Trinary/EntitySystems/PressureControlledValveSystem.cs` | Throttling, and liquid by the orifice law | Liquid doesn't cross, or rides with the gas | none | How the transfer is worked out |
 | `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasFilterSystem.cs` | Pump work on both outlets | Filtering makes no heat | none | The two merges |
-| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs` | Gas and vapor moles, `KsRemoveGasShare`, `FreeVolume`, pump work | Wrong ratios with vapor, and a flooded outlet overfills | `KsFluidmosMixerTests`. Pump work: none known | The ratio formula |
+| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs` | `KsDrawableMoles`, `KsRemoveGasShare`, `FreeVolume`, pump work | Wrong ratios with vapor, an inlet of only liquid isn't drawn, and a flooded outlet overfills | `KsFluidmosMixerTests`, `KsLiquidOnlyDeviceTests`. Pump work: none known | The ratio formula |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs` | `FreeVolume`; releases to the tile; siphoning absorbs puddles; compression heat | Vents lose liquid; siphons leave puddles and overfill | `KsFluidmosMixerTests` (`FreeVolume`). The release and the siphoned puddle: none | The release and siphon branches |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentScrubberSystem.cs` | `Scrub` gives up by `TransferMoles` and passes `ksScrubVapor` on; draws in smoke; compression heat | Vapor without gas is thrown away; fumes and smoke stay | `KsTileVaporDeviceTests`* (`TransferMoles`), `KsTileVaporReleaseTests`* (`ksScrubVapor`). The rest: none | `Scrub` returning early after it removed air |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasPassiveVentSystem.cs` | `KsReleaseLiquid`, by the orifice law; releases to the tile | Liquid stays in or pours out | `KsFluidmosDeviceTests` | The merge of pipe and room |
@@ -746,6 +758,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
+| `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
 | `KsFluidmosCycleTests` | Whole refrigeration loops: ammonia, N2O in space, a Linde nitrogen liquefier, the loop's energy balance |
 | `KsCanisterFillTests`, `Atmos/KsRpdPipeLayerTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |

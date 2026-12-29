@@ -41,6 +41,13 @@ public static class KsFluidmos
     public const float MaxHydraulicPressure = 10f * Atmospherics.MaxOutputPressure;
 
     /// <summary>
+    ///     The least kPa of a mixture with any liquid in it, whatever gas it holds. A pipe of nothing but liquid is close to a
+    ///         vacuum, but upstream's pumps take 0.01 kPa and less for an empty pipe, and would never draw it. Flat rather than
+    ///         scaled by how full the pipe is, so that the last drops are drawn too, and two nets of liquid are level.
+    /// </summary>
+    public const float MinLiquidPressure = 0.02f;
+
+    /// <summary>
     ///     How many moles a unit of liquid counts as in a transfer: tunes how fast liquid flows with the gas.
     /// </summary>
     public const float LiquidPseudoMolesPerUnit = 0.1f;
