@@ -27,57 +27,55 @@ public sealed class KsTguiCardControlsTest : GameTest
     ///     Wherever the width falls, the cards fill it: the first touches the left edge, the last of every full row the right,
     ///         the gaps are the same everywhere, and all the cards are as wide as each other.
     /// </summary>
-    [TestCase(50)]
-    [TestCase(200)]
-    [TestCase(301)]
-    [TestCase(450)]
-    [TestCase(599)]
-    [TestCase(777)]
-    [TestCase(1003)]
-    public async Task CardGridFillsItsWidth(int width)
+    [Test]
+    public async Task CardGridFillsItsWidth()
     {
-        const float gap = 6f;
-        KsTguiCardGrid grid = null;
-        var cards = new List<KsTguiImageButton>();
-
-        await Client.WaitPost(() =>
-        {
-            grid = new KsTguiCardGrid { Gap = gap, VerticalGap = gap, HorizontalExpand = true };
-            for (var i = 0; i < 40; i++)
-            {
-                var card = new KsTguiImageButton { Text = "Card " + i, TopRightText = "x" + i };
-                cards.Add(card);
-                grid.AddChild(card);
-            }
-
-            grid.Measure(new Vector2(width, 4000f));
-            grid.Arrange(new UIBox2(0f, 0f, width, grid.DesiredSize.Y));
-        });
-
         await Client.WaitAssertion(() =>
         {
-            var minimum = cards[0].CardWidth;
-            var columns = Math.Max(1, (int)MathF.Floor((width + gap) / (minimum + gap)));
-            var rows = cards.GroupBy(card => (int)MathF.Round(card.Position.Y)).ToList();
-            Assert.That(rows.First().Count(), Is.EqualTo(columns), "as many columns as fit the narrowest card");
-
-            foreach (var row in rows.Where(row => row.Count() == columns))
+            Assert.Multiple(() =>
             {
-                var ordered = row.OrderBy(card => card.Position.X).ToList();
-                Assert.That(ordered.First().Position.X, Is.EqualTo(0f).Within(1f), "flush with the left edge");
-                Assert.That(ordered.Last().Position.X + ordered.Last().Size.X, Is.EqualTo(width).Within(1f), "flush with the right edge");
+                foreach (var width in new[] { 50, 200, 301, 450, 599, 777, 1003 })
+                    AssertCardGridFills(width);
+            });
+        });
+    }
 
-                for (var i = 1; i < ordered.Count; i++)
-                {
-                    var between = ordered[i].Position.X - (ordered[i - 1].Position.X + ordered[i - 1].Size.X);
-                    Assert.That(between, Is.EqualTo(gap).Within(1f), "the same gap between every pair");
-                }
+    private static void AssertCardGridFills(int width)
+    {
+        const float gap = 6f;
+        var cards = new List<KsTguiImageButton>();
+        var grid = new KsTguiCardGrid { Gap = gap, VerticalGap = gap, HorizontalExpand = true };
+        for (var i = 0; i < 40; i++)
+        {
+            var card = new KsTguiImageButton { Text = "Card " + i, TopRightText = "x" + i };
+            cards.Add(card);
+            grid.AddChild(card);
+        }
 
-                Assert.That(ordered.Select(card => card.Size.X).Max() - ordered.Select(card => card.Size.X).Min(), Is.LessThanOrEqualTo(1f), "equal cards");
+        grid.Measure(new Vector2(width, 4000f));
+        grid.Arrange(new UIBox2(0f, 0f, width, grid.DesiredSize.Y));
+
+        var minimum = cards[0].CardWidth;
+        var columns = Math.Max(1, (int)MathF.Floor((width + gap) / (minimum + gap)));
+        var rows = cards.GroupBy(card => (int)MathF.Round(card.Position.Y)).ToList();
+        Assert.That(rows.First().Count(), Is.EqualTo(columns), $"as many columns as fit the narrowest card, {width} px wide");
+
+        foreach (var row in rows.Where(row => row.Count() == columns))
+        {
+            var ordered = row.OrderBy(card => card.Position.X).ToList();
+            Assert.That(ordered.First().Position.X, Is.EqualTo(0f).Within(1f), $"flush with the left edge, {width} px wide");
+            Assert.That(ordered.Last().Position.X + ordered.Last().Size.X, Is.EqualTo(width).Within(1f), $"flush with the right edge, {width} px wide");
+
+            for (var i = 1; i < ordered.Count; i++)
+            {
+                var between = ordered[i].Position.X - (ordered[i - 1].Position.X + ordered[i - 1].Size.X);
+                Assert.That(between, Is.EqualTo(gap).Within(1f), $"the same gap between every pair, {width} px wide");
             }
 
-            Assert.That(cards.All(card => card.Size.X >= Math.Min(minimum, width)), Is.True, "no card is narrower than its minimum");
-        });
+            Assert.That(ordered.Select(card => card.Size.X).Max() - ordered.Select(card => card.Size.X).Min(), Is.LessThanOrEqualTo(1f), $"equal cards, {width} px wide");
+        }
+
+        Assert.That(cards.All(card => card.Size.X >= Math.Min(minimum, width)), Is.True, $"no card is narrower than its minimum, {width} px wide");
     }
 
     [Test]

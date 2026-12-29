@@ -29,11 +29,8 @@ public sealed class KsTguiFontTest : GameTest
         await Pair.RunTicksSync(2);
     }
 
-    [TestCase(FontKind.Regular)]
-    [TestCase(FontKind.Bold)]
-    [TestCase(FontKind.Italic)]
-    [TestCase(FontKind.BoldItalic)]
-    public async Task BundledFontLoads(FontKind kind)
+    [Test]
+    public async Task BundledFontLoads()
     {
         var fonts = Client.ResolveDependency<KsTguiFonts>();
 
@@ -41,12 +38,15 @@ public sealed class KsTguiFontTest : GameTest
         {
             Assert.That(fonts.UsingSystemVerdana, Is.False);
 
-            var font = (StackedFont)fonts.GetFont(13, kind);
+            foreach (var kind in Enum.GetValues<FontKind>())
+            {
+                var font = (StackedFont)fonts.GetFont(13, kind);
 
-            // FontTag reads a size from a VectorFont at the top of a stack, and only there.
-            Assert.That(font.Stack[0], Is.TypeOf<VectorFont>());
-            Assert.That(((VectorFont)font.Stack[0]).Size, Is.EqualTo(13));
-            Assert.That(font.GetHeight(1f), Is.GreaterThan(0));
+                // FontTag reads a size from a VectorFont at the top of a stack, and only there.
+                Assert.That(font.Stack[0], Is.TypeOf<VectorFont>(), $"{kind}: the top of the stack");
+                Assert.That(((VectorFont)font.Stack[0]).Size, Is.EqualTo(13), $"{kind}: the size markup reads");
+                Assert.That(font.GetHeight(1f), Is.GreaterThan(0), $"{kind}: the height");
+            }
         });
     }
 
@@ -62,6 +62,11 @@ public sealed class KsTguiFontTest : GameTest
             Assert.That(hijackHolder.Hijack!(FontTag.DefaultFont, 12), Is.Not.Null);
             Assert.That(hijackHolder.Hijack!(ItalicTag.ItalicFont, 12), Is.Not.Null);
             Assert.That(hijackHolder.Hijack!(BoldItalicTag.BoldItalicFont, 12), Is.Not.Null);
+
+            // A nested stack would silently turn every [bold size=16] back into 12.
+            var fontStack = new Stack<Font>();
+            fontStack.Push(hijackHolder.Hijack!(FontTag.DefaultFont, 16)!);
+            Assert.That(FontTag.GetSizeForFontTag(fontStack, new MarkupNode("bold", null, null)), Is.EqualTo(16), "The size a nested tag inherits");
         });
 
         await SetTheme(false);
@@ -70,9 +75,6 @@ public sealed class KsTguiFontTest : GameTest
             Assert.That(hijackHolder.Hijack!(BoldTag.BoldFont, 12), Is.Null, "Off should leave Baron's font prototypes"));
     }
 
-    /// <summary>
-    ///     A nested stack would silently turn every <c>[bold size=16]</c> back into 12.
-    /// </summary>
     /// <summary>
     ///     The engine's sizes are points, and 12 of them draw at 16px, a third bigger than tgui's text.
     /// </summary>
@@ -89,22 +91,6 @@ public sealed class KsTguiFontTest : GameTest
             Assert.That(font.GetHeight(1f), Is.GreaterThan(0), "Metrics have to come from the real font, not the empty one");
             Assert.That(font.GetCharMetrics(new System.Text.Rune('A'), 1f), Is.Not.Null, "Glyphs have to fall through the empty font");
             Assert.That(font.Stack[0].GetCharMetrics(new System.Text.Rune('A'), 1f, fallback: false), Is.Null, "The size carrier must have no glyphs");
-        });
-    }
-
-    [Test]
-    public async Task MarkupSizesSurvive()
-    {
-        var hijackHolder = Client.ResolveDependency<FontTagHijackHolder>();
-
-        await Client.WaitAssertion(() =>
-        {
-            var fontStack = new Stack<Font>();
-            fontStack.Push(hijackHolder.Hijack!(FontTag.DefaultFont, 16));
-
-            var size = FontTag.GetSizeForFontTag(fontStack, new MarkupNode("bold", null, null));
-
-            Assert.That(size, Is.EqualTo(16));
         });
     }
 }
