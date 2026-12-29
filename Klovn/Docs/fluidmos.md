@@ -433,7 +433,7 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
 - **When it stops.** At `SupersaturationMargin` past saturation. A puddle only gives off unlinked vapor by boiling, below
   saturation, so the two leave each other alone in between.
 - **Mixtures.** Each reagent goes by its own saturation pressure, not by its share of the puddle (Raoult), as if none of them mixed.
-  Puddles boil that way too, so the two agree. Mixed solvents therefore stay in the air a little longer than in a pipe.
+  Reagents that differ only in data, such as two people's blood, count as one. Puddles boil each on its own too, so the two agree. Mixed solvents therefore stay in the air a little longer than in a pipe.
 - **Cooling a calm cloud.** Air can cool without atmos noticing: a puddle or ice sheet changing it by under 1 K a step wakes nothing. So a tile
   that leaves the awake list goes on a resting one (`KsTileVaporComponent.Resting`), and still gets its turn to condense, but
   nothing else. That needs no upstream line.

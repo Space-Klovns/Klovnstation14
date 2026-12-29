@@ -164,7 +164,7 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
 
         for (var i = 0; i < fluid.Count; i++)
         {
-            if (fluid.Reagents.GetKey(i).Prototype == prototype && i == index)
+            if (fluid.Reagents.GetKey(i).Prototype == prototype)
                 moles += fluid.Reagents.GetAmount(i).Vapor;
         }
 

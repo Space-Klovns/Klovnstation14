@@ -267,6 +267,27 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
     }
 
     /// <summary>
+    ///     Two people's blood is one reagent to the air, though it is kept apart.
+    /// </summary>
+    [Test]
+    public async Task ReagentsThatDifferOnlyInDataCondenseByAllThereIsOfThem()
+    {
+        var room = await CreateRoom(size: 1);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var air = Air(room, _corner);
+            Atmosphere.GetGridTileMixture(room.Owner, _corner, excite: false)!.Temperature = 420f;
+            var saturation = SaturationMoles(_oil, air.Temperature);
+            Add(room, _corner, _oil, saturation * 0.8f);
+            Assert.That(Condensation.Condense(air, seconds: 30f), Is.Null, "It is past saturation alone, so this shows nothing.");
+            Add(room, _corner, _bloodyOil, saturation * 0.8f);
+            var liquid = Condensation.Condense(air, seconds: 30f);
+            Assert.That(liquid, Is.Not.Null, "Each data was held to a saturation of its own.");
+            Assert.That(liquid!.Contents, Has.Count.EqualTo(2), "Only one of the two condensed.");
+        });
+    }
+
+    /// <summary>
     ///     Making puddles is slow, so only a few a tick. The others wait, and what they have to condense is in their air until
     ///         then: a save, a split or a deletion in between finds it there.
     /// </summary>
