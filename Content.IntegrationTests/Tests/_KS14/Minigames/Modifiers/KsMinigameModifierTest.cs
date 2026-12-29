@@ -106,13 +106,16 @@ public sealed class KsMinigameModifierTest : KsMinigameTestBase
     }
 
     [Test]
-    public async Task HostSelectsAndClampsValue()
+    public async Task OnlyTheHostOfAGatheringLobbySetsValuesWhichAreClamped()
     {
-        var host = (await GhostSessions(1))[0];
+        var sessions = await GhostSessions(2);
+        var host = sessions[0];
         var lobby = await CreateLobbyOnServer(host);
 
         await Server.WaitPost(() =>
         {
+            Assert.That(Lobbies.Join(sessions[1], lobby.Comp.Id), Is.Null, "the other player should get in");
+            AssertRefused(Lobbies.SetModifier(sessions[1], Slider, true, 2f), KsMinigameRefusals.NotHost);
             var modifiers = lobby.Comp.Modifiers;
             Assert.That(Lobbies.SetModifier(host, Slider, true, float.NaN), Is.Null);
             Assert.That(modifiers[Slider], Is.EqualTo(2f), "NaN should become the default");
@@ -125,20 +128,12 @@ public sealed class KsMinigameModifierTest : KsMinigameTestBase
 
             Assert.That(Lobbies.SetModifier(host, Slider, true, 2.1f), Is.Null);
             Assert.That(modifiers[Slider], Is.EqualTo(2f), "a value between steps should snap down");
-        });
-    }
 
-    [Test]
-    public async Task NonHostRefused()
-    {
-        var sessions = await GhostSessions(2);
-        var lobby = await CreateLobbyOnServer(sessions[0]);
-        await Server.WaitPost(() => Assert.That(Lobbies.Join(sessions[1], lobby.Comp.Id), Is.Null));
+            Lobbies.BeginGame(lobby);
+        });
 
         await Server.WaitPost(() =>
-        {
-            AssertRefused(Lobbies.SetModifier(sessions[1], Slider, true, 2f), KsMinigameRefusals.NotHost);
-        });
+            AssertRefused(Lobbies.SetModifier(host, Slider, true, 2f), KsMinigameRefusals.NotGathering));
     }
 
     [Test]
@@ -195,19 +190,6 @@ public sealed class KsMinigameModifierTest : KsMinigameTestBase
                 Assert.That(prototype.PicksRandom, Is.False, "a random should never pick another random");
                 Assert.That(value, Is.EqualTo(prototype.Slider?.Default ?? 1f), "picked modifiers sit at their defaults");
             }
-        });
-    }
-
-    [Test]
-    public async Task NotGatheringRefused()
-    {
-        var host = (await GhostSessions(1))[0];
-        var lobby = await CreateLobbyOnServer(host);
-
-        await Server.WaitPost(() => Lobbies.BeginGame(lobby));
-        await Server.WaitPost(() =>
-        {
-            AssertRefused(Lobbies.SetModifier(host, Slider, true, 2f), KsMinigameRefusals.NotGathering);
         });
     }
 
