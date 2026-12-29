@@ -41,12 +41,10 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
 
     [Dependency] private IGameTiming _timing = default!;
 
-    private readonly IEntityManager _entityManager;
     private readonly IPrototypeManager _protoManager;
     private readonly CargoSystem _cargoSystem;
     private readonly SpriteSystem _spriteSystem;
     private readonly EntityUid _owner;
-    private readonly string _defaultRequester;
 
     private readonly EntityQuery<CargoOrderConsoleComponent> _orderConsoleQuery;
     private readonly EntityQuery<StationBankAccountComponent> _bankQuery;
@@ -55,30 +53,37 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
     private Page _page;
     private int _orderCount;
     private List<CargoOrderData> _orders = new();
-
-    private readonly KsTguiSection _statusSection;
-    private readonly KsTguiLabeledListItem _accountItem;
-    private readonly KsTguiLabeledListItem _capacityItem;
-    private readonly KsTguiAnimatedNumber _balanceLabel;
-
-    private readonly KsTguiSection _tabsSection;
-    private readonly KsTguiTabs _pageTabs;
-    private readonly KsTguiTabItem _requestsTab;
-    private readonly KsTguiTabItem _checkoutTab;
-    private readonly KsTguiButton _clearButton;
-
-    private readonly KsTguiCargoCatalogPage _catalogPage;
-
-    private readonly BoxContainer _requestsPage;
-    private readonly BoxContainer _requestsBox;
-
     private List<KsCargoAwaitingOrder> _awaiting = new();
 
-    private readonly BoxContainer _checkoutPage;
-    private readonly BoxContainer _checkoutBox;
+    private readonly KsTguiAnimatedNumber _balanceLabel = new()
+    {
+        FontColorOverride = KsTguiCargoColors.Gold,
+        Format = points => Loc.GetString("cargo-console-menu-points-amount", ("amount", (int)MathF.Round(points))),
+        Value = 0f,
+    };
+    private readonly KsTguiLabeledListItem _capacityItem = new() { Label = Loc.GetString("ks-tgui-cargo-capacity"), Text = "0/0" };
 
+    private readonly KsTguiSection _tabsSection = new();
+    private readonly KsTguiTabs _pageTabs = new() { Fluid = true, Margin = new Thickness(-1f) };
+    private readonly KsTguiTabItem _requestsTab;
+    private readonly KsTguiTabItem _checkoutTab;
+    private readonly KsTguiButton _clearButton = new()
+    {
+        Text = Loc.GetString("ks-tgui-cargo-clear"),
+        Icon = KsTguiIcons.Times,
+        Color = KsTguiColor.Transparent,
+        Compact = true,
+        Visible = false,
+    };
+
+    private readonly BoxContainer _requestsBox = new() { Orientation = BoxContainer.LayoutOrientation.Vertical };
+    private readonly BoxContainer _checkoutBox = new() { Orientation = BoxContainer.LayoutOrientation.Vertical };
+
+    private readonly KsTguiCargoCatalogPage _catalogPage;
+    private readonly BoxContainer _requestsPage;
+    private readonly BoxContainer _checkoutPage;
     private readonly KsTguiCargoFundsPage _fundsPage;
-    private readonly KsTguiCargoOrderModal _orderWindow;
+    private readonly KsTguiCargoOrderModal _orderWindow = new();
 
     /// <summary>
     ///     Requester, reason, product and amount of an order the player filled in.
@@ -98,12 +103,10 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         string defaultRequester)
     {
         IoCManager.InjectDependencies(this);
-        _entityManager = entityManager;
         _protoManager = protoManager;
         _cargoSystem = entityManager.System<CargoSystem>();
         _spriteSystem = spriteSystem;
         _owner = owner;
-        _defaultRequester = defaultRequester;
 
         _orderConsoleQuery = entityManager.GetEntityQuery<CargoOrderConsoleComponent>();
         _bankQuery = entityManager.GetEntityQuery<StationBankAccountComponent>();
@@ -112,86 +115,43 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         SetSize = new Vector2(800f, 700f);
         MinSize = new Vector2(600f, 500f);
 
-        _orderWindow = new KsTguiCargoOrderModal();
-        _orderWindow.OnSubmitted += (requester, reason, product, amount) => OnOrderSubmitted?.Invoke(requester, reason, product, amount);
+        _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-catalog"), KsTguiIcons.List, selected: true);
+        _requestsTab = _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-requests"), KsTguiIcons.Envelope);
+        _checkoutTab = _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-checkout"), KsTguiIcons.Cart);
+        _pageTabs.AddTab(Loc.GetString("cargo-console-menu-tab-title-funds"), KsTguiIcons.Coins);
+        _tabsSection.Buttons = _clearButton;
+        _tabsSection.AddChild(_pageTabs);
 
+        _catalogPage = new KsTguiCargoCatalogPage(owner, entityManager, protoManager, spriteSystem);
+        _requestsPage = MakePage(_requestsBox);
+        _checkoutPage = MakePage(_checkoutBox);
+        _fundsPage = new KsTguiCargoFundsPage(protoManager);
+
+        _pageTabs.OnTabSelected += _ => SelectPage((Page)_pageTabs.SelectedIndex);
+        _clearButton.OnPressed += _ => ClearRequests();
+        _catalogPage.OnProductPressed += (product, cost) =>
+            _orderWindow.Show(product, product.Name, product.Description, cost, defaultRequester);
+        _orderWindow.OnSubmitted += (requester, reason, product, amount) => OnOrderSubmitted?.Invoke(requester, reason, product, amount);
+        _fundsPage.OnAccountAction += (account, amount) => OnAccountAction?.Invoke(account, amount);
+        _fundsPage.OnToggleLimit += () => OnToggleUnboundedLimit?.Invoke();
+
+        AddContents();
+        SelectPage(Page.Catalog);
+    }
+
+    private void AddContents()
+    {
         var root = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = KsTguiSection.Gap,
             Margin = new Thickness(6f),
         };
-
-        // Status
-        _statusSection = new KsTguiSection();
-        _balanceLabel = new KsTguiAnimatedNumber
-        {
-            FontColorOverride = KsTguiCargoColors.Gold,
-            Format = points => Loc.GetString("cargo-console-menu-points-amount", ("amount", (int)MathF.Round(points))),
-            Value = 0f,
-        };
-        _statusSection.Buttons = _balanceLabel;
-        var statusList = new KsTguiLabeledList();
-        _accountItem = statusList.AddItem(Loc.GetString("ks-tgui-cargo-account"), Loc.GetString("cargo-console-menu-account-name-none-text"));
-        _capacityItem = statusList.AddItem(Loc.GetString("ks-tgui-cargo-capacity"), "0/0");
-        _statusSection.AddChild(statusList);
-        root.AddChild(_statusSection);
-
-        if (entityManager.TryGetComponent<CargoOrderConsoleComponent>(owner, out var orderConsole))
-        {
-            var accountProto = _protoManager.Index(orderConsole.Account);
-            _statusSection.Title = Loc.GetString(accountProto.Name);
-            _accountItem.Text = Loc.GetString(accountProto.Code);
-            _accountItem.TextColor = accountProto.Color;
-        }
-
-        // Tabs
-        _clearButton = new KsTguiButton
-        {
-            Text = Loc.GetString("ks-tgui-cargo-clear"),
-            Icon = KsTguiIcons.Times,
-            Color = KsTguiColor.Transparent,
-            Compact = true,
-            Visible = false,
-        };
-        _clearButton.OnPressed += _ => ClearRequests();
-
-        _tabsSection = new KsTguiSection { Buttons = _clearButton };
-        _pageTabs = new KsTguiTabs { Fluid = true, Margin = new Thickness(-1f) };
-        _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-catalog"), KsTguiIcons.List, selected: true);
-        _requestsTab = _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-requests"), KsTguiIcons.Envelope);
-        _checkoutTab = _pageTabs.AddTab(Loc.GetString("ks-tgui-cargo-tab-checkout"), KsTguiIcons.Cart);
-        _pageTabs.AddTab(Loc.GetString("cargo-console-menu-tab-title-funds"), KsTguiIcons.Coins);
-        _pageTabs.OnTabSelected += _ => SelectPage((Page)_pageTabs.SelectedIndex);
-        _tabsSection.AddChild(_pageTabs);
+        root.AddChild(MakeStatusSection());
         root.AddChild(_tabsSection);
-
-        // Catalog
-        _catalogPage = new KsTguiCargoCatalogPage(owner, entityManager, protoManager, spriteSystem);
-        _catalogPage.OnProductPressed += (product, cost) =>
-            _orderWindow.Show(product, product.Name, product.Description, cost, _defaultRequester);
         root.AddChild(_catalogPage);
-
-        // Requests
-        _requestsPage = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true, Visible = false };
-        var requestsSection = new KsTguiSection { Fill = true, Scrollable = true };
-        _requestsBox = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        requestsSection.AddChild(_requestsBox);
-        _requestsPage.AddChild(requestsSection);
         root.AddChild(_requestsPage);
-
-        // Checkout
-        _checkoutPage = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true, Visible = false };
-        var checkoutSection = new KsTguiSection { Fill = true, Scrollable = true };
-        _checkoutBox = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        checkoutSection.AddChild(_checkoutBox);
-        _checkoutPage.AddChild(checkoutSection);
         root.AddChild(_checkoutPage);
-
-        // Funds
-        _fundsPage = new KsTguiCargoFundsPage(protoManager) { Visible = false };
-        _fundsPage.OnAccountAction += (account, amount) => OnAccountAction?.Invoke(account, amount);
-        _fundsPage.OnToggleLimit += () => OnToggleUnboundedLimit?.Invoke();
         root.AddChild(_fundsPage);
 
         // The order form is a modal over the whole window: the host stacks it on the page.
@@ -199,8 +159,38 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         host.AddChild(root);
         host.AddChild(_orderWindow);
         ContentsContainer.AddChild(host);
+    }
 
-        SelectPage(Page.Catalog);
+    /// <summary>
+    ///     The console's account and its balance, and how full the shuttle is.
+    /// </summary>
+    private KsTguiSection MakeStatusSection()
+    {
+        var section = new KsTguiSection { Buttons = _balanceLabel };
+        var list = new KsTguiLabeledList();
+        var accountItem = list.AddItem(Loc.GetString("ks-tgui-cargo-account"), Loc.GetString("cargo-console-menu-account-name-none-text"));
+        list.AddChild(_capacityItem);
+        section.AddChild(list);
+
+        if (_orderConsoleQuery.TryComp(_owner, out var orderConsole))
+        {
+            var account = _protoManager.Index(orderConsole.Account);
+            section.Title = Loc.GetString(account.Name);
+            accountItem.Text = Loc.GetString(account.Code);
+            accountItem.TextColor = account.Color;
+        }
+
+        return section;
+    }
+
+    private static BoxContainer MakePage(Control contents)
+    {
+        var section = new KsTguiSection { Fill = true, Scrollable = true };
+        section.AddChild(contents);
+
+        var page = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true };
+        page.AddChild(section);
+        return page;
     }
 
     private void SelectPage(Page page)
