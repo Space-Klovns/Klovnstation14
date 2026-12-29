@@ -98,7 +98,7 @@ public sealed class KsSightBlockers(Action<Entity<MapGridComponent>, Vector2i, K
         foreach (var corner in corners)
         {
             var side = corner - previous;
-            var along = Math.Clamp(Vector2.Dot(place - previous, side) / side.LengthSquared(), 0f, 1f);
+            var along = Math.Clamp(Vector2.Dot(place - previous, side) / MathF.Max(side.LengthSquared(), 0.0001f), 0f, 1f);
             distance = MathF.Min(distance, Vector2.Distance(place, previous + side * along));
             previous = corner;
         }
