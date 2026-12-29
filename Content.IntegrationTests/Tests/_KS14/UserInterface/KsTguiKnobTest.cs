@@ -443,6 +443,58 @@ public sealed class KsTguiKnobTest : GameTest
     }
 
     /// <summary>
+    ///     The triangles are kept while nothing they depend on changes, and match a knob drawn for the first time as soon as
+    ///         something does.
+    /// </summary>
+    [Test]
+    public async Task GeometryIsOnlyRebuiltWhenWhatItShowsChanges()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            const float scale = 2f;
+            KsTguiKnob Knob() => new() { MinValue = 0f, MaxValue = 100f };
+            ArraySegment<DrawVertexUV2DColor> Build(KsTguiKnob knob, XColor modulate) =>
+                knob.BuildVertices(scale, new Vector2(knob.KnobSide * scale), modulate);
+
+            var kept = Knob();
+            kept.SetValue(40f);
+
+            // A mark that working the triangles out again would overwrite.
+            var first = Build(kept, XColor.White);
+            var mark = new Vector2(-1234f, 0f);
+            first.AsSpan()[0].Position = mark;
+            Assert.That(Build(kept, XColor.White)[0].Position, Is.EqualTo(mark), "Nothing changed, so nothing should be worked out again.");
+
+            Action<KsTguiKnob>[] changes =
+            [
+                knob => knob.SetValue(60f),
+                knob => knob.Color = KsTguiColor.Red,
+                knob => knob.FillValue = 20f,
+                knob => knob.Bipolar = true,
+                knob => knob.MaxValue = 200f,
+                knob => knob.KnobSize = 2f,
+            ];
+            for (var i = 0; i < changes.Length; i++)
+            {
+                changes[i](kept);
+                var fresh = Knob();
+                fresh.SetValue(40f);
+                foreach (var change in changes.Take(i + 1))
+                    change(fresh);
+
+                AssertSame(Build(kept, XColor.White), Build(fresh, XColor.White), $"after change {i}");
+                if (i == changes.Length - 1)
+                    AssertSame(Build(kept, XColor.White.WithAlpha(0.5f)), Build(fresh, XColor.White.WithAlpha(0.5f)), "under a fade");
+            }
+        });
+    }
+
+    private static void AssertSame(ArraySegment<DrawVertexUV2DColor> actual, ArraySegment<DrawVertexUV2DColor> expected, string message)
+    {
+        Assert.That(actual.Select(vertex => (vertex.Position, vertex.Color)), Is.EqualTo(expected.Select(vertex => (vertex.Position, vertex.Color))), message);
+    }
+
+    /// <summary>
     ///     The control is 2.6em square, and the cursor box turns the way the value says.
     /// </summary>
     [Test]
