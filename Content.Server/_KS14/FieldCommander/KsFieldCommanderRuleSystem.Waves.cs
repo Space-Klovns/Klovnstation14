@@ -435,7 +435,7 @@ public sealed partial class KsFieldCommanderRuleSystem
         unitComponent.Mobik = mobik;
         unitComponent.GiveOrders = asset.GiveOrders && !holdPosition;
         unitComponent.HoldPosition = holdPosition;
-        ResetStuck(unitComponent);
+        _unitProgressSystem.Reset(unitComponent);
         BlockRcdForSentUnit(rule.Comp);
 
         if (countSent)

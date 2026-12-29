@@ -1,4 +1,5 @@
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.NPC;
 
 namespace Content.Server._KS14.NPC.Pathfinding;
 
@@ -16,6 +17,20 @@ public readonly record struct PathChunkKey(EntityUid GraphUid, Vector2i Origin)
     public static PathChunkKey Of(PathPoly poly)
     {
         return new PathChunkKey(poly.GraphUid, poly.ChunkOrigin);
+    }
+
+    /// <summary>
+    ///     The chunk <paramref name="tile"/> is in.
+    /// </summary>
+    public static PathChunkKey Of(EntityUid gridUid, Vector2i tile)
+    {
+        return new PathChunkKey(gridUid, GetOrigin(tile));
+    }
+
+    public static Vector2i GetOrigin(Vector2i tile)
+    {
+        const float size = SharedPathfindingSystem.ChunkSize;
+        return new Vector2i((int) MathF.Floor(tile.X / size), (int) MathF.Floor(tile.Y / size));
     }
 }
 

@@ -23,6 +23,14 @@ public static class NpcCoordinates
     }
 
     /// <summary>
+    ///     Whether two points are on the same map and closer than <paramref name="range"/>.
+    /// </summary>
+    public static bool IsWithin(MapCoordinates a, MapCoordinates b, float range)
+    {
+        return a.MapId == b.MapId && (a.Position - b.Position).LengthSquared() < range * range;
+    }
+
+    /// <summary>
     ///     Whether <paramref name="targetPosition"/> lies within a cone of <paramref name="angleDegrees"/> (the whole
     ///         width, not the half) from <paramref name="originPosition"/>, pointed at
     ///         <paramref name="referencePosition"/>. The edge of the cone is in.

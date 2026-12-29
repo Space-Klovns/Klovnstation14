@@ -100,24 +100,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         AllowBuildingInSafeZones(component);
         RestoreAftermathLights(component);
         RefreshRespawnWindow();
-        LetGoOfRound(component);
-    }
-
-    /// <summary>
-    ///     A commander ended after its uplink was lost, in what it held the round open for since (the failed commander, the
-    ///         vote, endless mode), would leave it open with nothing left to end it: the round ends over the uplink, as it
-    ///         would have without any of them.
-    /// </summary>
-    private void LetGoOfRound(KsFieldCommanderRuleComponent component)
-    {
-        component.EndlessVoteRunning = false;
-
-        // Rules are ended with the round too, which has then ended already.
-        if (component.UplinkDestroyedTime == null || GameTicker.RunLevel != GameRunLevel.InRound)
-            return;
-
-        _scenarioSystem.SetObjectivePending(component.Faction, pending: false);
-        _scenarioSystem.CheckObjectiveRoundEnd();
+        ReleaseRoundOnEnded(component);
     }
 
     protected override void ActiveTick(EntityUid uid, KsFieldCommanderRuleComponent component, GameRuleComponent gameRule, float frameTime)
@@ -190,7 +173,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
 
         if (objectiveUids.Count == 0 ||
             !_scenarioSystem.SetPersistent(component.Faction, persistent: true) ||
-            !_scenarioSystem.SetObjectivePending(component.Faction, pending: true))
+            !HoldRoundOpen(component))
             return false;
 
         // The commander decides how the round ends; an objective must not hand it to the defenders by lasting.
@@ -308,7 +291,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
     private void OnPassengerDisembarked(Entity<KsFieldCommanderUnitComponent> entity, ref KsSupplyPodPassengerDisembarkedEvent args)
     {
         // The time in the pod is no time spent stuck.
-        ResetStuck(entity.Comp);
+        _unitProgressSystem.Reset(entity.Comp);
 
         if (!entity.Comp.GiveOrders ||
             !TryComp<KsFieldCommanderRuleComponent>(entity.Comp.RuleUid, out var ruleComponent))

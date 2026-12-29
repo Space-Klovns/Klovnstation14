@@ -5,12 +5,6 @@ namespace Content.Server._KS14.FieldCommander;
 
 public sealed partial class KsFieldCommanderRuleSystem
 {
-    /// <summary>
-    ///     How close to its bombardment an uplink taken out still counts as having lasted: its own timer deletes it at
-    ///         about that moment, and that is the commander's victory, not the defenders'.
-    /// </summary>
-    private static readonly TimeSpan UplinkLastedTolerance = TimeSpan.FromSeconds(1);
-
     #region Uplink
 
     /// <summary>
@@ -132,34 +126,6 @@ public sealed partial class KsFieldCommanderRuleSystem
 
         Transmit(component, taunt: null, major: false, component.UplinkWarningIntel,
             ("minutes", (int)Math.Ceiling(component.UplinkWarningBefore.TotalMinutes)));
-    }
-
-    private void OnUplinkLost(Entity<KsFieldCommanderRuleComponent> rule)
-    {
-        var curTime = GetCommanderTime(rule.Comp);
-        if (rule.Comp.UplinkBombardmentTime is { } bombardmentTime &&
-            curTime >= bombardmentTime - UplinkLastedTolerance)
-            return;
-
-        rule.Comp.UplinkDestroyedTime = curTime;
-        RewardUplink(rule);
-    }
-
-    /// <summary>
-    ///     Holds the round open for what follows the uplink's loss, if anything does: the failed commander first, if
-    ///         there is one, and the vote after his death.
-    /// </summary>
-    private void LeadOnFromUplink(Entity<KsFieldCommanderRuleComponent> rule)
-    {
-        // An admin sent him early, and he is still about: his death leads on from here, as it would have.
-        if (IsMobikEnding(rule.Comp))
-        {
-            _scenarioSystem.SetObjectivePending(rule.Comp.Faction, pending: true);
-            return;
-        }
-
-        if (!TryBeginMobik(rule))
-            TryStartEndlessVote(rule);
     }
 
     #endregion
