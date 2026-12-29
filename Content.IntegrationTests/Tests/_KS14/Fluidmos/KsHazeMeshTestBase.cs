@@ -33,6 +33,11 @@ public abstract class KsHazeMeshTestBase
     protected KsHazeSight? Sight;
 
     /// <summary>
+    ///     What blocks sight on a tile, since <see cref="LookFrom(Vector2, bool)"/>.
+    /// </summary>
+    protected readonly Dictionary<Vector2i, Vector2[]> Shapes = new();
+
+    /// <summary>
     ///     Looks from the middle of a tile, or some tiles from there. What is filled blocks sight, and so does a diagonal wall.
     /// </summary>
     protected void LookFrom(Vector2i tile, Vector2 offset = default, bool blocksSight = true)
@@ -43,17 +48,34 @@ public abstract class KsHazeMeshTestBase
     /// <param name="position">In tiles.</param>
     protected void LookFrom(Vector2 position, bool blocksSight = true)
     {
-        var blocking = new HashSet<Vector2i>();
+        Shapes.Clear();
         foreach (var (index, chunk) in Edges)
         {
             for (var i = 0; i < KsVaporHazeChunk.Size * KsVaporHazeChunk.Size; i++)
             {
-                if (blocksSight && ((chunk.Get(i) & KsHazeEdges.Full) != 0 || SolidCorner(chunk.Get(i)) != Vector2.Zero))
-                    blocking.Add(index * KsVaporHazeChunk.Size + new Vector2i(i % KsVaporHazeChunk.Size, i / KsVaporHazeChunk.Size));
+                var tile = index * KsVaporHazeChunk.Size + new Vector2i(i % KsVaporHazeChunk.Size, i / KsVaporHazeChunk.Size);
+                if (blocksSight && ShapeOf(chunk.Get(i)) is { } shape)
+                    Shapes[tile] = shape.Select(corner => tile + corner).ToArray();
             }
         }
 
-        Sight = new KsHazeSight(position, default, (_, other) => blocking.Contains(other));
+        Sight = new KsHazeSight(new KsSightBlockers((_, tile, blockers) =>
+        {
+            if (Shapes.TryGetValue(tile, out var shape))
+                blockers.Add(shape, Matrix3x2.Identity);
+        }));
+        Sight.LookFrom(position, default, Edges);
+    }
+
+    /// <returns>The corners, from that of the tile. Null if it doesn't block sight.</returns>
+    private static Vector2[]? ShapeOf(KsHazeEdges edges)
+    {
+        Vector2[] corners = [new(0f, 0f), new(1f, 0f), new(1f, 1f), new(0f, 1f)];
+        if ((edges & KsHazeEdges.Full) != 0)
+            return corners;
+
+        var solidCorner = SolidCorner(edges);
+        return solidCorner == Vector2.Zero ? null : corners.Where(corner => Vector2.Dot(corner - new Vector2(0.5f, 0.5f), solidCorner) >= 0f).ToArray();
     }
 
     /// <returns>Which corner a tile with two blocked sides that meet is solid at, from its middle. Zero if it isn't such a tile.</returns>
@@ -74,6 +96,12 @@ public abstract class KsHazeMeshTestBase
             Fades[chunk.Index] = fade = new KsVaporHazeFade();
 
         fade.Shown[chunk.GetTileIndex(tile)] = color.RGBA with { W = thickness };
+    }
+
+    protected bool IsHazy(Vector2i tile)
+    {
+        var chunk = new KsVaporHazeChunk(KsVaporHazeChunk.GetIndex(tile));
+        return Fades.TryGetValue(chunk.Index, out var fade) && fade.Shown[chunk.GetTileIndex(tile)].W > 0f;
     }
 
     protected void AddEdges(Vector2i tile, KsHazeEdges edges)
@@ -131,6 +159,28 @@ public abstract class KsHazeMeshTestBase
     protected float[] Profile(Vector2i tile, Vector2i direction)
     {
         return Enumerable.Range(0, 19).Select(i => At(tile, direction, i / 20f + 0.03f).W).ToArray();
+    }
+
+    /// <summary>
+    ///     How thick haze is at points all over some tiles, off any line the triangles are cut along.
+    /// </summary>
+    protected Dictionary<Vector2, float> Over(params Vector2i[] tiles)
+    {
+        var vertices = KsHazeTriangles.Build(Fades, Edges, sight: Sight);
+        var points = new Dictionary<Vector2, float>();
+        foreach (var tile in tiles)
+        {
+            for (var x = 0.05f; x < 1f; x += 0.1f)
+            {
+                for (var y = 0.05f; y < 1f; y += 0.1f)
+                {
+                    var point = tile + new Vector2(x + Off / 2f, y + Off);
+                    points[point] = KsHazeTriangles.At(vertices, point.X, point.Y).W;
+                }
+            }
+        }
+
+        return points;
     }
 
     /// <param name="distance">Tiles from the middle of the tile.</param>

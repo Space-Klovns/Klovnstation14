@@ -201,6 +201,8 @@ public sealed class KsHazeEdgeMeshTests : KsHazeMeshTestBase
         long Run()
         {
             var start = GC.GetAllocatedBytesForCurrentThread();
+            // As in a new frame.
+            Sight!.LookFrom(Sight.Position, default, Edges);
             mesh.Gather(Fades, new Box2(-20f, -20f, 20f, 20f));
             mesh.SetEdges(Edges);
             mesh.SetSight(Sight);

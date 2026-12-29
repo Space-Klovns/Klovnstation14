@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.Atmos.HazeEdges;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Graphics;
@@ -7,7 +8,7 @@ using Robust.Shared.Map.Components;
 namespace Content.Client._KS14.Atmos.HazeSight;
 
 /// <summary>
-///     Knows from where haze on a grid is seen, so that haze that crept into a wall doesn't show from behind it.
+///     Knows from where haze on a grid is seen, so that a wall doesn't give away the haze behind it.
 /// </summary>
 public sealed partial class KsHazeSightSystem : EntitySystem
 {
@@ -18,25 +19,43 @@ public sealed partial class KsHazeSightSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<OccluderComponent> _occluderQuery = default!;
 
-    /// <summary>
-    ///     Kept, as a new one would be made for every grid and frame.
-    /// </summary>
-    private readonly Func<Entity<MapGridComponent>, Vector2i, bool> _blocksSight;
+    [Dependency] private EntityQuery<KsHazeEdgesComponent> _edgesQuery = default!;
 
-    public KsHazeSightSystem()
+    /// <summary>
+    ///     One for each grid and place it is looked at from. The first <see cref="_sightCount"/> are of this frame, as all that is drawn in it
+    ///         shares them; the others are kept for the next.
+    /// </summary>
+    private readonly List<KsHazeSight> _sights = new();
+
+    private int _sightCount;
+
+    public override void FrameUpdate(float frameTime)
     {
-        _blocksSight = BlocksSight;
+        base.FrameUpdate(frameTime);
+
+        _sightCount = 0;
     }
 
     /// <param name="eye">Of the viewport that is being drawn, which isn't always the player's.</param>
-    /// <returns>Null when nothing is hidden from that eye.</returns>
+    /// <returns>Null when nothing is hidden from that eye. Only good for this frame.</returns>
     public KsHazeSight? Get(IEye? eye, EntityUid gridUid)
     {
         if (eye == null || !HasFov(eye) || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return null;
 
         var position = Vector2.Transform(eye.Position.Position, _transformSystem.GetInvWorldMatrix(gridUid));
-        return new KsHazeSight(position, (gridUid, gridComponent), _blocksSight);
+        for (var i = 0; i < _sightCount; i++)
+        {
+            if (_sights[i].GridUid == gridUid && _sights[i].Position == position)
+                return _sights[i];
+        }
+
+        if (_sightCount == _sights.Count)
+            _sights.Add(new KsHazeSight(new KsSightBlockers(FindBlockers)));
+
+        var sight = _sights[_sightCount++];
+        sight.LookFrom(position, (gridUid, gridComponent), _edgesQuery.CompOrNull(gridUid)?.Chunks);
+        return sight;
     }
 
     /// <summary>
@@ -49,14 +68,15 @@ public sealed partial class KsHazeSightSystem : EntitySystem
                && _mapQuery.CompOrNull(_mapSystem.GetMapOrInvalid(eye.Position.MapId)) is { LightingEnabled: true };
     }
 
-    private bool BlocksSight(Entity<MapGridComponent> grid, Vector2i tile)
+    private void FindBlockers(Entity<MapGridComponent> grid, Vector2i tile, KsSightBlockers blockers)
     {
         foreach (var uid in _mapSystem.GetAnchoredEntities(grid, tile))
         {
-            if (_occluderQuery.TryComp(uid, out var occluderComponent) && occluderComponent.Enabled)
-                return true;
-        }
+            if (!_occluderQuery.TryComp(uid, out var occluderComponent) || !occluderComponent.Enabled)
+                continue;
 
-        return false;
+            var transformComponent = Transform(uid);
+            blockers.Add(occluderComponent.Polygon, Matrix3Helpers.CreateTransform(transformComponent.LocalPosition, transformComponent.LocalRotation));
+        }
     }
 }

@@ -134,7 +134,7 @@ public partial class MapGridControl : LayoutContainer
             return;
 
         Recentering = false;
-        Offset -= new Vector2(args.Relative.X, -args.Relative.Y) / MidPoint * WorldRange;
+        Offset -= new Vector2(args.Relative.X, -args.Relative.Y) * UIScale /* KS14: the mouse's way is in unscaled pixels, MidPoint isn't */ / MidPoint * WorldRange;
     }
 
     protected override void MouseWheel(GUIMouseWheelEventArgs args)

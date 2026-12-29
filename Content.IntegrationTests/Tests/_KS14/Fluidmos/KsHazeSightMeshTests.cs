@@ -42,10 +42,6 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
 
         LookFrom(tile, (Vector2)direction * 3f, blocksSight: false);
         Assert.That(Profile(tile, direction), Is.EqualTo(all).Within(0.001f), "Haze doesn't show through what doesn't block sight.");
-
-        // An eighth of a tile in front of the wall.
-        LookFrom(tile, (Vector2)direction * 0.375f);
-        Assert.That(Profile(tile, direction)[11], Is.EqualTo(all[11] / 2f).Within(0.01f), "Haze jumps into view on the way past the wall.");
     }
 
     /// <summary>
@@ -72,45 +68,6 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
                 Assert.That(At(tile, corner, 0.6f).W, Is.Zero, $"Haze shows on the back of the corner, {offset} from inside.");
             }
         }
-    }
-
-    /// <summary>
-    ///     Which half of a diagonal wall a point is on.
-    /// </summary>
-    private bool IsSolidHalf(Vector2 point)
-    {
-        var tile = point.Floored();
-        return Vector2.Dot(point - tile - new Vector2(0.5f, 0.5f), SolidCorner(EdgesOf(tile))) > 0f;
-    }
-
-    private KsHazeEdges EdgesOf(Vector2i tile)
-    {
-        var chunk = new KsVaporHazeChunk(KsVaporHazeChunk.GetIndex(tile));
-        return Edges.TryGetValue(chunk.Index, out var edges) ? edges.Get(chunk.GetTileIndex(tile)) : KsHazeEdges.None;
-    }
-
-    private bool IsWall(Vector2i tile) => (EdgesOf(tile) & KsHazeEdges.Full) != 0;
-
-    /// <summary>
-    ///     How thick haze is at points all over some tiles, off any line the triangles are cut along.
-    /// </summary>
-    private Dictionary<Vector2, float> Over(params Vector2i[] tiles)
-    {
-        var vertices = KsHazeTriangles.Build(Fades, Edges, sight: Sight);
-        var points = new Dictionary<Vector2, float>();
-        foreach (var tile in tiles)
-        {
-            for (var x = 0.05f; x < 1f; x += 0.1f)
-            {
-                for (var y = 0.05f; y < 1f; y += 0.1f)
-                {
-                    var point = tile + new Vector2(x + Off / 2f, y + Off);
-                    points[point] = KsHazeTriangles.At(vertices, point.X, point.Y).W;
-                }
-            }
-        }
-
-        return points;
     }
 
     /// <summary>
@@ -141,7 +98,7 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
     }
 
     /// <summary>
-    ///     Whoever is past the end of a wall sees its end, where haze goes around it, but not its side with the haze.
+    ///     Whoever is past the end of a wall sees the haze beside it, which goes on over the end of the wall.
     /// </summary>
     [Test]
     public void HazeAroundTheEndOfAWallHasNoStep([ValueSource(nameof(Tiles))] Vector2i tile, [Values(-1, 1)] int x, [Values(-1, 1)] int y)
@@ -158,7 +115,6 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
                 Assert.That(onWall, Is.GreaterThan(0f), "precondition: there is no haze there");
             }
 
-            Assert.That(At(tile, new Vector2(0.6f * x, 0f)), Is.Zero, "Haze shows on the side that is out of sight.");
         }
 
         float At(Vector2i from, Vector2 offset)
@@ -169,7 +125,7 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
     }
 
     /// <summary>
-    ///     A diagonal wall lets haze onto its whole tile, but only the half in front of its slanted face is open.
+    ///     A diagonal wall lets haze onto its whole tile, but from behind it only its solid half is in sight.
     /// </summary>
     [Test]
     public void HazeOnADiagonalWallShowsOnlyFromItsOpenSide([ValueSource(nameof(Tiles))] Vector2i tile, [Values(-1, 1)] int x, [Values(-1, 1)] int y, [Values] bool wallsBehind)
@@ -194,7 +150,7 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
 
         var all = Over(tile);
         var allBehind = Over(behind);
-        Assert.That(all.Where(point => IsSolidHalf(point.Key)).Max(point => point.Value), Is.GreaterThan(0.5f), "precondition: there is no haze on the wall");
+        Assert.That(all.Values.Max(), Is.GreaterThan(0.5f), "precondition: there is no haze on the wall");
         Assert.That(allBehind.Values.Max(), wallsBehind ? Is.GreaterThan(0.2f) : Is.Zero, "precondition: haze behind the wall is wrong");
 
         foreach (var offset in new[] { solidCorner * 2f, new Vector2(3f * x, -0.5f * y), new Vector2(-0.5f * x, 3f * y) })
@@ -202,11 +158,7 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
             LookFrom(tile, offset);
             using (Assert.EnterMultipleScope())
             {
-                foreach (var (point, opacity) in Over(tile))
-                {
-                    Assert.That(opacity, Is.EqualTo(IsSolidHalf(point) ? 0f : all[point]).Within(0.001f), $"Wrong at {point - tile}, seen from {offset}.");
-                }
-
+                Assert.That(Over(tile).Values, Is.All.Zero, $"Haze shows on the wall, from {offset}.");
                 Assert.That(Over(behind).Values, Is.All.Zero, $"Haze shows on what is behind the wall, from {offset}.");
             }
         }
@@ -215,123 +167,276 @@ public sealed class KsHazeSightMeshTests : KsHazeMeshTestBase
         Assert.That(Over(tile), Is.EqualTo(all), "Haze doesn't show through what doesn't block sight.");
         LookFrom(tile, -solidCorner);
         Assert.That(Over([tile, ..behind]), Is.EqualTo(all.Concat(allBehind)), "Less haze from the open side.");
-
-        // An eighth of a tile in front of the slanted face.
-        LookFrom(tile, -Vector2.Normalize(solidCorner) / 8f);
-        var middle = tile + new Vector2(0.55f + Off / 2f, 0.55f + Off);
-        var onWall = Over(tile).Where(point => IsSolidHalf(point.Key)).MinBy(point => Vector2.Distance(point.Key, middle));
-        Assert.That(onWall.Value, Is.EqualTo(all[onWall.Key] / 2f).Within(0.01f), "Haze jumps into view on the way past the wall.");
     }
+
+    /// <summary>
+    ///     A diagonal wall with its solid half to the room, as at the outside of a cut corner. Haze creeps onto that half from behind.
+    /// </summary>
+    /// <param name="trace">Of haze on its open side, which is all that may show.</param>
+    [Test]
+    public void HazeBehindADiagonalWallDoesNotShowFromItsOpenSide([ValueSource(nameof(Tiles))] Vector2i tile, [Values(-1, 1)] int x, [Values(-1, 1)] int y, [Values(0f, 0.01f)] float trace)
+    {
+        var inwards = new Vector2i(x, y);
+        Vector2i[] room = [tile + new Vector2i(x, 0), tile + new Vector2i(0, y), tile + inwards];
+        foreach (var hazy in room)
+        {
+            SetHaze(hazy, Color.Red, 1f);
+        }
+
+        Block(tile, new Vector2i(x, 0));
+        Block(tile, new Vector2i(0, y));
+        AddEdges(tile + new Vector2i(-x, y), KsHazeEdges.Full);
+        AddEdges(tile + new Vector2i(x, -y), KsHazeEdges.Full);
+        Vector2i[] outside = [tile, tile - new Vector2i(x, 0), tile - new Vector2i(0, y)];
+        foreach (var other in outside)
+        {
+            SetHaze(other, Color.Red, trace);
+        }
+
+        var all = Over(tile);
+        Assert.That(all.Values.Max(), Is.GreaterThan(0.2f), "precondition: there is no haze on the wall");
+
+        LookFrom(tile, (Vector2)inwards * 1.2f);
+        // All but its own, which is on the side that is out of sight from there.
+        Assert.That(Over(tile).Values.ToArray(), Is.EqualTo(all.Values.ToArray()).Within(trace), "Less haze from inside.");
+        foreach (var offset in new[] { new Vector2(-2f * x, -2f * y), new Vector2(-3f * x, -0.5f * y), new Vector2(-0.5f * x, -3f * y) })
+        {
+            LookFrom(tile, offset);
+            var shown = Over(outside);
+            Assert.That(shown.Values.Max(), Is.LessThanOrEqualTo(trace * 1.001f), $"Haze from behind shows from {offset}.");
+            Assert.That(Over(tile).Values.Average(), Is.GreaterThanOrEqualTo(trace / 2f), $"The wall's own haze is gone from {offset}.");
+        }
+    }
+
+    /// <summary>
+    ///     A long wall with haze along it, seen by someone who walks around its end.
+    /// </summary>
+    [Test]
+    public void HazeComesUpSmoothlyAroundTheEndOfAWall([ValueSource(nameof(Tiles))] Vector2i tile, [ValueSource(nameof(Directions))] Vector2i along)
+    {
+        const int length = 6;
+        const float step = 0.1f;
+        var across = new Vector2i(along.Y, along.X);
+        for (var i = 0; i < length; i++)
+        {
+            AddEdges(tile + along * i, KsHazeEdges.Full);
+            SetHaze(tile + along * i + across, Color.Red, 1f);
+        }
+
+        // Far from both ends.
+        var wall = tile + along * 3;
+        var all = Over(wall);
+        var last = all.Keys.ToDictionary(point => point, _ => 0f);
+        var steps = 0;
+        for (var walked = -2.5f; walked <= 2.5f; walked += step)
+        {
+            LookFrom(tile, (Vector2)across * walked - (Vector2)along * 1.2f);
+            var now = Over(wall);
+            var change = now.Max(point => MathF.Abs(point.Value - last[point.Key]));
+            Assert.That(change, Is.LessThan(0.25f), $"Haze jumps {walked} tiles past the wall.");
+            if (change > 0f)
+                steps++;
+
+            last = now;
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(last, Is.EqualTo(all), "Not all of it shows in the end.");
+            Assert.That(steps, Is.GreaterThan(2), "It came up at once, or never.");
+        }
+    }
+
+    /// <summary>
+    ///     How many tiles of haze and walls <see cref="HazeNeverHasAStep"/> has to a side.
+    /// </summary>
+    private const int ScatterSize = 12;
+
+    /// <summary>
+    ///     How far from a point to look for a step.
+    /// </summary>
+    private const float Near = 0.0005f;
 
     /// <summary>
     ///     Whatever is around, there is no step anywhere in sight, whether between cells, split or not, or in one that is split.
     /// </summary>
-    /// <param name="eye">Which of some random places it is seen from. 0 sees through everything.</param>
     [Test]
-    public void HazeNeverHasAStep([Range(0, 12)] int eye, [Values(1, 2, 3, 4)] int seed)
+    public void HazeNeverHasAStep([Values(1, 2, 3, 4)] int seed)
     {
-        const int size = 12;
-        const float near = 0.0005f;
-        var random = new System.Random(seed);
-        for (var x = 0; x < size; x++)
+        Scatter(new System.Random(seed));
+        using (Assert.EnterMultipleScope())
         {
-            for (var y = 0; y < size; y++)
+            // Whoever sees through everything, then some random places.
+            AssertNoStep();
+            var besideHidden = 0;
+            for (var eye = 1; eye <= 12; eye++)
+            {
+                LookFromSomewhere(new System.Random(seed * 100 + eye));
+                besideHidden += AssertNoStep();
+            }
+
+            Assert.That(besideHidden, Is.GreaterThan(100), "Too few walls with haze from out of sight are in sight to prove anything.");
+        }
+    }
+
+    private void Scatter(System.Random random)
+    {
+        for (var x = 0; x < ScatterSize; x++)
+        {
+            for (var y = 0; y < ScatterSize; y++)
             {
                 var tile = new Vector2i(x, y);
                 if (random.Next(2) == 0)
                     SetHaze(tile, Color.Red, random.NextSingle());
 
-                // Any sides, none, or all of it.
-                AddEdges(tile, random.Next(4) switch
+                // All of it, any sides, or none. With much more than this, little is in sight.
+                AddEdges(tile, random.Next(8) switch
                 {
-                    0 => KsHazeEdges.Full,
-                    1 => KsHazeEdges.None,
-                    _ => (KsHazeEdges)random.Next((int)KsHazeEdges.Full),
+                    0 or 1 => KsHazeEdges.Full,
+                    2 or 3 => (KsHazeEdges)random.Next((int)KsHazeEdges.Full),
+                    _ => KsHazeEdges.None,
                 });
             }
-        }
-
-        var places = new System.Random(seed * 100 + eye);
-        if (eye > 0)
-            LookFrom(new Vector2(places.NextSingle(), places.NextSingle()) * (size + 6f) - new Vector2(3f, 3f));
-
-        var vertices = KsHazeTriangles.Build(Fades, Edges, sight: Sight);
-        var looked = 0;
-        using (Assert.EnterMultipleScope())
-        {
-            // Cells border on each other through the middles of tiles, and their quarters along the edges of tiles.
-            for (var x = 0.5f; x < size - 0.5f; x += 0.5f)
-            {
-                for (var y = 0.5f; y < size - 0.5f; y += 0.5f)
-                {
-                    foreach (var along in new[] { 0.11f, 0.37f })
-                    {
-                        AssertSame(new Vector2(x + along, y), new Vector2(0f, near));
-                        AssertSame(new Vector2(x, y + along), new Vector2(near, 0f));
-
-                        // And the halves of those along the diagonals of tiles. Every other point starts one.
-                        var up = (x - y) % 1f == 0f;
-                        AssertSame(new Vector2(x + along, up ? y + along : y + 0.5f - along), up ? new Vector2(near, -near) : new Vector2(near, near));
-                    }
-                }
-            }
-        }
-
-        Assert.That(looked, Is.GreaterThan(2000), "Too little is in sight to prove anything.");
-
-        void AssertSame(Vector2 point, Vector2 offset)
-        {
-            if (!IsInSight(point - offset, point + offset) || !IsInSight(point + offset, point - offset))
-                return;
-
-            looked++;
-            var before = KsHazeTriangles.At(vertices, point.X - offset.X, point.Y - offset.Y).W;
-            var after = KsHazeTriangles.At(vertices, point.X + offset.X, point.Y + offset.Y).W;
-            Assert.That(after, Is.EqualTo(before).Within(0.01f), $"There is a seam at {point}, seen from {Sight?.Position}.");
         }
     }
 
     /// <summary>
-    ///     Whether the line between two points can be seen where the first is on a wall. If not, haze may end in a step there.
+    ///     Not in a wall, nor where next to nothing is in sight.
     /// </summary>
-    private bool IsInSight(Vector2 point, Vector2 other)
+    private void LookFromSomewhere(System.Random random)
+    {
+        do
+        {
+            LookFrom(new Vector2(random.NextSingle(), random.NextSingle()) * ScatterSize);
+        } while (CountTilesInSight(ScatterSize) < 30 || Shapes.Values.Any(shape => LengthIn(shape, Sight!.Position, Sight.Position + new Vector2(Near, Near)) > 0f));
+    }
+
+    /// <returns>How many of the points it looked at <see cref="IsBesideHidden"/>.</returns>
+    private int AssertNoStep()
+    {
+        var vertices = KsHazeTriangles.Build(Fades, Edges, sight: Sight);
+        var looked = 0;
+        var besideHidden = 0;
+        foreach (var (point, offset) in Seams())
+        {
+            if (!IsInSight(point - offset) || !IsInSight(point + offset) || IsComingUp(point))
+                continue;
+
+            looked++;
+            if (IsBesideHidden(point - offset) || IsBesideHidden(point + offset))
+                besideHidden++;
+
+            var before = KsHazeTriangles.At(vertices, point.X - offset.X, point.Y - offset.Y).W;
+            var after = KsHazeTriangles.At(vertices, point.X + offset.X, point.Y + offset.Y).W;
+            Assert.That(after, Is.EqualTo(before).Within(0.01f), $"There is a seam at {point}, seen from {Sight?.Position}.");
+        }
+
+        Assert.That(looked, Is.GreaterThan(150), $"Too little is in sight from {Sight?.Position} to prove anything.");
+        return besideHidden;
+    }
+
+    /// <returns>Points on every line there could be a step at, each with the way across it.</returns>
+    private static IEnumerable<(Vector2 Point, Vector2 Offset)> Seams()
+    {
+        // Cells border on each other through the middles of tiles, and their quarters along the edges of tiles.
+        for (var x = 0.5f; x < ScatterSize - 0.5f; x += 0.5f)
+        {
+            for (var y = 0.5f; y < ScatterSize - 0.5f; y += 0.5f)
+            {
+                foreach (var along in new[] { 0.11f, 0.37f })
+                {
+                    yield return (new Vector2(x + along, y), new Vector2(0f, Near));
+                    yield return (new Vector2(x, y + along), new Vector2(Near, 0f));
+
+                    // And the halves of those along the diagonals of tiles. Every other point starts one.
+                    var up = (x - y) % 1f == 0f;
+                    yield return (new Vector2(x + along, up ? y + along : y + 0.5f - along), up ? new Vector2(Near, -Near) : new Vector2(Near, Near));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Whether a point is on a tile that blocks sight, where some of the haze can only be from a tile that is out of sight.
+    /// </summary>
+    private bool IsBesideHidden(Vector2 point)
+    {
+        if (Sight is not { } sight || !Shapes.ContainsKey(point.Floored()))
+            return false;
+
+        var corner = (point - new Vector2(0.5f, 0.5f)).Floored();
+        var tiles = Enumerable.Range(0, KsHazeSplitCell.Tiles).Select(tile => corner + KsHazeSplitCell.Offset(tile)).ToArray();
+        return tiles.Any(tile => !Shapes.ContainsKey(tile) && IsHazy(tile) && sight.Share(tile) <= 0f);
+    }
+
+    private int CountTilesInSight(int size)
+    {
+        return Enumerable.Range(0, size * size).Count(i => Sight!.Share(new Vector2i(i % size, i / size)) >= 1f);
+    }
+
+    /// <summary>
+    ///     Whether there is nothing in the way to a point but what it is on itself.
+    /// </summary>
+    private bool IsInSight(Vector2 point)
     {
         if (Sight is not { } sight)
             return true;
 
-        var (tile, otherTile) = (point.Floored(), other.Floored());
-        // The slanted face of a diagonal wall.
-        if (tile == otherTile)
-            return IsSolidHalf(point) == IsSolidHalf(other) || IsInFrontOfSlant(tile);
-
-        if (!IsWall(tile))
-            return true;
-
-        if (!IsWall(otherTile))
-            return IsInFront(tile, otherTile);
-
-        // Two walls beside each other: from the side the points are on, if what is there is open.
-        var middle = tile + new Vector2(0.5f, 0.5f);
-        var towards = new Vector2i(tile.X == otherTile.X ? MathF.Sign(point.X - middle.X) : 0, tile.Y == otherTile.Y ? MathF.Sign(point.Y - middle.Y) : 0);
-        var (beside, otherBeside) = (tile + towards, otherTile + towards);
-        if (IsWall(beside))
-            return IsWall(otherBeside) || IsInFront(beside, otherBeside) && IsInFront(otherTile, otherBeside);
-
-        return IsInFront(tile, beside);
-
-        // Past the first quarter of a tile in front of a wall, by which all of it shows.
-        bool IsInFront(Vector2i wall, Vector2i open)
+        foreach (var shape in Shapes.Values)
         {
-            var direction = (Vector2)(open - wall);
-            var face = wall + new Vector2(0.5f, 0.5f) + direction / 2f;
-            return Vector2.Dot(sight.Position - face, direction) >= 0.25f
-                   && (Vector2.Dot(SolidCorner(EdgesOf(open)), direction) >= 0f || IsInFrontOfSlant(open));
+            var towardsEye = point + Vector2.Normalize(sight.Position - point) * 0.0001f;
+            if (LengthIn(shape, point, towardsEye) <= 0f && LengthIn(shape, point, sight.Position) > 0f)
+                return false;
         }
 
-        bool IsInFrontOfSlant(Vector2i diagonal)
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether some haze near a point is only partly shown, as it is on the way past a wall. There really is a step then, along the
+    ///         wall's side, also for whoever stands still: the haze beside the wall always shows. It's a known limit, as without it haze would
+    ///         come up at once.
+    /// </summary>
+    private bool IsComingUp(Vector2 point)
+    {
+        if (Sight is not { } sight)
+            return false;
+
+        var middle = point.Floored();
+        for (var x = -1; x <= 1; x++)
         {
-            var solidCorner = Vector2.Normalize(SolidCorner(EdgesOf(diagonal)));
-            return Vector2.Dot(diagonal + new Vector2(0.5f, 0.5f) - sight.Position, solidCorner) >= 0.25f;
+            for (var y = -1; y <= 1; y++)
+            {
+                if (sight.Share(middle + new Vector2i(x, y)) is > 0f and < 1f)
+                    return true;
+            }
         }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     How much of the way between two points is in a convex shape, from 0 to 1.
+    /// </summary>
+    /// <param name="shape">Counterclockwise.</param>
+    private static float LengthIn(Vector2[] shape, Vector2 from, Vector2 to)
+    {
+        var (enter, leave) = (0f, 1f);
+        for (var i = 0; i < shape.Length; i++)
+        {
+            var side = shape[(i + 1) % shape.Length] - shape[i];
+            var inwards = new Vector2(-side.Y, side.X);
+            var before = Vector2.Dot(from - shape[i], inwards);
+            var after = Vector2.Dot(to - shape[i], inwards);
+            if (before < 0f && after < 0f)
+                return 0f;
+
+            if (before < 0f)
+                enter = MathF.Max(enter, before / (before - after));
+            else if (after < 0f)
+                leave = MathF.Min(leave, before / (before - after));
+        }
+
+        return MathF.Max(0f, leave - enter);
     }
 }

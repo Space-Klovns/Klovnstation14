@@ -119,7 +119,7 @@ public sealed partial class KsShuttleDockControl : BaseShuttleControl
             DockState == null ||
             !EntManager.TryGetComponent<TransformComponent>(GridEntity, out var gridXform))
         {
-            KsInstrumentDraw.DrawDeadScreen(handle, PixelSizeBox, MidPointVector, Width,
+            KsInstrumentDraw.DrawDeadScreen(handle, PixelSizeBox, MidPointVector, PixelWidth,
                 Loc.GetString("shuttle-console-no-signal"), _ksFont, KsPalette);
             return;
         }
