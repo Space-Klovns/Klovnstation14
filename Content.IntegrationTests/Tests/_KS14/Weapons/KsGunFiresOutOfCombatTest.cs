@@ -28,28 +28,20 @@ public sealed class KsGunFiresOutOfCombatTest : InteractionTest
     private static readonly EntProtoId ExtinguisherCabinet = "ExtinguisherCabinet";
     private static readonly EntProtoId Wall = "WallSolid";
 
+    /// <summary>
+    ///     The ordinary gun is the control: it's unaffected, so the inversion is the component's and not every gun's.
+    /// </summary>
     [Test]
-    public async Task ExtinguisherFiresOutOfCombatMode()
+    public async Task ExtinguisherFiresOutOfCombatModeAndOrdinaryGunsInIt()
     {
         Assert.That(await TryShoot(Extinguisher, inCombatMode: false), Is.True,
             "The extinguisher didn't fire out of combat mode.");
-    }
-
-    [Test]
-    public async Task ExtinguisherDoesNotFireInCombatMode()
-    {
         Assert.That(await TryShoot(Extinguisher, inCombatMode: true), Is.False,
             "The extinguisher fired in combat mode, where it should only melee.");
-    }
-
-    /// <summary>
-    ///     Controls for the two above: an ordinary gun is unaffected, so the inversion is the component's and not every gun's.
-    /// </summary>
-    [Test]
-    public async Task OrdinaryGunStillNeedsCombatMode([Values] bool inCombatMode)
-    {
-        Assert.That(await TryShoot(OrdinaryGun, inCombatMode), Is.EqualTo(inCombatMode),
-            inCombatMode ? "An ordinary gun didn't fire in combat mode." : "An ordinary gun fired out of combat mode.");
+        Assert.That(await TryShoot(OrdinaryGun, inCombatMode: true), Is.True,
+            "An ordinary gun didn't fire in combat mode.");
+        Assert.That(await TryShoot(OrdinaryGun, inCombatMode: false), Is.False,
+            "An ordinary gun fired out of combat mode.");
     }
 
     /// <summary>

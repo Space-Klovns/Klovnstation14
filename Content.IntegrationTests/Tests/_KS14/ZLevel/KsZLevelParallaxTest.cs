@@ -22,8 +22,8 @@ public sealed class KsZLevelParallaxTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true };
 
     /// <summary>
-    ///     That the parallax strength cvar reaches the scale, and that neither end of it can invert the
-    ///         stack.
+    ///     That a z-level is drawn smaller the further down it is, that the parallax strength cvar reaches the scale, and
+    ///         that neither end of it can invert the stack.
     /// </summary>
     /// <remarks>
     ///     The shrink is linear and unbounded in both depth and strength, so a tall stack or a raised
@@ -43,14 +43,25 @@ public sealed class KsZLevelParallaxTest : GameTest
         KsZLevelSystem zLevelSystem = default!;
         var defaultScale = 0f;
 
-        await client.WaitPost(() =>
+        await client.WaitAssertion(() =>
         {
             zLevelSystem = client.ResolveDependency<IEntityManager>().System<KsZLevelSystem>();
             defaultScale = zLevelSystem.GetDepthScale(eyeScale, 1f).X;
-        });
 
-        Assert.That(defaultScale, Is.LessThan(eyeScale.X),
-            "the default has to actually shrink, or every comparison below is against nothing");
+            Assert.Multiple(() =>
+            {
+                Assert.That(zLevelSystem.GetDepthScale(eyeScale, 0f), Is.EqualTo(eyeScale),
+                    "a z-level at the viewer's own depth renders at the eye's own scale");
+                Assert.That(defaultScale, Is.LessThan(eyeScale.X),
+                    "one z-level down has to render smaller by default, or there is no sense of depth and nothing to compare below");
+                Assert.That(zLevelSystem.GetDepthScale(eyeScale, 2f).X, Is.LessThan(defaultScale),
+                    "the further down a z-level is, the smaller it should render");
+
+                // A gap crossing overhead passes a negative depth, and is drawn larger for it.
+                Assert.That(zLevelSystem.GetDepthScale(eyeScale, -1f).X, Is.GreaterThan(eyeScale.X),
+                    "something above the viewer is nearer the camera, so it has to render larger");
+            });
+        });
 
         await OverrideCVar(Side.Client, KsCCVars.ZLevelParallaxStrength, 0f);
         await client.WaitAssertion(() => Assert.Multiple(() =>
