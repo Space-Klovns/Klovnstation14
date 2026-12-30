@@ -138,6 +138,8 @@ public sealed partial class KsRaidLiveFeaturesTest
         });
 
         var ticks = Server.ResolveDependency<IGameTiming>().CurTick.Value - cutTick.Value;
+        // Switching the plant off for CheckDoorPower set off the raid's response, and the team it sends cuts the plant.
+        Assert.That(Server.System<KsRaidPowerSystem>().IsPowered(mapUid), Is.True, $"{label}: the plant went off {ticks} ticks after the lead was cut, so dark doors say nothing about the lead");
         Assert.That(dark, Is.EqualTo(doors.Count),
             $"{label}: after the lead of the {KsRaidDistricts.GetName(strip.District)} was cut, {doors.Count - dark} of its {doors.Count} Plant doors kept power");
         TestContext.Out.WriteLine($"{label}: lead of the {KsRaidDistricts.GetName(strip.District)} cut, its {doors.Count} Plant doors dark after {ticks} ticks ({ticks / (float) Server.ResolveDependency<IGameTiming>().TickRate:0.0} s)");
