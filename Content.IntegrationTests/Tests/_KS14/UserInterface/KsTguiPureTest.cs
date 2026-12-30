@@ -1,7 +1,14 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Tgui;
+using Content.Client._KS14.Tgui.Chat;
+using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Stylesheets.Fonts;
+using Content.Client.UserInterface.Controls;
+using Content.Shared.Chat;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
@@ -260,5 +267,155 @@ public sealed class KsTguiPureTest
         var faces = new List<string> { "Arial", "DejaVuSans" };
 
         Assert.That(KsTguiFonts.SelectFace(faces, name => name, FontKind.Regular), Is.Null);
+    }
+
+    /// <summary>
+    ///     Every window on the list is a window the chrome handles, and the private ones resolve, so a rename does not
+    ///         quietly drop a window from the theme.
+    /// </summary>
+    [Test]
+    public void TheAdminWindowListNamesRealWindows()
+    {
+        var clientAssembly = typeof(KsTguiAdminWindows).Assembly;
+
+        Assert.Multiple(() =>
+        {
+            foreach (var type in KsTguiAdminWindows.WindowTypes)
+                Assert.That(type.IsAssignableTo(typeof(DefaultWindow)) || type.IsAssignableTo(typeof(FancyWindow)), type.Name + " is a window with tgui chrome");
+
+            foreach (var name in KsTguiAdminWindows.NestedWindowTypeNames)
+            {
+                var type = clientAssembly.GetType(name);
+                Assert.That(type, Is.Not.Null, name + " exists");
+                Assert.That(type!.IsAssignableTo(typeof(DefaultWindow)), name + " is a DefaultWindow");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     <c>repeating-linear-gradient(45deg, #ffc107 0 15px, #000 15px 30px)</c> in tiles from the top left: a 45deg
+    ///         gradient starts at each tile's bottom left corner, so a stripe edge runs through the top left corner, with yellow
+    ///         to its right and black below it.
+    /// </summary>
+    [Test]
+    public void TheHazardPatternIsTheCssGradient()
+    {
+        var diagonal = MathF.Sqrt(2f);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(1f, 0f)), Is.False, "Right of the corner: the start of a yellow band");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(0f, 1f)), Is.True, "Below it: the end of a black band");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(15f * diagonal + 1f, 0f)), Is.True, "15px across the stripes, black");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(30f * diagonal + 1f, 0f)), Is.False, "and 30px, yellow again");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(40f, 40f)), Is.False, "Stripes run from top left to bottom right");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(0f, 2f), uiScale: 2f), Is.True, "and scale with the UI");
+            Assert.That(KsTguiHazardStyleBox.IsBlack(new Vector2(2f * (15f * diagonal + 1f), 0f), uiScale: 2f), Is.True);
+        });
+    }
+
+    /// <summary>
+    ///     Every point of a box is inside a drawn stripe exactly when the pattern says it is black.
+    /// </summary>
+    [Test]
+    public void TheDrawnHazardStripesAreThePattern()
+    {
+        var box = new KsTguiHazardStyleBox();
+
+        foreach (var (size, scale) in new[] { (new Vector2(137f, 53f), 1f), (new Vector2(53f, 137f), 1f), (new Vector2(211f, 40f), 1.5f) })
+        {
+            var inner = UIBox2.FromDimensions(new Vector2(17f, 9f), size);
+            var count = box.StripeTriangles(inner, scale, Color.Black, out var vertices);
+            var triangles = vertices.Take(count).ToArray();
+            Assert.That(triangles.Length % 3, Is.EqualTo(0));
+
+            var mismatches = new List<string>();
+            for (var y = 0.5f; y < size.Y; y += 1f)
+            {
+                for (var x = 0.5f; x < size.X; x += 1f)
+                {
+                    var local = new Vector2(x, y);
+
+                    // Too close to an edge to call.
+                    var along = (x - y) / MathF.Sqrt(2f) / scale;
+                    var toEdge = MathF.Abs(along / 15f - MathF.Round(along / 15f)) * 15f;
+                    if (toEdge < 0.25f)
+                        continue;
+
+                    var drawn = InsideAny(triangles, inner.TopLeft + local);
+                    if (drawn != KsTguiHazardStyleBox.IsBlack(local, scale))
+                        mismatches.Add($"{local} drawn={drawn}");
+                }
+            }
+
+            Assert.That(mismatches, Is.Empty, $"size {size} at {scale}: {string.Join(", ", mismatches.Take(10))}");
+        }
+    }
+
+    private static bool InsideAny(DrawVertexUV2DColor[] triangles, Vector2 point)
+    {
+        for (var i = 0; i < triangles.Length; i += 3)
+        {
+            if (Inside(triangles[i].Position, triangles[i + 1].Position, triangles[i + 2].Position, point))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool Inside(Vector2 a, Vector2 b, Vector2 c, Vector2 point)
+    {
+        static float Cross(Vector2 from, Vector2 to, Vector2 p) => (to.X - from.X) * (p.Y - from.Y) - (to.Y - from.Y) * (p.X - from.X);
+
+        var d1 = Cross(a, b, point);
+        var d2 = Cross(b, c, point);
+        var d3 = Cross(c, a, point);
+        var negative = d1 < 0f || d2 < 0f || d3 < 0f;
+        var positive = d1 > 0f || d2 > 0f || d3 > 0f;
+        return !(negative && positive);
+    }
+
+    [Test]
+    public void CubicBezierMatchesCss()
+    {
+        Assert.That(KsTguiRoundGauge.CubicBezier(0f, 0f, 1f, 1f, 0.3f), Is.EqualTo(0.3f).Within(0.001f), "the identity curve");
+        Assert.That(KsTguiRoundGauge.NeedleEase(0.5f), Is.EqualTo(0.5f).Within(0.001f), "ease-in-out is symmetric");
+        Assert.That(KsTguiRoundGauge.NeedleEase(0.25f), Is.EqualTo(0.1292f).Within(0.002f), "ease-in-out starts slowly");
+        Assert.That(KsTguiRoundGauge.CubicBezier(0.25f, 0.1f, 0.25f, 1f, 0.5f), Is.EqualTo(0.8024f).Within(0.002f), "ease at its middle");
+        Assert.That(KsTguiRoundGauge.CubicBezier(0.34f, 1.56f, 0.64f, 1f, 0.5f), Is.GreaterThan(1f), "the alert's curve overshoots");
+        Assert.That(KsTguiRoundGauge.NeedleEase(0f), Is.EqualTo(0f));
+        Assert.That(KsTguiRoundGauge.NeedleEase(1f), Is.EqualTo(1f));
+    }
+
+    /// <summary>
+    ///     The "!" is a hole in the triangle, so a point in it is covered by none of the glyph's pieces, a point beside it is,
+    ///         and a point outside the triangle is not.
+    /// </summary>
+    [Test]
+    public void RoundGaugeAlertGlyphHasAHole()
+    {
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 25f)), Is.False, "the stem of the \"!\"");
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 37f)), Is.False, "its dot");
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 33.5f)), Is.True, "the gap between them");
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(42f, 38f)), Is.True, "the triangle beside it");
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 8f)), Is.False, "above the apex");
+        Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(30f, 38f)), Is.False, "outside the triangle");
+    }
+
+    [Test]
+    public void ChatPagesSurviveTheirCvar()
+    {
+        var raw = KsTguiChatPages.Serialize(
+        [
+            new KsTguiChatPage { Id = "main", Name = "Main", Channels = (ChatChannel)ushort.MaxValue },
+            new KsTguiChatPage { Id = "page3", Name = "Radio, loud", Channels = ChatChannel.Radio, HideUnread = true },
+        ]);
+
+        var loaded = KsTguiChatPages.Deserialize(raw);
+        Assert.That(loaded, Has.Count.EqualTo(2));
+        Assert.That(loaded[1].Name, Is.EqualTo("Radio  loud"), "the separators are cleaned from a name");
+        Assert.That(loaded[1].Channels, Is.EqualTo(ChatChannel.Radio));
+        Assert.That(loaded[1].HideUnread, Is.True);
+        Assert.That(KsTguiChatPages.Deserialize("garbage;;a,b"), Is.Empty);
     }
 }

@@ -343,7 +343,8 @@ public sealed class KsRaidExfilIntelTest : GameTest
 
         var bays = new List<EntityUid>();
         var mainUid = EntityUid.Invalid;
-        await Server.WaitPost(() =>
+        var ungroupedUid = EntityUid.Invalid;
+        await Server.WaitAssertion(() =>
         {
             var raidMapComponent = SEntMan.GetComponent<KsRaidMapComponent>(_raidMapUid);
             var gridUid = raidMapComponent.GridUid;
@@ -362,7 +363,7 @@ public sealed class KsRaidExfilIntelTest : GameTest
             bays.Add(mainUid);
             Server.System<KsRaidExitGroupSystem>().Group(mainUid, bays);
 
-            SpawnPoint(_podBay, tiles[^3]);
+            ungroupedUid = SpawnPoint(_podBay, tiles[^3]);
 
             Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(bays[0]).Coordinates);
         });
@@ -403,10 +404,22 @@ public sealed class KsRaidExfilIntelTest : GameTest
         await Spend(bays[0]);
         await AssertRow(KsRaidExfilStatus.Closed, "all gone");
 
-        // Far from all of them, and the main one deleted.
-        await Server.WaitPost(() =>
+        // Far from all of them, wherever the raid's layout put this room, and the main one deleted.
+        await Server.WaitAssertion(() =>
         {
-            Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[0]).Coordinates);
+            var transformSystem = Server.System<SharedTransformSystem>();
+            var bayPositions = bays.Append(ungroupedUid).Select(bayUid => transformSystem.GetWorldPosition(bayUid)).ToList();
+            float NearestBay(EntityCoordinates coordinates)
+                => bayPositions.Min(position => (position - transformSystem.ToMapCoordinates(coordinates).Position).Length());
+
+            var raidMapComponent = SEntMan.GetComponent<KsRaidMapComponent>(_raidMapUid);
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(raidMapComponent.GridUid);
+            var farCoordinates = raidMapComponent.Rooms.SelectMany(room => room.Tiles)
+                .Select(tile => Server.System<SharedMapSystem>().GridTileToLocal(raidMapComponent.GridUid, gridComponent, tile))
+                .MaxBy(NearestBay);
+            Assert.That(NearestBay(farCoordinates), Is.GreaterThan(DiscoveryRange * 2f), "precondition: out of reach from every bay");
+
+            transformSystem.SetCoordinates(_watcherUid, farCoordinates);
             SEntMan.DeleteEntity(mainUid);
         });
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));

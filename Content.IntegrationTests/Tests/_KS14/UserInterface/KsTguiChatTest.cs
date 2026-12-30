@@ -167,23 +167,6 @@ public sealed class KsTguiChatTest : GameTest
     }
 
     [Test]
-    public void PagesSurviveTheirCvar()
-    {
-        var raw = KsTguiChatPages.Serialize(
-        [
-            new KsTguiChatPage { Id = "main", Name = "Main", Channels = (ChatChannel)ushort.MaxValue },
-            new KsTguiChatPage { Id = "page3", Name = "Radio, loud", Channels = ChatChannel.Radio, HideUnread = true },
-        ]);
-
-        var loaded = KsTguiChatPages.Deserialize(raw);
-        Assert.That(loaded, Has.Count.EqualTo(2));
-        Assert.That(loaded[1].Name, Is.EqualTo("Radio  loud"), "the separators are cleaned from a name");
-        Assert.That(loaded[1].Channels, Is.EqualTo(ChatChannel.Radio));
-        Assert.That(loaded[1].HideUnread, Is.True);
-        Assert.That(KsTguiChatPages.Deserialize("garbage;;a,b"), Is.Empty);
-    }
-
-    [Test]
     public async Task TogglingTheThemeSwapsTheInput()
     {
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
