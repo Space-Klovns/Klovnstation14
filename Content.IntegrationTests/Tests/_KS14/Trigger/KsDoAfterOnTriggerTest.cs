@@ -17,7 +17,7 @@ public sealed class KsDoAfterOnTriggerTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private readonly EntProtoId _device = "KsDoAfterOnTriggerTestDevice";
-    private readonly EntProtoId _user = "MobHuman";
+    private static readonly EntProtoId User = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -45,7 +45,7 @@ public sealed class KsDoAfterOnTriggerTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var deviceUid = SSpawnAtPosition(_device, map.GridCoords);
-            userUid = SSpawnAtPosition(_user, map.GridCoords);
+            userUid = SSpawnAtPosition(User, map.GridCoords);
             doAfterComponent = SEntMan.GetComponent<DoAfterOnTriggerComponent>(deviceUid);
 
             Server.System<TriggerSystem>().Trigger(deviceUid, user: userUid, key: "start");

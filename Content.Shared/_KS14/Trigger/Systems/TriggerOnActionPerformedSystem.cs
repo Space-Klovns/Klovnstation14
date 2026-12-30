@@ -7,8 +7,6 @@ namespace Content.Shared._KS14.Trigger.Systems;
 
 public sealed partial class TriggerOnActionPerformedSystem : TriggerOnXSystem
 {
-    private static readonly KsTriggerOnActionPerformedBaseEvent ConstantEvent = new();
-
     public override void Initialize()
     {
         base.Initialize();
@@ -21,13 +19,6 @@ public sealed partial class TriggerOnActionPerformedSystem : TriggerOnXSystem
     private void OnAction<TEvent>(Entity<TriggerOnActionPerformedComponent> entity, ref TEvent args) where TEvent : BaseActionEvent, IKsTriggerOnActionPerformedAction
     {
         args.Handled = true;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnActionGetEvent(Entity<TriggerOnActionPerformedComponent> entity, ref ActionGetEventEvent args)
-    {
-        // Only for an action with no event of its own: that one knows the target, and which handler comes first is not set.
-        args.Event ??= ConstantEvent;
     }
 
     [SubscribeLocalEvent]

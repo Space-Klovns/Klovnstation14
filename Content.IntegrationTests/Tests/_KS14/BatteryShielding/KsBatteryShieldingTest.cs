@@ -7,7 +7,6 @@ using Content.Shared.Emag.Systems;
 using Content.Shared.Power.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.BatteryShielding;
@@ -21,8 +20,8 @@ public sealed class KsBatteryShieldingTest : GameTest
     private const int MaxTicks = 600;
 
     private readonly EntProtoId _canister = "KsBatteryShieldingTestCanister";
-    private readonly EntProtoId _user = "MobHuman";
-    private readonly EntProtoId _emag = "Emag";
+    private static readonly EntProtoId User = "MobHuman";
+    private static readonly EntProtoId Emag = "Emag";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -69,7 +68,7 @@ public sealed class KsBatteryShieldingTest : GameTest
             fullIntegrity = shieldedCanister.Integrity;
 
             shieldingComponent = SEntMan.GetComponent<BatteryShieldingComponent>(shieldedUid);
-            Toggle(shieldedUid, SSpawnAtPosition(_user, map.GridCoords));
+            Toggle(shieldedUid, SSpawnAtPosition(User, map.GridCoords));
             Assert.That(shieldingComponent.Enabled, "the shielding did not switch on");
             charge = batterySystem.GetCharge(shieldedUid);
         });
@@ -101,8 +100,8 @@ public sealed class KsBatteryShieldingTest : GameTest
         await Server.WaitAssertion(() =>
         {
             canisterUid = SSpawnAtPosition(_canister, map.GridCoords);
-            userUid = SSpawnAtPosition(_user, map.GridCoords);
-            var emagUid = SSpawnAtPosition(_emag, map.GridCoords);
+            userUid = SSpawnAtPosition(User, map.GridCoords);
+            var emagUid = SSpawnAtPosition(Emag, map.GridCoords);
             var shieldingComponent = SEntMan.GetComponent<BatteryShieldingComponent>(canisterUid);
 
             Toggle(canisterUid, userUid);

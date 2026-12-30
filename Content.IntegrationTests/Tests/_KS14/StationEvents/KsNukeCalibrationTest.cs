@@ -1,13 +1,12 @@
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.StationEvents.Events;
 using Content.Server.GameTicking;
-using Content.Shared.Maps;
 using Content.Server.Nuke;
 using Content.Server.Station.Systems;
+using Content.Server._KS14.StationEvents.Events;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Nuke;
+using Content.Shared.Station;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
@@ -19,9 +18,9 @@ public sealed class KsNukeCalibrationTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private readonly ProtoId<GameMapPrototype> _stationMap = "KsNukeCalibrationTestMap";
-    private readonly EntProtoId _nuke = "NuclearBomb";
-    private readonly EntProtoId _disk = "NukeDisk";
+    private readonly EntProtoId _station = "KsNukeCalibrationTestStation";
+    private static readonly EntProtoId Nuke = "NuclearBomb";
+    private static readonly EntProtoId Disk = "NukeDisk";
 
     // Chances beyond the ends of the roll, so it always comes out the same way.
     [TestPrototypes]
@@ -32,17 +31,6 @@ public sealed class KsNukeCalibrationTest : GameTest
   categories: [ HideSpawnMenu ]
   components:
   - type: StationEventEligible
-
-- type: gameMap
-  id: KsNukeCalibrationTestMap
-  minPlayers: 0
-  mapName: KsNukeCalibrationTestMap
-  mapPath: /Maps/Test/empty.yml
-  stations:
-    Station:
-      mapNameTemplate: KsNukeCalibrationTestMap
-      stationProto: KsNukeCalibrationTestStation
-      components: []
 
 - type: entity
   parent: BaseGameRule
@@ -74,13 +62,13 @@ public sealed class KsNukeCalibrationTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var stationConfig = SProtoMan.Index(_stationMap).Stations["Station"];
+            var stationConfig = new StationConfig { StationPrototype = _station };
             Server.System<StationSystem>().InitializeNewStation(stationConfig, [station.Grid.Owner], "Nuke Calibration Test Station");
 
-            var otherNukeUid = SSpawnAtPosition(_nuke, elsewhere.GridCoords);
-            var nukeUid = SSpawnAtPosition(_nuke, station.GridCoords);
+            var otherNukeUid = SSpawnAtPosition(Nuke, elsewhere.GridCoords);
+            var nukeUid = SSpawnAtPosition(Nuke, station.GridCoords);
             var nukeComponent = SEntMan.GetComponent<NukeComponent>(nukeUid);
-            var diskUid = SSpawnAtPosition(_disk, station.GridCoords);
+            var diskUid = SSpawnAtPosition(Disk, station.GridCoords);
             Assert.That(Server.System<ItemSlotsSystem>().TryInsert(nukeUid, nukeComponent.DiskSlot, diskUid, user: null), "precondition: the disk is in the nuke");
 
             var gameTicker = Server.System<GameTicker>();

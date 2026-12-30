@@ -1,14 +1,15 @@
 using Content.IntegrationTests.Fixtures;
-using Content.Shared.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
+using Content.Shared.NPC;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Trigger.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Spawners;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Trigger;
@@ -90,8 +91,8 @@ public sealed class KsTriggerTargetsTest : GameTest
             Assert.That(actionsSystem.SetEventTarget(actionUid, targetUid), "precondition: the action takes a target");
             actionsSystem.PerformAction(performerUid, (actionUid, SEntMan.GetComponent<ActionComponent>(actionUid)));
 
-            Assert.That(SEntMan.HasComponent<Robust.Shared.Spawners.TimedDespawnComponent>(targetUid), "the trigger did not reach the target");
-            Assert.That(SEntMan.HasComponent<Robust.Shared.Spawners.TimedDespawnComponent>(performerUid), Is.False, "the trigger went to whoever used the action");
+            Assert.That(SEntMan.HasComponent<TimedDespawnComponent>(targetUid), "the trigger did not reach the target");
+            Assert.That(SEntMan.HasComponent<TimedDespawnComponent>(performerUid), Is.False, "the trigger went to whoever used the action");
         });
     }
 

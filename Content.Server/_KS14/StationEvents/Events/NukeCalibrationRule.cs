@@ -111,7 +111,7 @@ public sealed partial class NukeCalibrationRule : StationEventSystem<NukeCalibra
 
         component.FirstAnnouncementMade = true;
 
-        // It says that the nuke is armed. There may have been none to arm, or the crew may have been quick.
+        // It says that the nuke is armed. There may have been none to arm, or it may have come loose or been destroyed since.
         if (!TryComp<NukeComponent>(component.AffectedNuke, out var nukeComponent) || nukeComponent.Status != NukeStatus.ARMED)
             return;
 

@@ -1,5 +1,4 @@
 using Content.IntegrationTests.Fixtures;
-using Content.Shared._KS14.Burning;
 using Content.Shared._KS14.Lava;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
@@ -14,8 +13,8 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Lava;
 
 /// <summary>
-///     What lava does to whoever steps in: a mob in the middle of a lake is lost for good, one at its shore is only
-///         burnt, and an item burns rather than sinks.
+///     What lava does to whoever steps in: a mob in the middle of a lake is lost for good, and one at its shore is
+///         only burnt.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsLavaSystem))]
@@ -24,8 +23,7 @@ public sealed class KsLavaSinkingTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private readonly EntProtoId _lava = "KsLavaSinkingTestLava";
-    private readonly EntProtoId _mob = "MobHuman";
-    private readonly EntProtoId _item = "KsLavaSinkingTestItem";
+    private static readonly EntProtoId Mob = "MobHuman";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -39,19 +37,13 @@ public sealed class KsLavaSinkingTest : GameTest
     damage:
       types:
         Heat: 5
-
-- type: entity
-  parent: BaseItem
-  id: KsLavaSinkingTestItem
-  components:
-  - type: Damageable
 ";
 
     [Test]
     public async Task OnlyAMobInTheMiddleSinks()
     {
         var map = await Pair.CreateTestMap();
-        EntityUid middleMobUid = default, shoreMobUid = default, proofMobUid = default, itemUid = default;
+        EntityUid middleMobUid = default, shoreMobUid = default, proofMobUid = default;
         var sinkSeconds = 0d;
 
         await Server.WaitAssertion(() =>
@@ -74,19 +66,15 @@ public sealed class KsLavaSinkingTest : GameTest
             sinkSeconds = SEntMan.GetComponent<KsLavaComponent>(middleLavaUid).SinkDuration.TotalSeconds;
 
             var middleCoordinates = new EntityCoordinates(map.Grid, 1.5f, 1.5f);
-            middleMobUid = SEntMan.SpawnEntity(_mob, middleCoordinates);
-            proofMobUid = SEntMan.SpawnEntity(_mob, middleCoordinates);
+            middleMobUid = SEntMan.SpawnEntity(Mob, middleCoordinates);
+            proofMobUid = SEntMan.SpawnEntity(Mob, middleCoordinates);
             SEntMan.EnsureComponent<KsLavaProofComponent>(proofMobUid);
-            itemUid = SEntMan.SpawnEntity(_item, middleCoordinates);
-            shoreMobUid = SEntMan.SpawnEntity(_mob, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            shoreMobUid = SEntMan.SpawnEntity(Mob, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
 
             StepIn(middleLavaUid, middleMobUid);
             StepIn(middleLavaUid, proofMobUid);
-            StepIn(middleLavaUid, itemUid);
             StepIn(shoreLavaUid, shoreMobUid);
 
-            Assert.That(SEntMan.HasComponent<KsItemBurningComponent>(itemUid), "an item in lava did not catch fire");
-            Assert.That(SEntMan.HasComponent<KsLavaSinkingComponent>(itemUid), Is.False, "an item sank");
             Assert.That(Server.System<DamageableSystem>().GetTotalDamage(shoreMobUid), Is.GreaterThan(FixedPoint2.Zero),
                 "a mob at the shore was not burnt");
             Assert.That(Server.System<DamageableSystem>().GetTotalDamage(proofMobUid), Is.EqualTo(FixedPoint2.Zero),

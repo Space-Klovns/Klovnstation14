@@ -17,8 +17,8 @@ public sealed class KsSignalRattleOnTriggerTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
-    private readonly EntProtoId _monitor = "HealthMonitor";
-    private readonly EntProtoId _wearer = "MobHuman";
+    private static readonly EntProtoId Monitor = "HealthMonitor";
+    private static readonly EntProtoId Wearer = "MobHuman";
     private readonly EntProtoId _receiver = "KsSignalRattleTestReceiver";
 
     [TestPrototypes]
@@ -46,8 +46,8 @@ public sealed class KsSignalRattleOnTriggerTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            wearerUid = SSpawnAtPosition(_wearer, map.GridCoords);
-            var monitorUid = SSpawnAtPosition(_monitor, map.GridCoords);
+            wearerUid = SSpawnAtPosition(Wearer, map.GridCoords);
+            var monitorUid = SSpawnAtPosition(Monitor, map.GridCoords);
             critReceiverUid = SSpawnAtPosition(_receiver, map.GridCoords);
             deathReceiverUid = SSpawnAtPosition(_receiver, map.GridCoords);
 
