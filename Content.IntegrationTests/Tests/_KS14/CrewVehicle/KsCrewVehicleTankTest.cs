@@ -21,6 +21,7 @@ using Content.Shared.Weapons.Ranged.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
@@ -116,6 +117,39 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
         await RunTicks(5);
         await RequestShotAsync(coax, ahead);
         Assert.That(RoundsLeft(coax), Is.LessThan(coaxRounds), "having switched, the driver fires the machine gun");
+    }
+
+    /// <summary>
+    ///     On its tracks, the tank turns where it stands; and its cabin is sealed, with no view out of it from the deck.
+    /// </summary>
+    [Test]
+    public async Task TurnsOnTheSpotAndHasNoWindows()
+    {
+        var scene = await SpawnHullAsync(Vector2.Zero, Tank);
+        await PutInsideAsync(scene);
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            var mapUid = CEntMan.GetComponent<TransformComponent>(CPlayer).MapUid;
+            Assert.That(CEntMan.TryGetComponent<KsCrewVehicleInteriorMapComponent>(mapUid, out var interiorMapComponent),
+                "precondition: the client knows it is in the tank");
+            Assert.That(CEntMan.System<KsSharedCrewVehicleInteriorSystem>().DrawsOutsideBackdrop((mapUid!.Value, interiorMapComponent!)),
+                Is.False, "the tank's crew sees nothing of the outside from the deck");
+        });
+
+        await SitAsync(scene.DriverSeat);
+        await StartEngineAsync(scene.Hull);
+
+        var position = Vector2.Zero;
+        var rotation = Angle.Zero;
+        await Server.WaitPost(() => (position, rotation) = (HullPosition(scene.Hull), HullRotation(scene.Hull)));
+        await HoldAsync(scene.Hull, DirectionFlag.East, TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var turned = Math.Abs(Angle.ShortestDistance(rotation, HullRotation(scene.Hull)).Degrees);
+            Assert.That(turned, Is.GreaterThan(5.0), "standing still, the tank turns on its tracks");
+            Assert.That((HullPosition(scene.Hull) - position).Length(), Is.LessThan(0.1f), "and stays where it is");
+        });
     }
 
     /// <summary>

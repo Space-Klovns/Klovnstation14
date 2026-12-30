@@ -213,8 +213,7 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         Assert.Multiple(() =>
         {
             Assert.That(worstStepBack, Is.LessThan(0.001f), "the driver's client shouldn't see the hull step backward");
-            if (latencyTicks == 0)
-                Assert.That(longestStep, Is.LessThan(topStep * 1.05f), "nor jump forward to catch up");
+            Assert.That(longestStep, Is.LessThan(topStep * 1.05f), "nor jump forward to catch up");
         });
     }
 

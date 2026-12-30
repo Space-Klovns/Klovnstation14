@@ -255,6 +255,7 @@ public sealed class KsCrewVehiclePushMomentumTest : KsCrewVehicleDriveTestBase
 
         // Half, less what a step or two of the parked hull's ground friction takes.
         TestContext.Out.WriteLine($"parked: struck at {impactSpeed} m/s, shoved to {parkedSpeed} m/s");
+        Assert.That(parkedSpeed, Is.GreaterThan(0f), "precondition: the parked hull was struck");
         Assert.That(parkedSpeed / impactSpeed, Is.InRange(0.35f, 0.55f), "struck, a parked hull should take half the speed");
 
         await HoldAsync(scene.Hull, DirectionFlag.North, TickRate);
