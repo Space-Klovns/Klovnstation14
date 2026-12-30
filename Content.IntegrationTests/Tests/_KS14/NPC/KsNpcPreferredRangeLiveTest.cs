@@ -203,7 +203,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
 
     /// <summary>
     ///     A corridor 3 tiles wide with no corners, and the hostile 14 tiles down it: whatever the band rules out, the
-    ///         operative still closes in and shoots at it, and from no nearer than the hard minimum.
+    ///         operative still closes in and shoots at it, and from a spot no nearer than the hard minimum.
     /// </summary>
     [Test]
     public async Task TestACorridorFightStillEngages()
