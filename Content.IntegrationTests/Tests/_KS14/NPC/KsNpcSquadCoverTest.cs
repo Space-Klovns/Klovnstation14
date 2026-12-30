@@ -441,50 +441,19 @@ public sealed class KsNpcSquadCoverTest : GameTest
     }
 
     /// <summary>
-    ///     A threat in the next room over moves the squad: the plan covers the room the threat is in, and every
-    ///         cover position is in it, not in the room the squad is standing in.
+    ///     A threat in the next room over moves the squad: the plan covers the room the threat is in, and every cover position
+    ///         is in it, not in the room the squad is standing in. One last seen in the doorway between the rooms means the
+    ///         room beyond it. Two 7x6 rooms side by side, joined by an airlock at (7, 2), with a second airlock out of the west
+    ///         room, where the squad of two stands.
     /// </summary>
     [Test]
     public async Task TestSquadGoesToThreatRoom()
     {
-        var plan = await PlanWithThreatInTwoRooms(new Vector2(11.5f, 2.5f));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan.SeededFromThreat, "the plan should be for the threat's room");
-            Assert.That(plan.RoomTiles, Does.Contain(new Vector2i(11, 2)), "the threat's room should be covered");
-            Assert.That(plan.RoomTiles, Does.Not.Contain(new Vector2i(3, 2)), "the squad's own room should not be");
-            Assert.That(plan.Assignments.Values.All(assignment => assignment.Coordinates.Position.X > 8f),
-                "every cover position should be in the threat's room");
-        });
-    }
-
-    /// <summary>
-    ///     A threat last seen in the doorway between the rooms means the room beyond it, not the squad's own.
-    /// </summary>
-    [Test]
-    public async Task TestThreatInDoorwayMeansRoomBeyond()
-    {
-        var plan = await PlanWithThreatInTwoRooms(new Vector2(7.5f, 2.5f));
-
-        Assert.That(plan.RoomTiles, Does.Contain(new Vector2i(11, 2)), "a threat in the doorway should send the squad through it");
-    }
-
-    /// <summary>
-    ///     Two 7x6 rooms side by side, joined by an airlock at (7, 2), with a second airlock out of the west room.
-    ///         The squad of two stands in the west room; the threat is reported at <paramref name="threatPosition"/>.
-    /// </summary>
-    private async Task<NpcSquadCoverPlan> PlanWithThreatInTwoRooms(Vector2 threatPosition)
-    {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
         var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var coverSystem = entManager.System<NpcSquadCoverSystem>();
-        var squadSystem = entManager.System<NpcSquadSystem>();
         var map = await Pair.CreateTestMap();
-
-        EntityUid gridUid = default;
-        var squadMembers = new List<EntityUid>();
+        EntityUid gridUid = default, memberUid = default;
 
         await server.WaitPost(() =>
         {
@@ -503,23 +472,43 @@ public sealed class KsNpcSquadCoverTest : GameTest
                 }
             }
 
-            squadMembers.Add(SpawnAt(entManager, SyndicateMob, gridUid, 3, 2));
-            squadMembers.Add(SpawnAt(entManager, SyndicateMob, gridUid, 4, 3));
+            memberUid = SpawnAt(entManager, SyndicateMob, gridUid, 3, 2);
+            SpawnAt(entManager, SyndicateMob, gridUid, 4, 3);
         });
 
         await Pair.RunTicksSync(SettleTicks);
 
-        NpcSquadCoverPlan plan = default!;
         await server.WaitAssertion(() =>
         {
-            squadSystem.ReportThreat(squadMembers[0], new EntityCoordinates(gridUid, threatPosition));
+            AssertCoversEastRoom(PlanFor(new Vector2(11.5f, 2.5f)), "a threat in the next room");
 
-            Assert.That(coverSystem.TryGetAssignment(squadMembers[0], out _), "the squad should find a room to cover");
-            Assert.That(squadSystem.TryGetSquad(squadMembers[0], out var squad));
-            plan = squad!.Value.Comp.CoverPlan!;
+            // Back to their own room in between, or a plan that never changed would do for the doorway.
+            Assert.That(PlanFor(new Vector2(3.5f, 4.5f)).RoomTiles, Does.Contain(new Vector2i(3, 2)), "a threat in the squad's own room should keep it there");
+
+            AssertCoversEastRoom(PlanFor(new Vector2(7.5f, 2.5f)), "a threat in the doorway");
         });
 
-        return plan;
+        NpcSquadCoverPlan PlanFor(Vector2 threatPosition)
+        {
+            var squadSystem = entManager.System<NpcSquadSystem>();
+            squadSystem.ReportThreat(memberUid, new EntityCoordinates(gridUid, threatPosition));
+
+            Assert.That(entManager.System<NpcSquadCoverSystem>().TryGetAssignment(memberUid, out _), $"the squad should find a room to cover for a threat at {threatPosition}");
+            Assert.That(squadSystem.TryGetSquad(memberUid, out var squad));
+            return squad!.Value.Comp.CoverPlan!;
+        }
+
+        void AssertCoversEastRoom(NpcSquadCoverPlan plan, string threat)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(plan.SeededFromThreat, $"{threat}: the plan should be for the threat's room");
+                Assert.That(plan.RoomTiles, Does.Contain(new Vector2i(11, 2)), $"{threat}: the room beyond should be covered");
+                Assert.That(plan.RoomTiles, Does.Not.Contain(new Vector2i(3, 2)), $"{threat}: the squad's own room should not be");
+                Assert.That(plan.Assignments.Values.Select(assignment => assignment.Coordinates.Position.X), Is.All.GreaterThan(8f),
+                    $"{threat}: every cover position should be in the room beyond");
+            });
+        }
     }
 
     private enum RoomKind

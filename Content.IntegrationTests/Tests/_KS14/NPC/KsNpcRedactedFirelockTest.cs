@@ -22,11 +22,17 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
 ///     Live, real Redacted through the real HTN: an airlock and a firelock on one tile between them and a noise they go to
-///         look at. They do not swap their rifle and the jaws of life every tick at the firelock.
+///         look at. They get through it, and do not swap their rifle
+///         and the jaws of life every tick at the firelock.
 /// </summary>
 public sealed class KsNpcRedactedFirelockTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    /// <summary>
+    ///     Far longer than they take to form a squad.
+    /// </summary>
+    private const int SettleTicks = 600;
 
     private const string RedactedSpawner = "KsRandomHumanoidSpawnerOperativeRedacted";
 
@@ -89,32 +95,47 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
             entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(hostileUid);
         });
 
-        await Pair.RunTicksSync(200);
+        // Until they are in a squad, and the firelock has closed.
+        var shut = false;
+        for (var waited = 0; waited < SettleTicks && (mobs.Count < 2 || !shut); waited += 10)
+        {
+            await Pair.RunTicksSync(10);
+            await Server.WaitPost(() =>
+            {
+                mobs.Clear();
+                var enumerator = entManager.EntityQueryEnumerator<NpcSquadMemberComponent, TransformComponent>();
+                while (enumerator.MoveNext(out var uid, out var squadMemberComponent, out var transformComponent))
+                {
+                    if (uid != hostileUid && transformComponent.MapID == map.MapId && squadMemberComponent.Squad != null)
+                        mobs.Add(uid);
+                }
+
+                shut = entManager.GetComponent<DoorComponent>(firelockUid).State == DoorState.Closed;
+            });
+        }
+
+        Assert.That(mobs, Has.Count.EqualTo(2), "the test needs the two of them in a squad");
+        Assert.That(shut, "the test needs the firelock shut");
 
         await Server.WaitPost(() =>
         {
-            var enumerator = entManager.EntityQueryEnumerator<NpcSquadMemberComponent, TransformComponent>();
-            while (enumerator.MoveNext(out var uid, out _, out var transformComponent))
+            foreach (var mobUid in mobs)
             {
-                if (uid != hostileUid && transformComponent.MapID == map.MapId)
-                {
-                    mobs.Add(uid);
-                    entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(uid);
-                }
+                entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(mobUid);
             }
         });
 
-        Assert.That(mobs, Has.Count.EqualTo(2));
-
         var tickRate = (int) Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var watchTicks = 6 * tickRate;
         var changes = new int[mobs.Count];
         var lastHands = new string?[mobs.Count];
         var breaches = new int[mobs.Count];
-        var wasBreaching = new bool[mobs.Count];
+        var lastBreaches = new NpcBreachingComponent?[mobs.Count];
+        var crossed = new bool[mobs.Count];
         var log = new StringBuilder();
 
-        // Noise from beyond the door, for as long as we watch.
-        for (var tick = 0; tick < 6 * tickRate; tick++)
+        // Watching their hands for six seconds, and each for as long as it takes to get through.
+        for (var tick = 0; tick < watchTicks || tick < 20 * tickRate && !System.Array.TrueForAll(crossed, through => through); tick++)
         {
             await Pair.RunTicksSync(1);
             await Server.WaitPost(() =>
@@ -134,32 +155,36 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
                 for (var i = 0; i < mobs.Count; i++)
                 {
                     var hand = handsSystem.GetActiveHand(mobs[i]);
-                    if (lastHands[i] != null && hand != lastHands[i])
+                    if ((tick < watchTicks || !crossed[i]) && lastHands[i] != null && hand != lastHands[i])
                     {
                         changes[i]++;
                         log.Append($"[m{i} t{tick} {lastHands[i]}->{hand}]");
                     }
 
                     lastHands[i] = hand;
-                    var breaching = entManager.HasComponent<NpcBreachingComponent>(mobs[i]);
-                    if (breaching && !wasBreaching[i])
+                    // The component itself: one given up and begun again within a tick is another breach.
+                    entManager.TryGetComponent<NpcBreachingComponent>(mobs[i], out var breachingComponent);
+                    if (breachingComponent != null && breachingComponent != lastBreaches[i])
                     {
                         breaches[i]++;
                         log.Append($"[m{i} t{tick} breach]");
                     }
 
-                    wasBreaching[i] = breaching;
+                    lastBreaches[i] = breachingComponent;
+                    crossed[i] |= transformSystem.GetWorldPosition(mobs[i]).X > 1f;
                 }
             });
         }
 
-        var state = entManager.GetComponent<DoorComponent>(firelockUid).State;
-        var x0 = transformSystem.GetWorldPosition(mobs[0]).X;
-        var x1 = transformSystem.GetWorldPosition(mobs[1]).X;
+        var state = $"{log} firelock {entManager.GetComponent<DoorComponent>(firelockUid).State} x {transformSystem.GetWorldPosition(mobs[0]).X} {transformSystem.GetWorldPosition(mobs[1]).X}";
         Assert.Multiple(() =>
         {
-            Assert.That(changes[0], Is.LessThanOrEqualTo(4), $"mob 0 swapped hands: {log} fire {state} x {x0} {x1}");
-            Assert.That(changes[1], Is.LessThanOrEqualTo(4), $"mob 1 swapped hands: {log} fire {state} x {x0} {x1}");
+            // One that never got to the firelock, or never did anything about it, swaps nothing either.
+            Assert.That(crossed, Is.All.True, $"both should get through the firelock: {state}");
+            Assert.That(breaches[0] + breaches[1], locked ? Is.Positive : Is.Zero, $"a locked firelock has to be forced, and an unlocked one does not: {state}");
+            Assert.That(breaches, Is.All.LessThanOrEqualTo(2), $"nor is it forced over and over: {state}");
+            Assert.That(changes[0], Is.LessThanOrEqualTo(4), $"mob 0 swapped hands: {state}");
+            Assert.That(changes[1], Is.LessThanOrEqualTo(4), $"mob 1 swapped hands: {state}");
         });
     }
 }

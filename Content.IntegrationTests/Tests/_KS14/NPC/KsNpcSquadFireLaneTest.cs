@@ -29,40 +29,46 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
 
     private static readonly Vector2 ThreatPosition = new(10.5f, 0.5f);
 
-    [Test]
-    public async Task TestOwnLaneThroughTeammateIsPenalised()
-    {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 0.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.LessThan(1f), "A's line to the threat runs straight through B");
-    }
-
-    [Test]
-    public async Task TestStandingInTeammateLaneIsPenalised()
-    {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(6.5f, 0.5f), aimAtThreat: false);
-        Assert.That(penalty, Is.LessThan(1f), "the spot is between B and the threat B is covering");
-    }
-
     /// <summary>
-    ///     Control: a spot clear of B and of B's line, whose own line misses B, is not penalised at all.
+    ///     A spot is penalised for its own line through B and for standing in B's, and one clear of both is not at all. With
+    ///         the cvar off, even a line straight through a teammate costs nothing.
     /// </summary>
     [Test]
-    public async Task TestClearLaneIsNotPenalised()
+    public async Task TestSpotsThatCrossALaneArePenalised()
     {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 4.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.EqualTo(1f));
-    }
+        var (entManager, gridUid, aUid, _) = await SetUpSquad(bAt: new Vector2i(3, 0));
+        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var threatCoordinates = new EntityCoordinates(gridUid, ThreatPosition);
 
-    /// <summary>
-    ///     With the cvar off, even a lane straight through a teammate costs nothing.
-    /// </summary>
-    [Test]
-    public async Task TestDisabledByCVar()
-    {
+        float GetPenaltyForA(Vector2 candidate, bool aimAtThreat)
+        {
+            return fireLaneSystem.GetFireLanePenalty(
+                aUid,
+                transformSystem.ToMapCoordinates(new EntityCoordinates(gridUid, candidate)),
+                aimAtThreat ? transformSystem.ToMapCoordinates(threatCoordinates) : null);
+        }
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.System<NpcSquadSystem>().ReportThreat(aUid, threatCoordinates);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetPenaltyForA(new Vector2(0.5f, 0.5f), aimAtThreat: true), Is.LessThan(1f),
+                    "A's line to the threat runs straight through B");
+                Assert.That(GetPenaltyForA(new Vector2(6.5f, 0.5f), aimAtThreat: false), Is.LessThan(1f),
+                    "the spot is between B and the threat B is covering");
+                Assert.That(GetPenaltyForA(new Vector2(0.5f, 4.5f), aimAtThreat: true), Is.EqualTo(1f),
+                    "a spot clear of B and of B's line, whose own line misses B, should cost nothing");
+            });
+        });
+
         await OverrideCVar(Side.Server, KsCCVars.NpcSquadFireLanes, false);
 
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 0.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.EqualTo(1f));
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(GetPenaltyForA(new Vector2(0.5f, 0.5f), aimAtThreat: true), Is.EqualTo(1f),
+                "with the cvar off, a line through a teammate should cost nothing"));
     }
 
     /// <summary>
@@ -402,45 +408,5 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
                 "A and B should share a squad"));
 
         return (entManager, gridUid, aUid, bUid);
-    }
-
-    private async Task<float> GetPenaltyForA(Vector2 candidate, bool aimAtThreat)
-    {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var squadSystem = entManager.System<NpcSquadSystem>();
-        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
-        var transformSystem = entManager.System<SharedTransformSystem>();
-        var map = await Pair.CreateTestMap();
-
-        EntityUid gridUid = default;
-        EntityUid aUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-5, -5), new Vector2i(12, 5)).Owner;
-            aUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
-            SpawnAt(entManager, SyndicateMob, gridUid, 3, 0);
-        });
-
-        await Pair.RunTicksSync(SquadUpdateTicks);
-
-        var penalty = 0f;
-        await server.WaitPost(() =>
-        {
-            Assert.That(squadSystem.TryGetSquad(aUid, out var squad) && squad.Value.Comp.Members.Count == 2,
-                "A and B should share a squad");
-
-            var threatCoordinates = new EntityCoordinates(gridUid, ThreatPosition);
-            squadSystem.ReportThreat(aUid, threatCoordinates);
-
-            penalty = fireLaneSystem.GetFireLanePenalty(
-                aUid,
-                transformSystem.ToMapCoordinates(new EntityCoordinates(gridUid, candidate)),
-                aimAtThreat ? transformSystem.ToMapCoordinates(threatCoordinates) : null);
-        });
-
-        return penalty;
     }
 }
