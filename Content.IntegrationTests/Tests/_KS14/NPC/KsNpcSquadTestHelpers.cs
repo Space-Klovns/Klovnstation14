@@ -615,8 +615,18 @@ public static class KsNpcSquadTestHelpers
     /// <summary>
     ///     Asserts that a squad tactics update allocates nothing, with nothing going on: it runs for every squad twice a second.
     /// </summary>
-    public static void AssertQuietUpdateDoesNotAllocate(Content.Server._KS14.NPC.Squad.Tactics.NpcSquadTacticsSystem tacticsSystem)
+    public static void AssertQuietUpdateDoesNotAllocate(IEntityManager entManager)
     {
+        var tacticsSystem = entManager.System<Content.Server._KS14.NPC.Squad.Tactics.NpcSquadTacticsSystem>();
+        var members = 0;
+        var enumerator = entManager.EntityQueryEnumerator<Content.Server._KS14.NPC.Squad.NpcSquadComponent>();
+        while (enumerator.MoveNext(out var squadComponent))
+        {
+            members += squadComponent.Members.Count;
+        }
+
+        Assert.That(members, Is.Positive, "the test needs a squad: an update with none to go over allocates nothing anyway");
+
         // Warm up: first-use allocations - component storage, lazily built lists - are not per update.
         for (var i = 0; i < 20; i++)
         {

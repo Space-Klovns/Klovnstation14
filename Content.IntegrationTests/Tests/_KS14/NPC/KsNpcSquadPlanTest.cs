@@ -2323,7 +2323,8 @@ public sealed class KsNpcSquadPlanTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             var plan = GetPlan(scene);
-            Assert.That(plan?.WallCharge != null, Is.EqualTo(blown), plan?.Reason);
+            AssertThoughtOfTheCharge(plan);
+            Assert.That(plan.WallCharge != null, Is.EqualTo(blown), plan.Reason);
         });
     }
 
@@ -2618,7 +2619,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
     {
         var scene = await SetUp(hostileAt: new Vector2i(11, -11));
 
-        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.TacticsSystem));
+        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.EntManager));
     }
 
     /// <summary>

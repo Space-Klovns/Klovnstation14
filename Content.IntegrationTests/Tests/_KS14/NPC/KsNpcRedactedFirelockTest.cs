@@ -134,7 +134,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
         var crossed = new bool[mobs.Count];
         var log = new StringBuilder();
 
-        // Watching their hands for six seconds, and on for as long as it takes them both to get through.
+        // Watching their hands for six seconds, and each for as long as it takes to get through.
         for (var tick = 0; tick < watchTicks || tick < 20 * tickRate && !System.Array.TrueForAll(crossed, through => through); tick++)
         {
             await Pair.RunTicksSync(1);
@@ -155,7 +155,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
                 for (var i = 0; i < mobs.Count; i++)
                 {
                     var hand = handsSystem.GetActiveHand(mobs[i]);
-                    if (tick < watchTicks && lastHands[i] != null && hand != lastHands[i])
+                    if ((tick < watchTicks || !crossed[i]) && lastHands[i] != null && hand != lastHands[i])
                     {
                         changes[i]++;
                         log.Append($"[m{i} t{tick} {lastHands[i]}->{hand}]");
@@ -182,6 +182,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
             // One that never got to the firelock, or never did anything about it, swaps nothing either.
             Assert.That(crossed, Is.All.True, $"both should get through the firelock: {state}");
             Assert.That(breaches[0] + breaches[1], locked ? Is.Positive : Is.Zero, $"a locked firelock has to be forced, and an unlocked one does not: {state}");
+            Assert.That(breaches, Is.All.LessThanOrEqualTo(2), $"nor is it forced over and over: {state}");
             Assert.That(changes[0], Is.LessThanOrEqualTo(4), $"mob 0 swapped hands: {state}");
             Assert.That(changes[1], Is.LessThanOrEqualTo(4), $"mob 1 swapped hands: {state}");
         });

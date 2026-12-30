@@ -161,9 +161,9 @@ public sealed class KsNpcSquadFormationTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
         {
-            foreach (var (gridUid, loneUid) in new[] { open, walled, windowed })
+            foreach (var (name, (gridUid, loneUid)) in new[] { ("open", open), ("wall", walled), ("window", windowed) })
             {
-                Assert.That(GetSquadSizes(gridUid), Is.EqualTo(new[] { 1, 3 }), "the lone NPC starts out of range, in its own squad");
+                Assert.That(GetSquadSizes(gridUid), Is.EqualTo(new[] { 1, 3 }), $"{name}: the lone NPC starts out of range, in its own squad");
                 entManager.System<SharedTransformSystem>().SetCoordinates(loneUid, new EntityCoordinates(gridUid, new Vector2(6.5f, 0.5f)));
             }
         });

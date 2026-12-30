@@ -250,6 +250,12 @@ public sealed class KsNpcSquadTacticsTest : GameTest
                 Assert.That(eliteNt.Tactics.WatchTime, Is.EqualTo(eliteSyndicate.Tactics.WatchTime), "NT elites keep the elite watch");
                 Assert.That(regularNt.Tactics.WatchTime, Is.EqualTo(regularSyndicate.Tactics.WatchTime), "regular NT keep the regular watch");
                 Assert.That(regularSyndicate.Tactics.CautionMeter, Is.Not.Null, "regular operatives have a caution meter");
+                if (regularSyndicate.Tactics.CautionMeter is { } cautionMeter)
+                {
+                    Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.LessThanOrEqualTo(protoManager.Index(cautionMeter).Max),
+                        "the meter gets as high as Syndicate operatives turn cautious at");
+                }
+
                 Assert.That(eliteSyndicate.Tactics.CautionMeter, Is.EqualTo(regularSyndicate.Tactics.CautionMeter), "elites keep the regular operative's caution meter");
                 Assert.That(regularSyndicate.Cover.KillZoneAvoidance, Is.Positive, "regular operatives keep out of kill zones");
                 Assert.That(eliteSyndicate.Cover.KillZoneAvoidance, Is.EqualTo(regularSyndicate.Cover.KillZoneAvoidance), "elites keep the regular operative's cover");
@@ -1432,7 +1438,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     {
         var scene = await SetUpSquadOutsideRoom();
 
-        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.TacticsSystem));
+        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.EntManager));
     }
 
     private sealed record Scene(

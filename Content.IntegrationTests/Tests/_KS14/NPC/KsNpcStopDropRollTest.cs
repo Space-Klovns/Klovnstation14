@@ -119,10 +119,9 @@ public sealed class KsNpcStopDropRollTest : GameTest
         {
             Assert.Multiple(() =>
             {
-                foreach (var npcUid in new[] { rollerUid, barelyAlightUid, unableUid, asleepUid })
+                foreach (var (name, npcUid) in new[] { ("two stacks", rollerUid), ("half a stack", barelyAlightUid), ("unable", unableUid), ("asleep", asleepUid) })
                 {
-                    Assert.That(entManager.GetComponent<FlammableComponent>(npcUid).OnFire,
-                        $"the test needs {entManager.ToPrettyString(npcUid)} still alight");
+                    Assert.That(entManager.GetComponent<FlammableComponent>(npcUid).OnFire, $"the test needs the '{name}' one still alight");
                 }
 
                 Assert.That(IsResisting(rollerUid), "with two stacks of fire on it, it should roll");
@@ -135,12 +134,15 @@ public sealed class KsNpcStopDropRollTest : GameTest
         EntityUid SpawnBurning(string mob, Vector2i tile, float fireStacks, bool awake = true)
         {
             var npcUid = SpawnAt(entManager, mob, gridUid, tile.X, tile.Y);
+
+            // Asleep before it is lit: catching fire must not wake it either.
+            if (!awake)
+                entManager.System<NPCSystem>().SleepNPC(npcUid, entManager.GetComponent<HTNComponent>(npcUid));
+
             Ignite(entManager, npcUid, fireStacks);
 
             if (awake)
                 Wake(entManager, npcUid);
-            else
-                entManager.System<NPCSystem>().SleepNPC(npcUid, entManager.GetComponent<HTNComponent>(npcUid));
 
             return npcUid;
         }
