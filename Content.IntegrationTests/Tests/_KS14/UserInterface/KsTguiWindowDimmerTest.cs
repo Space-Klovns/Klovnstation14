@@ -138,10 +138,16 @@ public sealed class KsTguiWindowDimmerTest : GameTest
 
         await Client.WaitAssertion(() =>
         {
-            var visible = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children
+            // Without these a window that never opened, or a client not told of the death, would pass too.
+            var interfaceManager = Client.ResolveDependency<IUserInterfaceManager>();
+            Assert.That(interfaceManager.WindowRoot.Children.OfType<KsTguiLatheWindow>().Count(), Is.EqualTo(1), "The lathe's window should be open.");
+            Assert.That(CEntMan.System<MobStateSystem>().IsDead(Client.PlayerMan.LocalEntity!.Value), "The client should know its player died.");
+
+            interfaceManager.GetUIController<KsTguiWindowDimmerUIController>().Refresh();
+            var visible = interfaceManager.WindowRoot.Children
                 .SelectMany(window => window.Children.OfType<KsTguiWindowDimmer>())
                 .Any(dimmer => dimmer.Visible);
-            Assert.That(visible, Is.False);
+            Assert.That(visible, Is.False, "Under Baron no window should be dimmed.");
         });
     }
 
