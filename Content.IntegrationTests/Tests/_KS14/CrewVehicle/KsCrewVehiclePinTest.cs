@@ -10,12 +10,14 @@ using Robust.Shared.Input;
 using Content.Shared._KS14.Resist;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Alert;
+using Content.Shared.DoAfter;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
@@ -82,6 +84,14 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
         return (scene.Hull, mob);
     }
 
+    /// <summary>
+    ///     Whether <paramref name="mob"/>'s do-after to get out of its pin is running.
+    /// </summary>
+    private bool IsEscaping(EntityUid mob) =>
+        SEntMan.TryGetComponent<KsCrewVehiclePinnedComponent>(mob, out var pinned) &&
+        pinned.Escape is { } escape &&
+        SEntMan.System<SharedDoAfterSystem>().GetStatus(escape) == DoAfterStatus.Running;
+
     private bool IsPinned(EntityUid mob) => SEntMan.System<KsCrewVehiclePinSystem>().IsPinned(mob);
 
     /// <summary>
@@ -120,14 +130,21 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
         var (hull, mob) = await SetUpAsync();
         var beside = EntityUid.Invalid;
         var standing = EntityUid.Invalid;
-        await Server.WaitPost(() =>
+        var dead = EntityUid.Invalid;
+        await Server.WaitAssertion(() =>
         {
             var pin = SComp<KsCrewVehiclePinComponent>(hull);
             Assert.That(SEntMan.System<KsCrewVehiclePinSystem>().TryGetFootprint((hull, pin), out var bounds), Is.True);
             var outside = bounds.Right + pin.FootprintMargin + 1f;
             beside = SEntMan.SpawnAtPosition(Human, OriginCoordinates.Offset(new Vector2(outside, 0)));
             SEntMan.System<SharedStunSystem>().TryKnockdown(beside, TimeSpan.FromSeconds(600), refresh: true, autoStand: false);
-            standing = SEntMan.SpawnAtPosition(Human, OriginCoordinates.Offset(new Vector2(0, bounds.Top + pin.FootprintMargin + 1f)));
+            dead = SEntMan.SpawnAtPosition(Human, OriginCoordinates);
+            SEntMan.System<Content.Shared.Mobs.Systems.MobStateSystem>().ChangeMobState(dead, Content.Shared.Mobs.MobState.Dead);
+
+            // Under the hull and on its feet: solid, the hull would push it out.
+            standing = SEntMan.SpawnAtPosition(Human, OriginCoordinates);
+            foreach (var fixture in SComp<FixturesComponent>(standing).Fixtures.Values)
+                SEntMan.System<SharedPhysicsSystem>().SetHard(standing, fixture, false);
         });
 
         Assert.That(await WaitForAsync(() => IsPinned(mob), hull), Is.True, "the mob under the hull should be pinned");
@@ -136,11 +153,24 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
             Assert.That(SEntMan.System<ActionBlockerSystem>().CanMove(mob), Is.False, "pinned: can't move");
             Assert.That(SEntMan.System<StandingStateSystem>().IsDown(mob), Is.True);
             Assert.That(IsPinned(beside), Is.False, "beside the hull isn't under it");
-            Assert.That(IsPinned(standing), Is.False, "a standing mob isn't pinned");
         });
         await RunTicks(TickRate);
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.System<StandingStateSystem>().IsDown(mob), Is.True, "can't stand while pinned"));
+        {
+            var pinSystem = SEntMan.System<KsCrewVehiclePinSystem>();
+            var standingSystem = SEntMan.System<StandingStateSystem>();
+            Assert.That(standingSystem.IsDown(mob), Is.True, "can't stand while pinned");
+
+            Assert.That(pinSystem.IsUnderFootprint(dead, SComp<TransformComponent>(dead), hull), Is.True,
+                "precondition: the dead mob is under the hull");
+            Assert.That(standingSystem.IsDown(dead), Is.True, "precondition: the dead mob is lying down");
+            Assert.That(IsPinned(dead), Is.False, "the dead aren't pinned");
+
+            Assert.That(pinSystem.IsUnderFootprint(standing, SComp<TransformComponent>(standing), hull), Is.True,
+                "precondition: the standing mob is under the hull");
+            Assert.That(standingSystem.IsDown(standing), Is.False, "precondition: the standing mob is on its feet");
+            Assert.That(IsPinned(standing), Is.False, "a standing mob isn't pinned");
+        });
         await CAssertPinnedAlert(mob, true);
     }
 
@@ -151,35 +181,31 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
                 "alert on the server"));
     }
 
-    [TestCase(0f)]
-    [TestCase(90f)]
-    [TestCase(37f)]
-    public async Task FootprintFollowsTheHullsShapeAndRotation(float degrees)
+    [Test]
+    public async Task FootprintFollowsTheHullsShapeAndRotation()
     {
         var scene = await SpawnHullAsync(Vector2.Zero, _pinHull);
         await Server.WaitAssertion(() =>
         {
             var pin = SComp<KsCrewVehiclePinComponent>(scene.Hull);
             Assert.That(SEntMan.System<KsCrewVehiclePinSystem>().TryGetFootprint((scene.Hull, pin), out var bounds), Is.True);
-            var rotation = Angle.FromDegrees(degrees);
             var position = new Vector2(3, 4);
             var inside = bounds.Enlarged(-pin.FootprintMargin - 0.05f);
-            foreach (var corner in new[] { inside.BottomLeft, inside.TopRight, inside.TopLeft, inside.BottomRight })
-            {
-                Assert.That(KsCrewVehicleHullFrame.IsInsideFootprint(bounds, pin.FootprintMargin, position, rotation,
-                    KsCrewVehicleHullFrame.HullToWorld(position, rotation, corner)), Is.True, "just inside");
-            }
-
             var outside = bounds.Enlarged(-pin.FootprintMargin + 0.05f);
-            foreach (var corner in new[] { outside.BottomLeft, outside.TopRight, outside.TopLeft, outside.BottomRight })
+            foreach (var degrees in new[] { 0f, 90f, 37f })
             {
-                Assert.That(KsCrewVehicleHullFrame.IsInsideFootprint(bounds, pin.FootprintMargin, position, rotation,
-                    KsCrewVehicleHullFrame.HullToWorld(position, rotation, corner)), Is.False, "just outside, at a corner");
-            }
+                var rotation = Angle.FromDegrees(degrees);
+                bool IsInside(Vector2 hullPoint) => KsCrewVehicleHullFrame.IsInsideFootprint(bounds, pin.FootprintMargin,
+                    position, rotation, KsCrewVehicleHullFrame.HullToWorld(position, rotation, hullPoint));
 
-            var far = KsCrewVehicleHullFrame.HullToWorld(position, rotation, new Vector2(bounds.Right + 0.5f, 0));
-            Assert.That(KsCrewVehicleHullFrame.IsInsideFootprint(bounds, pin.FootprintMargin, position, rotation, far), Is.False,
-                "just outside");
+                foreach (var corner in new[] { inside.BottomLeft, inside.TopRight, inside.TopLeft, inside.BottomRight })
+                    Assert.That(IsInside(corner), Is.True, $"turned {degrees}: {corner} is just inside");
+
+                foreach (var corner in new[] { outside.BottomLeft, outside.TopRight, outside.TopLeft, outside.BottomRight })
+                    Assert.That(IsInside(corner), Is.False, $"turned {degrees}: {corner} is just outside, at a corner");
+
+                Assert.That(IsInside(new Vector2(bounds.Right + 0.5f, 0)), Is.False, $"turned {degrees}: just outside, at the side");
+            }
         });
     }
 
@@ -250,24 +276,6 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
     }
 
     [Test]
-    public async Task DeadMobIsNotPinned()
-    {
-        var scene = await SpawnHullAsync(Vector2.Zero, _pinHull);
-        var crit = EntityUid.Invalid;
-        await Server.WaitPost(() =>
-        {
-            crit = SEntMan.SpawnAtPosition(Human, OriginCoordinates);
-            SEntMan.RemoveComponent<Content.Server.Atmos.Components.BarotraumaComponent>(crit);
-            SEntMan.System<Content.Shared.Mobs.Systems.MobStateSystem>().ChangeMobState(crit, Content.Shared.Mobs.MobState.Dead);
-        });
-        var pin = SComp<KsCrewVehiclePinComponent>(scene.Hull);
-        await RunTicks((int)((pin.RestTime + pin.CheckInterval * 4).TotalSeconds * TickRate) + 5);
-        await Server.WaitAssertion(() => Assert.That(IsPinned(crit), Is.False, "the dead aren't pinned"));
-        await Server.WaitPost(() => SEntMan.DeleteEntity(crit));
-        await RunTicks(3);
-    }
-
-    [Test]
     public async Task ResistEscapesAndCrawlsOut()
     {
         var (hull, mob) = await SetUpAsync();
@@ -304,17 +312,20 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
     {
         var (hull, mob) = await SetUpAsync();
         Assert.That(await WaitForAsync(() => IsPinned(mob), hull), Is.True, "precondition: pinned");
-        await Server.WaitPost(() => SEntMan.System<KsResistSystem>().TryResist(mob));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsResistSystem>().TryResist(mob), Is.True, "precondition: resist takes the attempt"));
         await RunTicks(3);
-        await Server.WaitPost(() =>
+        var pin = SComp<KsCrewVehiclePinComponent>(hull);
+        await Server.WaitAssertion(() =>
         {
-            var pin = SComp<KsCrewVehiclePinComponent>(hull);
+            Assert.That(IsEscaping(mob), Is.True, "precondition: they are getting out");
             var damage = new Content.Shared.Damage.DamageSpecifier();
             damage.DamageDict["Blunt"] = pin.EscapeBreakDamage + 5;
             SEntMan.System<Content.Shared.Damage.Systems.DamageableSystem>().TryChangeDamage(mob, damage);
         });
-        var pinComponent = SComp<KsCrewVehiclePinComponent>(hull);
-        await RunTicks((int)(pinComponent.UnderEscapeTime.TotalSeconds * TickRate) + 10);
+        await RunTicks(3);
+        await Server.WaitAssertion(() => Assert.That(IsEscaping(mob), Is.False, "damage stops them getting out"));
+        await RunTicks((int)(pin.UnderEscapeTime.TotalSeconds * TickRate) + 10);
         await Server.WaitAssertion(() => Assert.That(IsPinned(mob), Is.True, "damage broke the escape"));
     }
 
@@ -452,11 +463,16 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
     }
 
     [Test]
-    public async Task ReversingReleasesTheWallPin()
+    public async Task OnlyReversingReleasesTheWallPin()
     {
         var course = await SetUpWallAsync(_gentlePinHull, 4f, 5f);
         var hull = course.Scene.Hull;
         Assert.That(await DriveUntilWallPinnedAsync(course), Is.True, "precondition: pinned");
+
+        // The throttle let go, as DriveUntilWallPinnedAsync leaves it, for longer than an escape would take.
+        var pin = SComp<KsCrewVehiclePinComponent>(hull);
+        await RunTicks((int)((pin.WallEscapeTime + pin.DamageInterval).TotalSeconds * TickRate) + TickRate);
+        await Server.WaitAssertion(() => Assert.That(IsWallPinned(course.Mob, hull), Is.True, "pinned until the hull moves"));
 
         await HoldAsync(hull, DirectionFlag.South, TickRate * 4, () => !IsPinned(course.Mob));
         await Server.WaitAssertion(() =>
@@ -465,18 +481,6 @@ public sealed class KsCrewVehiclePinTest : KsCrewVehicleDriveTestBase
             Assert.That(SEntMan.System<ActionBlockerSystem>().CanMove(course.Mob), Is.True);
         });
         await CAssertPinnedAlert(course.Mob, false);
-    }
-
-    [Test]
-    public async Task ReleasingTheThrottleKeepsThePin()
-    {
-        var course = await SetUpWallAsync(_gentlePinHull, 4f, 5f);
-        var hull = course.Scene.Hull;
-        Assert.That(await DriveUntilWallPinnedAsync(course), Is.True, "precondition: pinned");
-
-        var pin = SComp<KsCrewVehiclePinComponent>(hull);
-        await RunTicks((int)((pin.WallEscapeTime + pin.DamageInterval).TotalSeconds * TickRate) + TickRate);
-        await Server.WaitAssertion(() => Assert.That(IsWallPinned(course.Mob, hull), Is.True, "pinned until the hull moves"));
     }
 
     [Test]

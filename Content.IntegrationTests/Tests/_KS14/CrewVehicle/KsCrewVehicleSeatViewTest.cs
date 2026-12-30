@@ -91,10 +91,14 @@ public sealed class KsCrewVehicleSeatViewTest : KsCrewVehicleViewTestBase
         return SComp<EyeComponent>(SubscribedViewers().Single()).PvsScale;
     }
 
+    /// <summary>
+    ///     The passenger seat leaves the occupant's view alone; the view seat puts it outside until they stand.
+    /// </summary>
     [Test]
     public async Task SittingLooksOutside()
     {
         var scene = await SetUpSeatsAsync();
+        await PassengerSeatIsNotAViewAsync(scene);
         var seat = scene.ViewSeat.Comp;
         var vehicle = scene.Vehicle;
         Assert.That(seat.PvsScale, Is.GreaterThanOrEqualTo(3f), "precondition: the seat's scale reaches past the normal range");
@@ -141,6 +145,27 @@ public sealed class KsCrewVehicleSeatViewTest : KsCrewVehicleViewTestBase
         await Pair.RunTicksSync(SettleTicks);
         Assert.That(await ClientHasAsync(near), Is.True,
             "standing, still inside, they should still be sent what is beside the vehicle: clearing the eye did not drop it");
+    }
+
+    private async Task PassengerSeatIsNotAViewAsync(SeatScene scene)
+    {
+        var cursorOffsetType = SEntMan.ComponentFactory.GetRegistration("EyeCursorOffset").Type;
+
+        await Server.WaitPost(() => Buckle(scene.Mob, scene.PassengerSeat));
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<BuckleComponent>(scene.Mob).BuckledTo, Is.EqualTo(scene.PassengerSeat), "precondition: seated");
+            Assert.That(SEntMan.HasComponent<KsCrewVehicleViewerComponent>(scene.Mob), Is.False, "a passenger seat makes nobody a viewer");
+            Assert.That(SComp<EyeComponent>(scene.Mob).Target, Is.Null, "a passenger seat should leave the eye alone");
+            Assert.That(SComp<ContentEyeComponent>(scene.Mob).TargetZoom, Is.EqualTo(ZoomBefore), "and the zoom");
+            Assert.That(SEntMan.HasComponent(scene.Mob, cursorOffsetType), Is.False, "and give no cursor lean");
+            Assert.That(ViewerPvsScale(), Is.EqualTo(1f), "and send no more than standing does");
+        });
+
+        await Server.WaitPost(() => Unbuckle(scene.Mob));
+        await Pair.RunTicksSync(SettleTicks);
     }
 
     /// <summary>
@@ -228,26 +253,6 @@ public sealed class KsCrewVehicleSeatViewTest : KsCrewVehicleViewTestBase
                 "standing takes away the lean the seat gave, and only that one"));
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.HasComponent(ToClientUid(scene.Mob), clientType), Is.EqualTo(hadOneAlready)));
-    }
-
-    [Test]
-    public async Task PassengerSeatIsNotAView()
-    {
-        var scene = await SetUpSeatsAsync();
-        var cursorOffsetType = SEntMan.ComponentFactory.GetRegistration("EyeCursorOffset").Type;
-
-        await Server.WaitPost(() => Buckle(scene.Mob, scene.PassengerSeat));
-        await Pair.RunTicksSync(SettleTicks);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SComp<BuckleComponent>(scene.Mob).BuckledTo, Is.EqualTo(scene.PassengerSeat), "precondition: seated");
-            Assert.That(SEntMan.HasComponent<KsCrewVehicleViewerComponent>(scene.Mob), Is.False);
-            Assert.That(SComp<EyeComponent>(scene.Mob).Target, Is.Null, "a passenger seat should leave the eye alone");
-            Assert.That(SComp<ContentEyeComponent>(scene.Mob).TargetZoom, Is.EqualTo(ZoomBefore));
-            Assert.That(SEntMan.HasComponent(scene.Mob, cursorOffsetType), Is.False);
-            Assert.That(ViewerPvsScale(), Is.EqualTo(1f));
-        });
     }
 
     [Test]

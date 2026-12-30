@@ -75,16 +75,30 @@ public sealed partial class KsCrewVehicleSmashedSystem : EntitySystem
     /// <summary>
     ///     A smash this client predicted: when it was, what it cost the hull, and until when the hull passes through.
     /// </summary>
-    public readonly record struct PredictedSmash(EntityUid Hull, EntityUid Obstacle, GameTick Tick, System.Numerics.Vector2 Velocity, TimeSpan Until);
+    /// <param name="SubstepOffset">
+    ///     How far into the tick the physics substep it happened on starts. The hull still had its full speed on those before it.
+    /// </param>
+    public readonly record struct PredictedSmash(
+        EntityUid Hull,
+        EntityUid Obstacle,
+        GameTick Tick,
+        TimeSpan SubstepOffset,
+        System.Numerics.Vector2 Velocity,
+        TimeSpan Until);
 
     // Client only, and transient: the smashes this client predicted and the server hasn't yet confirmed. Each new server
     //      state resets the hull and the obstacle to before the smash, taking the predicted marker with it, and the ticks
     //      since are replayed from there: but the contact persists, so the smash isn't raised again, and the hull would
     //      collide with the obstacle anew or keep its old speed until the server's state, a step back once it comes. These
-    //      outlive the reset, so the replay passes through it and loses the speed on the same tick.
+    //      outlive the reset, so the replay passes through it and loses the speed on the same substep of the same tick.
     private readonly List<PredictedSmash> _predictedSmashes = new();
 
     public IReadOnlyList<PredictedSmash> PredictedSmashes => _predictedSmashes;
+
+    /// <summary>
+    ///     How far into the current tick the physics substep being simulated starts: a tick has several.
+    /// </summary>
+    public TimeSpan CurrentSubstepOffset => (_physicsSystem.EffectiveCurTime ?? _gameTiming.CurTime) - _gameTiming.CurTime;
 
     /// <summary>
     ///     Whether this is a replay of a tick on which this client already predicted this smash: the replay controller
@@ -112,7 +126,12 @@ public sealed partial class KsCrewVehicleSmashedSystem : EntitySystem
         if (!_netManager.IsClient || !_gameTiming.IsFirstTimePredicted)
             return;
 
-        _predictedSmashes.Add(new PredictedSmash(hullUid, obstacleUid, _gameTiming.CurTick, velocity, _gameTiming.CurTime + passTime));
+        _predictedSmashes.Add(new PredictedSmash(hullUid,
+            obstacleUid,
+            _gameTiming.CurTick,
+            CurrentSubstepOffset,
+            velocity,
+            _gameTiming.CurTime + passTime));
     }
 
     [SubscribeLocalEvent]

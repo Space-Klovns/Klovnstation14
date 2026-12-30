@@ -7,6 +7,7 @@ using Content.Shared._KS14.CrewVehicle.Push;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
@@ -221,14 +222,22 @@ public sealed class KsCrewVehiclePushMomentumTest : KsCrewVehicleDriveTestBase
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.HasComponent<KsCrewVehiclePushedComponent>(crate), Is.False, "a pushed marker naming no hull is let go"));
     }
+
     /// <summary>
-    ///     A parked hull the driven one's own weight: struck, both go on at half its speed.
+    ///     A parked hull the driven one's own weight: struck, both go on at half its speed, and it is shoved along.
     /// </summary>
     [Test]
     public async Task ParkedHullIsShovedAtHalfSpeed()
     {
         var (scene, facing) = await DrivenAsync();
         var parked = await SpawnHullAsync(Start + facing * 5f);
+        var parkedStart = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<PhysicsComponent>(parked.Hull).BodyType, Is.EqualTo(BodyType.Dynamic), "precondition: parked");
+            parkedStart = Vector2.Dot(HullPosition(parked.Hull), facing);
+        });
+
         var impactSpeed = 0f;
         var parkedSpeed = 0f;
         await HoldAsync(scene.Hull, DirectionFlag.North, TickRate * 2, () =>
@@ -246,6 +255,11 @@ public sealed class KsCrewVehiclePushMomentumTest : KsCrewVehicleDriveTestBase
 
         // Half, less what a step or two of the parked hull's ground friction takes.
         TestContext.Out.WriteLine($"parked: struck at {impactSpeed} m/s, shoved to {parkedSpeed} m/s");
+        Assert.That(parkedSpeed, Is.GreaterThan(0f), "precondition: the parked hull was struck");
         Assert.That(parkedSpeed / impactSpeed, Is.InRange(0.35f, 0.55f), "struck, a parked hull should take half the speed");
+
+        await HoldAsync(scene.Hull, DirectionFlag.North, TickRate);
+        await Server.WaitAssertion(() =>
+            Assert.That(Vector2.Dot(HullPosition(parked.Hull), facing) - parkedStart, Is.GreaterThan(0.5f), "driven on into, it should be shoved along"));
     }
 }
