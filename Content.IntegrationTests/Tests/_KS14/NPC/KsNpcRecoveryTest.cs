@@ -50,22 +50,31 @@ public sealed class KsNpcRecoveryTest : GameTest
     maxDuration: 1
 ";
 
+    /// <summary>
+    ///     It waits until its health is back, and does not go back into hiding at the next scratch. What makes an NPC do this
+    ///         is having the component: every other NPC that heals carries on as before.
+    /// </summary>
     [Test]
     public async Task TestEndsOnceHealthIsBack()
     {
         var (entManager, mobUid) = await SetUp(RecoveringMob);
         var recoverySystem = entManager.System<NpcRecoverySystem>();
 
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
+            var gridUid = entManager.GetComponent<TransformComponent>(mobUid).GridUid!.Value;
+            var otherUid = SpawnAt(entManager, SyndicateMob, gridUid, 2, 0);
+            recoverySystem.StartRecovery(otherUid);
+            Assert.That(recoverySystem.IsRecovering(otherUid), Is.False, "one without the component should not wait at all");
+
             SetDamage(entManager, mobUid, 80);
             recoverySystem.StartRecovery(mobUid);
+            recoverySystem.UpdateNow();
         });
 
-        await Pair.Server.WaitPost(() => recoverySystem.UpdateNow());
         await Pair.RunTicksSync(1);
 
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(recoverySystem.IsRecovering(mobUid), "still hurt, it should keep waiting");
 
@@ -76,7 +85,17 @@ public sealed class KsNpcRecoveryTest : GameTest
         await Pair.RunTicksSync(1);
 
         await Pair.Server.WaitAssertion(() =>
-            Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "with its health back, it should stop waiting"));
+        {
+            Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "with its health back, it should stop waiting");
+
+            SetDamage(entManager, mobUid, 80);
+            recoverySystem.UpdateNow();
+        });
+
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "hurt again later, only using meds should start it waiting"));
     }
 
     [Test]
@@ -96,7 +115,7 @@ public sealed class KsNpcRecoveryTest : GameTest
 
         await Pair.RunTicksSync(1);
 
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
             recoverySystem.UpdateNow();
             Assert.That(recoverySystem.IsRecovering(mobUid), "there should be time left");
@@ -107,37 +126,6 @@ public sealed class KsNpcRecoveryTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
             Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "out of time, it should stop waiting however hurt it is"));
-    }
-
-    /// <summary>
-    ///     Having recovered, it does not go back into hiding at the next scratch.
-    /// </summary>
-    [Test]
-    public async Task TestDoesNotRestartOnLaterDamage()
-    {
-        var (entManager, mobUid) = await SetUp(RecoveringMob);
-        var recoverySystem = entManager.System<NpcRecoverySystem>();
-
-        await Pair.Server.WaitPost(() =>
-        {
-            SetDamage(entManager, mobUid, 80);
-            recoverySystem.StartRecovery(mobUid);
-            SetDamage(entManager, mobUid, 40);
-            recoverySystem.UpdateNow();
-        });
-
-        await Pair.RunTicksSync(1);
-
-        await Pair.Server.WaitPost(() =>
-        {
-            SetDamage(entManager, mobUid, 80);
-            recoverySystem.UpdateNow();
-        });
-
-        await Pair.RunTicksSync(1);
-
-        await Pair.Server.WaitAssertion(() =>
-            Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "only using meds should start it waiting"));
     }
 
     [Test]
@@ -158,22 +146,6 @@ public sealed class KsNpcRecoveryTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
             Assert.That(recoverySystem.IsRecovering(mobUid), Is.False, "one that has gone down is waiting for nothing"));
-    }
-
-    /// <summary>
-    ///     What makes an NPC do this is having the component: every other NPC that heals carries on as before.
-    /// </summary>
-    [Test]
-    public async Task TestNothingWithoutTheComponent()
-    {
-        var (entManager, mobUid) = await SetUp(SyndicateMob);
-        var recoverySystem = entManager.System<NpcRecoverySystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            recoverySystem.StartRecovery(mobUid);
-            Assert.That(recoverySystem.IsRecovering(mobUid), Is.False);
-        });
     }
 
     private void SetDamage(IEntityManager entManager, EntityUid mobUid, float damage)
