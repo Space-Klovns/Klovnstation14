@@ -335,6 +335,11 @@ public abstract partial class SharedGunSystem : EntitySystem
         if (toCoordinates == null)
             return false;
 
+        // KS14 start: off every map there is nowhere to put the bullet, and spawning it there throws
+        if (TransformSystem.GetMapId(fromCoordinatesOverride ?? Transform(user).Coordinates) == MapId.Nullspace)
+            return false;
+        // KS14 end
+
         var curTime = Timing.CurTime;
 
         // check if anything wants to prevent shooting
