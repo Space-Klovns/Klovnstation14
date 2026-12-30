@@ -110,6 +110,11 @@ public sealed partial class NukeCalibrationRule : StationEventSystem<NukeCalibra
             return;
 
         component.FirstAnnouncementMade = true;
+
+        // It says that the nuke is armed. There may have been none to arm, or the crew may have been quick.
+        if (!TryComp<NukeComponent>(component.AffectedNuke, out var nukeComponent) || nukeComponent.Status != NukeStatus.ARMED)
+            return;
+
         _chatSystem.DispatchGlobalAnnouncement(Loc.GetString("station-event-nuke-calibration-midway-announcement"), colorOverride: Color.Yellow);
     }
 }

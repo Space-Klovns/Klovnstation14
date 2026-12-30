@@ -26,7 +26,8 @@ public sealed partial class TriggerOnActionPerformedSystem : TriggerOnXSystem
     [SubscribeLocalEvent]
     private void OnActionGetEvent(Entity<TriggerOnActionPerformedComponent> entity, ref ActionGetEventEvent args)
     {
-        args.Event = ConstantEvent;
+        // Only for an action with no event of its own: that one knows the target, and which handler comes first is not set.
+        args.Event ??= ConstantEvent;
     }
 
     [SubscribeLocalEvent]

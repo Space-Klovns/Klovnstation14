@@ -17,9 +17,9 @@ public sealed partial class SetHtnEnabledOnTriggerSystem : XOnTriggerSystem<SetH
 
         _htnSystem.SetHTNEnabled((targetUid, htnComponent), entity.Comp.Enabled);
         if (entity.Comp.Enabled)
-            _npcSystem.WakeNPC(entity.Owner, component: htnComponent);
+            _npcSystem.WakeNPC(targetUid, component: htnComponent);
         else
-            _npcSystem.SleepNPC(entity.Owner, component: htnComponent);
+            _npcSystem.SleepNPC(targetUid, component: htnComponent);
 
         args.Handled = true;
     }
