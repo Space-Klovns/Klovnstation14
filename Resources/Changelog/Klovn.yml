@@ -4565,3 +4565,11 @@ Entries:
       message: Examining a signal speaker now works whatever its text is.
   id: 373
   time: '2026-12-30T12:40:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The power transmission laser's damage now always scales with its charge,
+        up to 300 heat.
+  id: 374
+  time: '2026-12-30T14:01:53.0000000+00:00'
