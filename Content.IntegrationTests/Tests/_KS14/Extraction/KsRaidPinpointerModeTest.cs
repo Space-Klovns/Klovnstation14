@@ -138,17 +138,16 @@ public sealed class KsRaidPinpointerModeTest : GameTest
 
         await Server.WaitPost(() => Server.System<KsRaidPinpointerSystem>().SetMode((_locatorUid, SEntMan.GetComponent<KsRaidPinpointerComponent>(_locatorUid)), KsRaidPinpointerMode.Reliable));
         Assert.That(await WaitForTarget(_reliableUid), Is.True, "reliable again: back to the one that asks nothing");
+
+        await AssertTheVerbIsTheCarriers();
     }
 
     /// <summary>
     ///     The verb is there only for whoever carries the locator, switches the mode back and forth, and names the mode it
     ///         would switch to.
     /// </summary>
-    [Test]
-    public async Task VerbSwitchesTheModeForTheCarrierOnly()
+    private async Task AssertTheVerbIsTheCarriers()
     {
-        await SetUp();
-
         EntityUid userUid = default;
         await Server.WaitPost(() =>
         {
@@ -179,7 +178,7 @@ public sealed class KsRaidPinpointerModeTest : GameTest
             Assert.That(back, Is.Not.Null, "now it offers to switch back");
 
             verbSystem.ExecuteVerb(back!, userUid, _locatorUid);
-            Assert.That(SEntMan.GetComponent<KsRaidPinpointerComponent>(_locatorUid).Mode, Is.EqualTo(KsRaidPinpointerMode.Reliable));
+            Assert.That(SEntMan.GetComponent<KsRaidPinpointerComponent>(_locatorUid).Mode, Is.EqualTo(KsRaidPinpointerMode.Reliable), "the verb switches it back");
         });
     }
 }
