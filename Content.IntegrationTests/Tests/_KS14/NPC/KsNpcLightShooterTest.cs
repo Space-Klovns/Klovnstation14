@@ -116,6 +116,12 @@ public sealed class KsNpcLightShooterTest : GameTest
             SetContact(entManager, scene with { ShooterUid = plainUid }, NpcContactState.Lost);
             shooterSystem.UpdateNow(plainUid);
             Assert.That(shooterSystem.TryGetPick(plainUid, out _), Is.False, "one that did not opt in should pick no light");
+
+            // Nothing else held it back: opted in, it picks the light at once. Deleted, it leaves the light to the other.
+            entManager.AddComponent<NpcLightShooterComponent>(plainUid);
+            shooterSystem.UpdateNow(plainUid);
+            Assert.That(shooterSystem.TryGetPick(plainUid, out var plainPick), "control: opted in, the same one should pick a light");
+            Assert.That(plainPick, Is.EqualTo(scene.LightUid), "control: the one by the hostile");
             entManager.DeleteEntity(plainUid);
         });
 
