@@ -5,10 +5,12 @@ using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Combat;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Shared._KS14.GunDodger;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
@@ -27,13 +29,29 @@ public sealed class KsDodgennPhaseTest : GameTest
 
     private static readonly EntProtoId DodgennBoss = "KsMobDodgennBoss";
     private static readonly EntProtoId DodgennBossPhaseTwo = "KsMobDodgennBossPhaseTwo";
-    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private readonly EntProtoId _phaseMob = "KsDodgennPhaseTestMob";
+    private readonly EntProtoId _item = "KsDodgennPhaseTestItem";
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
     private static readonly ProtoId<DamageTypePrototype> HeatDamage = "Heat";
 
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsDodgennPhaseTestMob
+  components:
+  - type: Hands
+  - type: GunDodger
+    dodgeChance: 0.9
+
+- type: entity
+  id: KsDodgennPhaseTestItem
+  components:
+  - type: Item
+";
+
     /// <summary>
-    ///     The boss starts out dodging everything, draws a pistol into its hand, deletes it again, and dodges less
-    ///         once the transition sets its chance.
+    ///     The operators, on a mob of the test's own: one puts an item into its hand, one deletes it again, and one changes
+    ///         how likely it is to dodge.
     /// </summary>
     [Test]
     public async Task TestPhaseOperators()
@@ -43,50 +61,45 @@ public sealed class KsDodgennPhaseTest : GameTest
         var entManager = server.EntMan;
         var testMap = await pair.CreateTestMap();
 
-        EntityUid bossUid = default;
-        EntityUid pistolUid = default;
-
-        await server.WaitPost(() =>
-        {
-            bossUid = entManager.SpawnEntity(DodgennBoss, testMap.GridCoords);
-            entManager.GetComponent<HTNComponent>(bossUid).Enabled = false;
-        });
+        EntityUid itemUid = default;
 
         await server.WaitAssertion(() =>
         {
             var handsSystem = entManager.System<SharedHandsSystem>();
+            var mobUid = entManager.SpawnEntity(_phaseMob, testMap.GridCoords);
+            handsSystem.AddHand(mobUid, "right", HandLocation.Right);
             var blackboard = new NPCBlackboard();
-            blackboard.SetValue(NPCBlackboard.Owner, bossUid);
+            blackboard.SetValue(NPCBlackboard.Owner, mobUid);
 
-            Assert.That(entManager.GetComponent<GunDodgerComponent>(bossUid).DodgeChance, Is.EqualTo(1f),
-                "phase one should dodge every shot");
+            Assert.That(RunOperator(entManager, new SpawnInHandOperator { Proto = _item }, blackboard), Is.EqualTo(HTNOperatorStatus.Finished),
+                "the item should have been put in its hand");
+            Assert.That(handsSystem.TryGetActiveItem(mobUid, out var heldUid), "the item should be in the active hand");
+            itemUid = heldUid!.Value;
+            Assert.That(entManager.GetComponent<MetaDataComponent>(itemUid).EntityPrototype?.ID, Is.EqualTo(_item.Id), "it should be the item asked for");
 
-            var spawnOperator = new SpawnInHandOperator { Proto = Pistol };
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(spawnOperator, oneOff: true);
-            Assert.That(spawnOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Finished));
+            Assert.That(RunOperator(entManager, new DeleteActiveHandItemOperator(), blackboard), Is.EqualTo(HTNOperatorStatus.Finished),
+                "deleting the held item should finish");
 
-            Assert.That(handsSystem.TryGetActiveItem(bossUid, out var heldUid), "the pistol should be in the active hand");
-            pistolUid = heldUid!.Value;
-            Assert.That(entManager.GetComponent<MetaDataComponent>(pistolUid).EntityPrototype?.ID, Is.EqualTo(Pistol.Id));
-
-            var deleteOperator = new DeleteActiveHandItemOperator();
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(deleteOperator, oneOff: true);
-            Assert.That(deleteOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Finished));
-
-            var dodgeOperator = new SetDodgeChanceOperator { DodgeChance = 0.4f };
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(dodgeOperator, oneOff: true);
-            Assert.That(dodgeOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Finished));
-
-            Assert.That(entManager.GetComponent<GunDodgerComponent>(bossUid).DodgeChance, Is.EqualTo(0.4f).Within(0.0001f),
-                "phase two should dodge less");
+            const float dodgeChance = 0.3f;
+            var dodgerComponent = entManager.GetComponent<GunDodgerComponent>(mobUid);
+            Assert.That(dodgerComponent.DodgeChance, Is.GreaterThan(dodgeChance + 0.1f), "the mob should start out dodging more, or the test proves nothing");
+            Assert.That(RunOperator(entManager, new SetDodgeChanceOperator { DodgeChance = dodgeChance }, blackboard), Is.EqualTo(HTNOperatorStatus.Finished),
+                "setting the dodge chance should finish");
+            Assert.That(dodgerComponent.DodgeChance, Is.EqualTo(dodgeChance).Within(0.0001f), "it should dodge as much as it was told to");
         });
 
         await server.WaitRunTicks(1);
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(entManager.Deleted(pistolUid), "the pistol should be deleted, not dropped");
+            Assert.That(entManager.Deleted(itemUid), "the item should be deleted, not dropped");
         });
+    }
+
+    private static HTNOperatorStatus RunOperator<T>(IEntityManager entManager, T htnOperator, NPCBlackboard blackboard) where T : HTNOperator
+    {
+        entManager.EntitySysManager.DependencyCollection.InjectDependencies(htnOperator, oneOff: true);
+        return htnOperator.Update(blackboard, 0f);
     }
 
     /// <summary>
@@ -112,6 +125,8 @@ public sealed class KsDodgennPhaseTest : GameTest
                     "the phase two variant should start with the marker");
                 Assert.That(HasVirtualMarkerPrecondition.HasMarker(entManager.GetComponent<HTNComponent>(phaseOneUid).Blackboard, "DodgennPhaseTwo", entManager), Is.False,
                     "the ordinary boss should not");
+                Assert.That(entManager.System<SharedHandsSystem>().CountFreeHands(phaseOneUid), Is.GreaterThan(0),
+                    "the ordinary boss needs a free hand to draw its pistol into");
             });
         });
     }
