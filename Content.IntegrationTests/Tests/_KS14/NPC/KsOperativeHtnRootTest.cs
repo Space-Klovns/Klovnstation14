@@ -19,6 +19,7 @@ using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Systems;
+using Content.Server.Humanoid.Components;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -29,6 +30,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
+using Content.Shared.Clothing.Components;
 using Content.Shared.Tools.Systems;
 using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.GameObjects;
@@ -59,6 +61,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     private readonly ProtoId<HTNCompoundPrototype> _operativeNtRoot = "KsOperativeNtWrapperCombatCompound";
 
     private const string HandsMob = "KsOperativeRootTestMobWithHands";
+    private readonly EntProtoId _redactedSpawner = "KsRandomHumanoidSpawnerOperativeRedacted";
     private readonly EntProtoId _fireTurnOne = "KsOperativeRootTestFireTurnOne";
     private const string FakerMob = "KsOperativeRootTestMobFaker";
 
@@ -313,132 +316,68 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     private const string ThreatKey = "LastKnownThreatCoordinates";
 
     /// <summary>
-    ///     In combat, in a room, shortly after a fight, the operative covers the room.
+    ///     With nobody in sight and no order, what the operative knows decides what it does: shortly after a fight it covers
+    ///         the room, long after one it stands down, but not before looking into a disturbance it has just heard. Out of
+    ///         combat, it falls in with a squad that is in it. Sensor data still to be read comes before any hold.
     /// </summary>
     [Test]
-    public async Task TestInCombatOperativeHoldsRoom()
+    public async Task TestWhatAnOperativeDoesWithNobodyInSight()
     {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true);
+        var holding = await PlanOperative(pendingSensorData: false, recentlyFought: true);
+        var quiet = await PlanOperative(pendingSensorData: false, recentlyFought: false);
+        var disturbed = await PlanOperative(pendingSensorData: false, recentlyFought: false, knownThreat: true);
+        var joining = await PlanOperative(pendingSensorData: false, recentlyFought: false, inCombat: false, squadThreat: true);
+        var sensing = await PlanOperative(pendingSensorData: true, recentlyFought: true);
 
-        Assert.That(plan.Tasks.Any(task => task.Operator is SquadCoverOperator),
-            $"expected a squad hold, got: {Describe(plan)}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(holding.Tasks.Any(task => task.Operator is SquadCoverOperator),
+                $"just after a fight, expected a squad hold, got: {Describe(holding)}");
+            Assert.That(quiet.Tasks.Any(task => task.Operator is RemoveVirtualMarkerOperator),
+                $"long after a fight, expected a stand-down, got: {Describe(quiet)}");
+            Assert.That(disturbed.Tasks.Any(task => task.Operator is SquadCoverOperator),
+                $"with a disturbance heard and no fight on record, expected it to go and hold, got: {Describe(disturbed)}");
+            Assert.That(joining.Tasks.Any(task => task.Operator is EnsureVirtualMarkerOperator),
+                $"out of combat, expected it to join its squad in combat, got: {Describe(joining)}");
+            Assert.That(sensing.Tasks.Any(task => task.Operator is HandleSensorsOperator),
+                $"with sensor data pending, expected it to be pulled in, got: {Describe(sensing)}");
+        });
     }
 
     /// <summary>
-    ///     In combat, but with nothing seen or fought for a long time, the operative stands down.
+    ///     A hostile seen hiding in a locker is searched for: the operative goes and opens it. One that cannot be opened,
+    ///         welded shut, is covered instead.
     /// </summary>
     [Test]
-    public async Task TestQuietOperativeDisengages()
+    public async Task TestConcealedHostileIsSearchedOrCovered()
     {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: false);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is RemoveVirtualMarkerOperator),
-            $"expected a stand-down, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     An operative that has just heard a disturbance - in combat, with the threat's position known, but no
-    ///         fight on record yet - goes to look into it rather than standing straight back down.
-    /// </summary>
-    [Test]
-    public async Task TestDisturbanceIsInvestigated()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: false, knownThreat: true);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is SquadCoverOperator),
-            $"expected the operative to go and hold, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     An operative not in combat, whose squad is, falls in with it.
-    /// </summary>
-    [Test]
-    public async Task TestIdleSquadmateJoinsEngagedSquad()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: false, inCombat: false, squadThreat: true);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is EnsureVirtualMarkerOperator),
-            $"expected the operative to join its squad in combat, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     Pending sensor data takes priority over a hold, so a disturbance is handled straight away.
-    /// </summary>
-    [Test]
-    public async Task TestPendingSensorDataIsHandledBeforeHold()
-    {
-        var plan = await PlanOperative(pendingSensorData: true, recentlyFought: true);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is HandleSensorsOperator),
-            $"expected the sensor data to be pulled in, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     A hostile seen hiding in a locker is searched for: the operative goes and opens it.
-    /// </summary>
-    [Test]
-    public async Task TestConcealedHostileIsSearched()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+        var search = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
             stage: (entManager, mobUid, gridUid) => StageHidden(entManager, mobUid, gridUid, welded: false));
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator),
-            $"expected the locker to be opened, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     A locker that cannot be opened - welded shut - is covered instead.
-    /// </summary>
-    [Test]
-    public async Task TestWeldedHidingPlaceIsCovered()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+        var cover = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
             stage: (entManager, mobUid, gridUid) => StageHidden(entManager, mobUid, gridUid, welded: true));
 
         Assert.Multiple(() =>
         {
-            Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), Is.False,
-                $"a welded locker cannot be opened, got: {Describe(plan)}");
-            Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator),
-                $"expected the locker to be covered, got: {Describe(plan)}");
+            Assert.That(search.Tasks.Any(task => task.Operator is OpenEntityStorageOperator),
+                $"expected the locker to be opened, got: {Describe(search)}");
+            Assert.That(cover.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), Is.False,
+                $"a welded locker cannot be opened, got: {Describe(cover)}");
+            Assert.That(cover.Tasks.Any(task => task.Operator is TacticalPositionOperator),
+                $"expected the welded locker to be covered, got: {Describe(cover)}");
         });
     }
 
     /// <summary>
     ///     Each kind of order plans its own branch of the order compound, through the real root: nothing above it
-    ///         gets in the way of an order in an ordinary in-combat lull. Each ends waiting for the next order, and
-    ///         only a locker search opens anything.
-    /// </summary>
-    [TestCase(NpcOrderKind.Investigate)]
-    [TestCase(NpcOrderKind.Watch)]
-    [TestCase(NpcOrderKind.Stage)]
-    [TestCase(NpcOrderKind.Breach)]
-    [TestCase(NpcOrderKind.Enter)]
-    [TestCase(NpcOrderKind.Search)]
-    [TestCase(NpcOrderKind.HoldArea)]
-    [TestCase(NpcOrderKind.Regroup)]
-    public async Task TestOrderIsCarriedOut(NpcOrderKind kind)
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true,
-            stage: (entManager, mobUid, gridUid) => StageOrder(entManager, mobUid, gridUid, kind));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan.Tasks.Any(task => task.Operator is GetOrderOperator), $"expected the order to be read, got: {Describe(plan)}");
-            Assert.That(plan.Tasks.Any(task => task.Operator is WaitForOrderChangeOperator), $"expected the order to be carried out, got: {Describe(plan)}");
-            Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), Is.False, $"only a locker search opens anything, got: {Describe(plan)}");
-        });
-    }
-
-    /// <summary>
-    ///     The branch traversal record of each kind of order's plan through the real root: HTNSystem replaces a running
-    ///         plan when a new one is lower at any index, and every decomposed compound adds an entry, so changing how an
-    ///         order's compounds nest changes what may interrupt it. Reshaping the YAML must leave these as they are.
+    ///         gets in the way of an order in an ordinary in-combat lull. Each ends waiting for the next order, only a
+    ///         locker search opens anything, and only a breach forces a door.
     ///     <para>
-    ///         The first entry is the order's own root branch, found in the root by the compound it hands over to
-    ///             (<see cref="GetRootBranch"/>), so a root branch added above the orders moves it without breaking this;
-    ///             the rest, the nesting below it, is as written here. That the orders keep their places among themselves
-    ///             is <see cref="TestOrderBranchesKeepTheirOrder"/>.
+    ///         Also the plan's branch traversal record: HTNSystem replaces a running plan when a new one is lower at any
+    ///             index, and every decomposed compound adds an entry, so changing how an order's compounds nest changes what
+    ///             may interrupt it. Reshaping the YAML must leave these as they are. The first entry is the order's own root
+    ///             branch, found in the root by the compound it hands over to (<see cref="GetRootBranch"/>), so a root branch
+    ///             added above the orders moves it without breaking this; the rest, the nesting below it, is as written here.
+    ///             That the orders keep their places among themselves is <see cref="TestOrderBranchesKeepTheirOrder"/>.
     ///     </para>
     /// </summary>
     /// <param name="compound">The compound the order's root branch hands over to.</param>
@@ -456,8 +395,16 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true,
             stage: (entManager, mobUid, gridUid) => StageOrder(entManager, mobUid, gridUid, kind));
 
-        Assert.That(string.Join(",", plan.BranchTraversalRecord), Is.EqualTo(GetRootBranch(compound) + nesting),
-            $"{kind}: {Describe(plan)}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Tasks.Any(task => task.Operator is GetOrderOperator), $"expected the order to be read, got: {Describe(plan)}");
+            Assert.That(plan.Tasks.Any(task => task.Operator is WaitForOrderChangeOperator), $"expected the order to be carried out, got: {Describe(plan)}");
+            Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), Is.False, $"only a locker search opens anything, got: {Describe(plan)}");
+            Assert.That(plan.Tasks.Any(task => task.Operator is Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Doors.BreachDoorOperator),
+                Is.EqualTo(kind == NpcOrderKind.Breach), $"a breach, and nothing else, forces the door, got: {Describe(plan)}");
+            Assert.That(string.Join(",", plan.BranchTraversalRecord), Is.EqualTo(GetRootBranch(compound) + nesting),
+                $"the branch traversal record of {kind}: {Describe(plan)}");
+        });
     }
 
     /// <summary>
@@ -528,43 +475,6 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
 
         Assert.That(found, Has.Count.EqualTo(1), "the operative root should have one branch for being stunned");
         return found[0];
-    }
-
-    /// <summary>
-    ///     As <see cref="TestOrderBranchTraversalRecord"/>, for a locker search.
-    /// </summary>
-    [Test]
-    public async Task TestLockerSearchBranchTraversalRecord()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
-            stage: (entManager, mobUid, gridUid) =>
-            {
-                var lockerUid = SpawnAt(entManager, "ClosetSteelBase", gridUid, 2, 2);
-                var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
-                var orderSystem = entManager.System<NpcSquadOrderSystem>();
-                tacticsSystem.UpdatesPaused = true;
-                orderSystem.IssueOrder(mobUid,
-                    NpcOrderKind.Search,
-                    entManager.GetComponent<TransformComponent>(lockerUid).Coordinates,
-                    lockerUid);
-            });
-
-        Assert.That(string.Join(",", plan.BranchTraversalRecord), Is.EqualTo(GetRootBranch("KsOperativeOrderSearchLockerCompound") + ",0"),
-            Describe(plan));
-    }
-
-    /// <summary>
-    ///     A breach order forces the door it names: the plan includes forcing it, and still ends waiting for the next
-    ///         order.
-    /// </summary>
-    [Test]
-    public async Task TestBreachOrderForcesTheDoor()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true,
-            stage: (entManager, mobUid, gridUid) => StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Breach));
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Doors.BreachDoorOperator),
-            $"expected the door to be forced, got: {Describe(plan)}");
     }
 
     /// <summary>
@@ -674,7 +584,8 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     }
 
     /// <summary>
-    ///     An order to search a locker ends in opening it.
+    ///     An order to search a locker ends in opening it, by a branch of its own (the record as in
+    ///         <see cref="TestOrderBranchTraversalRecord"/>).
     /// </summary>
     [Test]
     public async Task TestLockerSearchOrderOpensIt()
@@ -692,7 +603,12 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
                     lockerUid);
             });
 
-        Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), $"expected the locker to be opened, got: {Describe(plan)}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Tasks.Any(task => task.Operator is OpenEntityStorageOperator), $"expected the locker to be opened, got: {Describe(plan)}");
+            Assert.That(string.Join(",", plan.BranchTraversalRecord), Is.EqualTo(GetRootBranch("KsOperativeOrderSearchLockerCompound") + ",0"),
+                $"the branch traversal record of a locker search: {Describe(plan)}");
+        });
     }
 
     /// <summary>
@@ -875,12 +791,20 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     }
 
     /// <summary>
-    ///     Waiting for meds to work, an operative stays put: its orders wait.
+    ///     Waiting for meds to work, an operative stays put: its orders wait, and it does not go to back up a squadmate.
     /// </summary>
     [Test]
-    public async Task TestRecoveringHoldsInsteadOfFollowingOrders()
+    public async Task TestRecoveringHoldsInsteadOfFollowingOrdersOrCallouts()
     {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: RecoveringMob,
+        var calledOut = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: RecoveringMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageCalledOutRoundTheCorner(entManager, mobUid, gridUid);
+                entManager.System<NpcRecoverySystem>().StartRecovery(mobUid);
+            });
+        // Last: it pauses squad tactics for what is left of the test.
+        var ordered = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: RecoveringMob,
             stage: (entManager, mobUid, gridUid) =>
             {
                 StageOrder(entManager, mobUid, gridUid, NpcOrderKind.Search);
@@ -889,30 +813,11 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(plan.Tasks.Any(task => task.Operator is StaticWaitOperator), $"expected it to hold, got: {Describe(plan)}");
-            Assert.That(plan.Tasks.Any(task => task.Operator is GetOrderOperator), Is.False, $"orders should wait, got: {Describe(plan)}");
-        });
-    }
-
-    /// <summary>
-    ///     Nor does it go to back up a squadmate.
-    /// </summary>
-    [Test]
-    public async Task TestRecoveringDoesNotAnswerCallouts()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: RecoveringMob,
-            stage: (entManager, mobUid, gridUid) =>
-            {
-                StageArmed(entManager, mobUid);
-                StageCalledOutRoundTheCorner(entManager, mobUid, gridUid);
-                entManager.System<NpcRecoverySystem>().StartRecovery(mobUid);
-            });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan.Tasks.Any(task => task.Operator is StaticWaitOperator), $"expected it to hold, got: {Describe(plan)}");
-            Assert.That(plan.Tasks.Any(task => task.Operator is MoveToOperator or TacticalPositionOperator), Is.False,
-                $"it should stay where it is, got: {Describe(plan)}");
+            Assert.That(calledOut.Tasks.Any(task => task.Operator is StaticWaitOperator), $"with a callout, expected it to hold, got: {Describe(calledOut)}");
+            Assert.That(calledOut.Tasks.Any(task => task.Operator is MoveToOperator or TacticalPositionOperator), Is.False,
+                $"it should not go to back anyone up, got: {Describe(calledOut)}");
+            Assert.That(ordered.Tasks.Any(task => task.Operator is StaticWaitOperator), $"with an order, expected it to hold, got: {Describe(ordered)}");
+            Assert.That(ordered.Tasks.Any(task => task.Operator is GetOrderOperator), Is.False, $"orders should wait, got: {Describe(ordered)}");
         });
     }
 
@@ -2424,7 +2329,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var map = await Pair.CreateTestMap();
 
-        await server.WaitPost(() => entManager.SpawnEntity("KsRandomHumanoidSpawnerOperativeRedacted", map.GridCoords));
+        await server.WaitPost(() => entManager.SpawnEntity(_redactedSpawner, map.GridCoords));
         await Pair.RunTicksSync(30);
 
         await server.WaitAssertion(() =>
@@ -2457,19 +2362,19 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             Assert.That(entManager.GetComponent<NpcPerceptionComponent>(mobUid).SeesThroughSmoke, Is.False,
                 "smoke should blind it");
 
-            // All black: every piece of the outfit went on.
+            // Every piece of the outfit went on. Which pieces those are is the gear's business.
+            Assert.That(protoManager.Index(_redactedSpawner).TryComp<RandomHumanoidSpawnerComponent>(out var spawnerComponent, entManager.ComponentFactory),
+                "the spawner should be a random humanoid one");
+            var loadoutComponent = (LoadoutComponent) protoManager.Index(spawnerComponent!.SettingsPrototypeId!.Value).Components!["Loadout"].Component;
+            Assert.That(loadoutComponent.StartingGear, Has.Count.EqualTo(1), "the test needs to know which gear it was given");
+            var equipment = protoManager.Index(loadoutComponent.StartingGear![0]).Equipment;
+            Assert.That(equipment, Is.Not.Empty, "its gear should have an outfit");
+
             var inventorySystem = entManager.System<Content.Shared.Inventory.InventorySystem>();
-            foreach (var (slot, prototype) in new[]
-                     {
-                         ("mask", "KsClothingMaskGasM40"), ("head", "KsClothingHeadHelmetBlackPlate"),
-                         ("outerClothing", "KsClothingOuterArmorBlackPlate"), ("jumpsuit", "KsClothingUniformJumpsuitBlackCombat"),
-                         ("gloves", "KsClothingHandsGlovesBlackPadded"), ("shoes", "KsClothingShoesBootsBlackArmy"),
-                         ("belt", "KsClothingBeltChestRigBlack"), ("back", "KsClothingBackpackTacticalBlack"),
-                         ("neck", "KsClothingNeckCapeBlack"),
-                     })
+            foreach (var (slot, prototype) in equipment)
             {
                 Assert.That(inventorySystem.TryGetSlotEntity(mobUid, slot, out var wornUid) &&
-                    entManager.GetComponent<MetaDataComponent>(wornUid.Value).EntityPrototype?.ID == prototype,
+                    entManager.GetComponent<MetaDataComponent>(wornUid.Value).EntityPrototype?.ID == prototype.Id,
                     $"it should wear {prototype} in {slot}");
             }
         });
@@ -2699,34 +2604,53 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     /// <summary>
     ///     Pinned down (<c>KsSuppressed</c> over 60, <c>gun.yml</c>'s first branch): an operative fighting in the open with a
     ///         corner near goes there at once, even with its ordinary new spot not yet due, and fires from it; not pinned, it
-    ///         keeps what it had. Either way it shoots: a reaction, not a freeze.
+    ///         keeps what it had. Having found its cover, a pinned one does not search again until that time is up. Each way it
+    ///         shoots: a reaction, not a freeze.
     /// </summary>
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TestPinnedDownOperativeGoesToCover(bool pinned)
+    [Test]
+    public async Task TestPinnedDownOperativeGoesToCover()
     {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
-            stage: (entManager, mobUid, gridUid) =>
-            {
-                StageArmed(entManager, mobUid);
-                StageCoverStub(entManager, mobUid, gridUid);
-                StageVisibleHostile(entManager, mobUid, gridUid);
+        async Task<HTNPlan> PlanInTheOpen(bool pinned, bool holdingCover)
+        {
+            return await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+                stage: (entManager, mobUid, gridUid) =>
+                {
+                    StageArmed(entManager, mobUid);
+                    StageCoverStub(entManager, mobUid, gridUid);
+                    StageVisibleHostile(entManager, mobUid, gridUid);
 
-                var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
-                entManager.GetComponent<HTNComponent>(mobUid).Blackboard.SetValue("RepositionDueAt", now + System.TimeSpan.FromSeconds(4));
+                    var soon = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime + System.TimeSpan.FromSeconds(4);
+                    var blackboard = entManager.GetComponent<HTNComponent>(mobUid).Blackboard;
+                    blackboard.SetValue("RepositionDueAt", soon);
 
-                if (pinned)
-                    entManager.System<Content.Server._KS14.NPC.Meters.NpcMeterSystem>().Set(mobUid, "KsSuppressed", 100f);
-            });
+                    if (holdingCover)
+                        blackboard.SetValue("PinnedCoverDueAt", soon);
+
+                    if (pinned)
+                        entManager.System<Content.Server._KS14.NPC.Meters.NpcMeterSystem>().Set(mobUid, "KsSuppressed", 100f);
+                });
+        }
+
+        var pinnedPlan = await PlanInTheOpen(pinned: true, holdingCover: false);
+        var notPinnedPlan = await PlanInTheOpen(pinned: false, holdingCover: false);
+        var holdingPlan = await PlanInTheOpen(pinned: true, holdingCover: true);
 
         Assert.Multiple(() =>
         {
-            Assert.That(plan.Tasks.Any(task => task.Operator is GunOperator), $"expected the operative to shoot, got: {Describe(plan)} [{string.Join(",", plan.BranchTraversalRecord)}]");
-            Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FiringPosition" }), Is.EqualTo(pinned),
-                pinned ? $"pinned down, expected a dash to cover, got: {Describe(plan)}"
-                    : $"not pinned and not due a new spot, expected none, got: {Describe(plan)}");
-            Assert.That(plan.Effects.Any(effects => effects?.ContainsKey("PinnedCoverDueAt") == true), Is.EqualTo(pinned),
-                "the pinned branch, and only it, holds its own search off for a while");
+            foreach (var (plan, state, dashes) in new[]
+                     {
+                         (pinnedPlan, "pinned down", true),
+                         (notPinnedPlan, "not pinned and not due a new spot", false),
+                         (holdingPlan, "pinned down and holding its cover", false),
+                     })
+            {
+                Assert.That(plan.Tasks.Any(task => task.Operator is GunOperator),
+                    $"{state}: expected the operative to shoot, got: {Describe(plan)} [{string.Join(",", plan.BranchTraversalRecord)}]");
+                Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FiringPosition" }), Is.EqualTo(dashes),
+                    $"{state}: expected {(dashes ? "a" : "no")} dash to cover, got: {Describe(plan)}");
+                Assert.That(plan.Effects.Any(effects => effects?.ContainsKey("PinnedCoverDueAt") == true), Is.EqualTo(dashes),
+                    $"{state}: a dash, and only that, holds the next search off for a while");
+            }
         });
     }
 
@@ -2771,31 +2695,6 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
                 refused ? $"without a turn, expected a dash to cover, got: {Describe(plan)}"
                     : $"with a turn and not due a new spot, expected none, got: {Describe(plan)}");
         });
-    }
-
-    /// <summary>
-    ///     Having found its cover, a pinned operative does not search again until that time is up.
-    /// </summary>
-    [Test]
-    public async Task TestPinnedDownOperativeSearchesOncePerHold()
-    {
-        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
-            stage: (entManager, mobUid, gridUid) =>
-            {
-                StageArmed(entManager, mobUid);
-                StageCoverStub(entManager, mobUid, gridUid);
-                StageVisibleHostile(entManager, mobUid, gridUid);
-
-                var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
-                var blackboard = entManager.GetComponent<HTNComponent>(mobUid).Blackboard;
-                blackboard.SetValue("RepositionDueAt", now + System.TimeSpan.FromSeconds(4));
-                blackboard.SetValue("PinnedCoverDueAt", now + System.TimeSpan.FromSeconds(4));
-                entManager.System<Content.Server._KS14.NPC.Meters.NpcMeterSystem>().Set(mobUid, "KsSuppressed", 100f);
-            });
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FiringPosition" }), Is.False,
-            $"it is holding its cover, got: {Describe(plan)}");
-        Assert.That(plan.Tasks.Any(task => task.Operator is GunOperator), $"and shooting, got: {Describe(plan)}");
     }
 
     /// <summary>
@@ -3359,34 +3258,11 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     }
 
     /// <summary>
-    ///     New sensor data makes an awake NPC replan on its next update instead of waiting out its cooldown.
+    ///     New sensor data makes an awake NPC replan on its next update instead of waiting out its cooldown. A sleeping one
+    ///         is left alone.
     /// </summary>
     [Test]
-    public async Task TestSensorDataForcesReplan()
-    {
-        var (entManager, mobUid) = await SetUpOperativeInRoom();
-        var htnSystem = entManager.System<HTNSystem>();
-        var npcSystem = entManager.System<NPCSystem>();
-        var sensorSystem = entManager.System<NpcSensorSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var htnComponent = entManager.GetComponent<HTNComponent>(mobUid);
-            htnSystem.SetHTNEnabled((mobUid, htnComponent), true);
-            npcSystem.WakeNPC(mobUid, htnComponent);
-
-            htnComponent.PlanAccumulator = 100f;
-            sensorSystem.AddEffect(mobUid, "__Sensor__KsTest", true);
-
-            Assert.That(htnComponent.PlanAccumulator, Is.LessThanOrEqualTo(0f), "new sensor data should force a replan");
-        });
-    }
-
-    /// <summary>
-    ///     Control for <see cref="TestSensorDataForcesReplan"/>: a sleeping NPC is left alone.
-    /// </summary>
-    [Test]
-    public async Task TestSensorDataDoesNotWakeSleepingNpc()
+    public async Task TestSensorDataForcesReplanOnlyWhenAwake()
     {
         var (entManager, mobUid) = await SetUpOperativeInRoom();
         var htnSystem = entManager.System<HTNSystem>();
@@ -3402,11 +3278,14 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             htnComponent.PlanAccumulator = 100f;
             sensorSystem.AddEffect(mobUid, "__Sensor__KsTest", true);
 
-            Assert.Multiple(() =>
-            {
-                Assert.That(npcSystem.IsAwake(mobUid, htnComponent), Is.False, "sensor data must not wake an NPC");
-                Assert.That(htnComponent.PlanAccumulator, Is.EqualTo(100f));
-            });
+            Assert.That(npcSystem.IsAwake(mobUid, htnComponent), Is.False, "sensor data must not wake an NPC");
+            Assert.That(htnComponent.PlanAccumulator, Is.EqualTo(100f), "nor make a sleeping one replan");
+
+            npcSystem.WakeNPC(mobUid, htnComponent);
+            htnComponent.PlanAccumulator = 100f; // waking may have made it replan already
+            sensorSystem.AddEffect(mobUid, "__Sensor__KsTest", true);
+
+            Assert.That(htnComponent.PlanAccumulator, Is.LessThanOrEqualTo(0f), "new sensor data should force a replan once awake");
         });
     }
 

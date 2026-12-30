@@ -77,14 +77,17 @@ public sealed partial class KsOperativeHtnRootTest
     }
 
     /// <summary>
-    ///     A funnel-aware operative in a one-wide corridor with a hostile at its mouth takes the funnel branch, a plain one does
-    ///         not.
+    ///     A funnel-aware operative in a one-wide corridor with a hostile at its mouth takes the funnel branch, back to the
+    ///         last corner; a plain one does not. With the hostile kept down by suppressive fire, or holding an empty gun and so
+    ///         reloading, it goes on instead: the forward spot.
     /// </summary>
     [Test]
     public async Task TestFunnelAwareOperativeLeavesTheFunnel()
     {
         var aware = await PlanInFunnel(FunnelMob, kept: false);
         var plain = await PlanInFunnel(HandsMob, kept: false);
+        var keptDown = await PlanInFunnel(FunnelMob, kept: true);
+        var reloading = await PlanInFunnel(FunnelMob, kept: false, empty: true);
 
         Assert.Multiple(() =>
         {
@@ -92,30 +95,10 @@ public sealed partial class KsOperativeHtnRootTest
                 $"aware: back to the last corner, got: {Describe(aware)} / {string.Join(',', aware.Tasks.Select(t => (t.Operator as TacticalPositionOperator)?.Key))}");
             Assert.That(plain.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FunnelPosition" }), Is.False,
                 $"plain: no funnel branch, got: {Describe(plain)}");
+            Assert.That(keptDown.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FunnelPosition", FovReferenceCoordinatesKey: not null }),
+                $"the hostile kept down: expected the forward spot, got: {Describe(keptDown)}");
+            Assert.That(reloading.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FunnelPosition", FovReferenceCoordinatesKey: not null }),
+                $"the hostile reloading: expected the forward spot, got: {Describe(reloading)}");
         });
-    }
-
-    /// <summary>
-    ///     With the hostile kept down by suppressive fire, it goes on instead: the forward spot.
-    /// </summary>
-    [Test]
-    public async Task TestFunnelAwareOperativePushesThroughAHostileKeptDown()
-    {
-        var plan = await PlanInFunnel(FunnelMob, kept: true);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FunnelPosition", FovReferenceCoordinatesKey: not null }),
-            $"expected the forward spot, got: {Describe(plan)}");
-    }
-
-    /// <summary>
-    ///     A hostile holding an empty gun is reloading, and is gone through, as one kept down is.
-    /// </summary>
-    [Test]
-    public async Task TestFunnelAwareOperativePushesThroughAReloadingHostile()
-    {
-        var plan = await PlanInFunnel(FunnelMob, kept: false, empty: true);
-
-        Assert.That(plan.Tasks.Any(task => task.Operator is TacticalPositionOperator { Key: "FunnelPosition", FovReferenceCoordinatesKey: not null }),
-            $"expected the forward spot, got: {Describe(plan)}");
     }
 }

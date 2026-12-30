@@ -862,7 +862,8 @@ public sealed class KsNpcTileDangerTest : GameTest
     }
 
     /// <summary>
-    ///     Nowhere to stand, for one that avoids it: a position is not picked on a burning tile. Every other NPC is offered it.
+    ///     Nowhere to stand, for one that avoids it: a position is not picked on a burning tile. Nor on one next to it, while
+    ///         there is anywhere else, or it would get out of a fire only to stand beside it. Every other NPC is offered both.
     /// </summary>
     [TestCase(Avoider, false)]
     [TestCase(Walker, true)]
@@ -880,32 +881,15 @@ public sealed class KsNpcTileDangerTest : GameTest
         await Pair.RunTicksSync(NavmeshTicks);
 
         var candidates = await GetCandidates(entManager, npcUid);
-        Assert.That(candidates, Is.Not.Empty);
-        Assert.That(candidates.Any(poly => IsOnFireLine(poly, 2, -1, 1)), Is.EqualTo(offered));
-    }
-
-    /// <summary>
-    ///     Nor is the tile next to it, while there is anywhere else, or it would get out of a fire only to stand beside it.
-    /// </summary>
-    [Test]
-    public async Task TestBesideFireIsNoPlaceToStand()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        EntityUid npcUid = default;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            npcUid = SpawnAt(entManager, Avoider, gridUid, 0, 0);
-            SpawnFireLine(entManager, gridUid, 2, -1, 1);
-        });
-
-        await Pair.RunTicksSync(NavmeshTicks);
-
-        var candidates = await GetCandidates(entManager, npcUid);
         var besideFire = new Box2(1, -2, 4, 3);
 
-        Assert.That(candidates, Is.Not.Empty);
-        Assert.That(candidates.Any(poly => besideFire.Contains(poly.Box.Center)), Is.False);
+        Assert.That(candidates, Is.Not.Empty, "it should be offered somewhere");
+        Assert.Multiple(() =>
+        {
+            Assert.That(candidates.Any(poly => IsOnFireLine(poly, 2, -1, 1)), Is.EqualTo(offered), "a burning tile offered to stand on");
+            Assert.That(candidates.Any(poly => besideFire.Contains(poly.Box.Center) && !IsOnFireLine(poly, 2, -1, 1)), Is.EqualTo(offered),
+                "a tile beside the fire offered to stand on");
+        });
     }
 
     /// <summary>
