@@ -223,45 +223,34 @@ public sealed class KsRaidExfilIntelTest : GameTest
         });
     }
 
-    [Test]
-    public async Task PanelRowsAreTheClientsOwnAndSayWhatIsUnknown()
-    {
-        await SetUp();
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True, "in a raid, the panel has something to show");
-            Assert.Multiple(() =>
-            {
-                Assert.That(view.Rows, Has.Count.EqualTo(_points.Count));
-                Assert.That(view.Rows.Count(row => row.State == KsRaidExfilStatus.Unknown), Is.EqualTo(_points.Count - 1), "one found, the rest not");
-                Assert.That(view.Rows.Where(row => row.State == KsRaidExfilStatus.Unknown).All(row => row.Status == "??:??:??"), Is.True,
-                    "a point not found reads ??:??:??");
-                Assert.That(view.Rows.Where(row => row.State != KsRaidExfilStatus.Unknown).All(row => row.Name.Length > 0 && row.Status.Length > 0), Is.True);
-                var found = KsRaidExfilGuidance.GetNearestUsable(view.Rows, view.ViewerPosition);
-                Assert.That(found, Is.Not.Null, "the found point is the nearest usable one");
-                Assert.That((view.Rows[found!.Value].Position!.Value - view.ViewerPosition).Length(), Is.LessThan(DiscoveryRange),
-                    "and the player stands at it");
-                Assert.That(view.PulseRemaining, Is.Not.Null, "the time to the pulse is shown in the folded tab");
-            });
-        });
-    }
-
     /// <summary>
-    ///     A point found after the panel first drew is shown on it: the client is told the rows changed, and makes them
-    ///         again.
+    ///     The panel shows the client's own rows and says what is unknown. A point found after it first drew is shown on
+    ///         it: the client is told the rows changed, and makes them again.
     /// </summary>
     [Test]
-    public async Task PanelFollowsAPointFoundLater()
+    public async Task PanelRowsAreTheClientsOwnAndFollowAPointFoundLater()
     {
         await SetUp();
 
         var revisionBefore = 0;
         await Client.WaitAssertion(() =>
         {
-            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True, "precondition: the panel has something to show");
-            Assert.That(view.Rows.Count(row => row.State != KsRaidExfilStatus.Unknown), Is.EqualTo(1), "precondition: one point found");
+            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True, "in a raid, the panel has something to show");
             revisionBefore = view.Revision;
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.Rows, Has.Count.EqualTo(_points.Count), "every point has a row on the panel");
+                Assert.That(view.Rows.Count(row => row.State == KsRaidExfilStatus.Unknown), Is.EqualTo(_points.Count - 1), "one found, the rest not");
+                Assert.That(view.Rows.Where(row => row.State == KsRaidExfilStatus.Unknown).All(row => row.Status == "??:??:??"), Is.True,
+                    "a point not found reads ??:??:??");
+                Assert.That(view.Rows.Where(row => row.State != KsRaidExfilStatus.Unknown).All(row => row.Name.Length > 0 && row.Status.Length > 0), Is.True,
+                    "a point found has a name and a status");
+                var found = KsRaidExfilGuidance.GetNearestUsable(view.Rows, view.ViewerPosition);
+                Assert.That(found, Is.Not.Null, "the found point is the nearest usable one");
+                Assert.That((view.Rows[found!.Value].Position!.Value - view.ViewerPosition).Length(), Is.LessThan(DiscoveryRange),
+                    "and the player stands at it");
+                Assert.That(view.PulseRemaining, Is.Not.Null, "the time to the pulse is shown in the folded tab");
+            });
         });
 
         await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[1]).Coordinates));
