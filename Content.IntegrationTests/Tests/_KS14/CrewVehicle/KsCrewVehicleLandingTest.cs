@@ -211,26 +211,11 @@ public sealed class KsCrewVehicleLandingTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     On the vehicle's own ring, and hurt by it with no origin: the vehicle has been deleted by then.
+    /// </summary>
     [Test]
-    public async Task ThrownClearIsHurtByNothingThatHasBeenDeleted()
-    {
-        var hull = await SpawnHullAsync(_hull, new Vector2(100.5f, 100.5f), []);
-        EntityUid mob = default;
-        await Server.WaitPost(() => mob = SEntMan.Spawn(_mob, new MapCoordinates(new Vector2(2.5f, 2.5f), InteriorMapId(hull))));
-        await Pair.RunTicksSync(2);
-        await Server.WaitPost(() => SEntMan.DeleteEntity(hull));
-        await Pair.RunTicksSync(3);
-
-        await Server.WaitAssertion(() =>
-        {
-            var recorder = SComp<KsCrewVehicleLandingTestDamageRecorderComponent>(mob);
-            Assert.That(recorder.Origins, Is.Not.Empty, "precondition: thrown clear, it was hurt");
-            Assert.That(recorder.Origins, Is.All.Null, "with no origin: the vehicle is gone");
-        });
-    }
-
-    [Test]
-    public async Task ThrownClearIsPutAtTheVehiclesOwnDistance()
+    public async Task ThrownClearIsPutAtTheVehiclesOwnDistanceAndHurtByNobody()
     {
         var hullAt = new Vector2(100.5f, 100.5f);
         var hull = await SpawnHullAsync(_wideHull, hullAt, []);
@@ -245,6 +230,10 @@ public sealed class KsCrewVehicleLandingTest : GameTest
         {
             var position = SEntMan.System<SharedTransformSystem>().GetMapCoordinates(mob);
             Assert.That(Vector2.Distance(position.Position, hullAt), Is.EqualTo(radius).Within(0.01f), "on the vehicle's own ring");
+
+            var recorder = SComp<KsCrewVehicleLandingTestDamageRecorderComponent>(mob);
+            Assert.That(recorder.Origins, Is.Not.Empty, "precondition: thrown clear, it was hurt");
+            Assert.That(recorder.Origins, Is.All.Null, "it is hurt with no origin: the vehicle is gone");
         });
     }
 

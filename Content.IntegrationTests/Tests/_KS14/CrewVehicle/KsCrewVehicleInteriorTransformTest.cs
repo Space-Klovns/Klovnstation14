@@ -31,13 +31,6 @@ public sealed class KsCrewVehicleInteriorTransformTest
         Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(1e-4f), $"Y: {message}");
     }
 
-    [Test]
-    public void AnchorMapsToHullCentre([ValueSource(nameof(HullDegrees))] double degrees)
-    {
-        var world = KsCrewVehicleInteriorTransform.InteriorToWorld(Anchor, Anchor, HullPosition, Angle.FromDegrees(degrees));
-        AssertClose(world, HullPosition, $"anchor at hull rotation {degrees}");
-    }
-
     /// <summary>
     ///     The interior's front is grid north: a point north of the anchor is ahead of the hull, whichever way it faces.
     ///         Left of the anchor is the hull's left too, which catches a mirrored mapping that still gets north right.

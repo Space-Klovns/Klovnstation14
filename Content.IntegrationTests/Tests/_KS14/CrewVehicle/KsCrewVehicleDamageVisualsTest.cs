@@ -49,21 +49,19 @@ public sealed class KsCrewVehicleDamageVisualsTest : GameTest
         return (sprite[index].Visible, spriteSystem.LayerGetRsiState((clientUid, sprite), index).Name);
     }
 
-    [TestCase("Heat")]
-    [TestCase("Shock")]
-    [TestCase("Structural")]
-    [TestCase("Blunt")]
-    public async Task DamagedLooksShowForEveryDamageType(string damageType)
+    [Test]
+    public async Task DamagedLooksShowForEveryDamageType()
     {
-        var type = damageType switch
-        {
-            "Heat" => Heat,
-            "Shock" => Shock,
-            "Structural" => Structural,
-            _ => Blunt,
-        };
-
         var map = await Pair.CreateTestMap();
+        foreach (var type in new[] { Heat, Shock, Structural, Blunt })
+            await AssertDamageShowsAsync(map, type);
+    }
+
+    /// <summary>
+    ///     A humvee of its own for <paramref name="type"/>, undamaged and then damaged past its last threshold.
+    /// </summary>
+    private async Task AssertDamageShowsAsync(TestMapData map, ProtoId<DamageTypePrototype> type)
+    {
         EntityUid hullUid = default;
         await Server.WaitPost(() => hullUid = SSpawnAtPosition(Humvee, map.GridCoords));
         await Pair.RunTicksSync(10);
@@ -73,10 +71,10 @@ public sealed class KsCrewVehicleDamageVisualsTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var visuals = CComp<DamageVisualsComponent>(clientHullUid);
-            Assert.That(visuals.Valid, Is.True, "the humvee's damage visuals are set up");
+            Assert.That(visuals.Valid, Is.True, $"{type}: the humvee's damage visuals are set up");
             enough = visuals.Thresholds[^1] * visuals.Divisor;
             foreach (var layer in new[] { KsCrewVehicleVisualLayers.Hull, KsCrewVehicleVisualLayers.Wheels })
-                Assert.That(Overlay(clientHullUid, layer).Visible, Is.False, $"an undamaged humvee shows no damaged {layer}");
+                Assert.That(Overlay(clientHullUid, layer).Visible, Is.False, $"{type}: an undamaged humvee shows no damaged {layer}");
         });
 
         await Server.WaitPost(() => SEntMan.System<DamageableSystem>().TryChangeDamage(hullUid,
@@ -88,10 +86,13 @@ public sealed class KsCrewVehicleDamageVisualsTest : GameTest
             foreach (var layer in new[] { KsCrewVehicleVisualLayers.Hull, KsCrewVehicleVisualLayers.Wheels })
             {
                 var (visible, state) = Overlay(clientHullUid, layer);
-                Assert.That(visible, Is.True, $"{damageType} damage past the threshold should show the damaged {layer}");
-                Assert.That(state, Is.EqualTo($"{layer}_{CComp<DamageVisualsComponent>(clientHullUid).Thresholds[^1]}"));
+                Assert.That(visible, Is.True, $"{type} damage past the threshold should show the damaged {layer}");
+                Assert.That(state, Is.EqualTo($"{layer}_{CComp<DamageVisualsComponent>(clientHullUid).Thresholds[^1]}"),
+                    $"{type} damage past the last threshold should show the {layer}'s last state");
             }
         });
+
+        await Server.WaitPost(() => SDeleteNow(hullUid));
     }
 
     [Test]

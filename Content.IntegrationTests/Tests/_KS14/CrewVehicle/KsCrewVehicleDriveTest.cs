@@ -280,21 +280,26 @@ public sealed class KsCrewVehicleDriveTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     An interior is refused for a second driver seat, and for a driver seat that is no view seat.
+    /// </summary>
     [Test]
-    public async Task InteriorWithTwoDriverSeatsIsRefused()
+    public async Task BadDriverSeatsAreRefused()
     {
-        var errors = new System.Collections.Generic.List<string>();
-        await Server.WaitPost(() => errors = RefusedInterior(TwoDriversHullPrototype));
-        Assert.That(errors.Any(error => error.Contains("second driver seat") || error.Contains("a second one")), Is.True,
-            $"the error should name the second driver seat; got: {string.Join("; ", errors)}");
-    }
+        var twoDriversErrors = new System.Collections.Generic.List<string>();
+        var blindErrors = new System.Collections.Generic.List<string>();
+        await Server.WaitPost(() =>
+        {
+            twoDriversErrors = RefusedInterior(TwoDriversHullPrototype);
+            blindErrors = RefusedInterior(BlindHullPrototype);
+        });
 
-    [Test]
-    public async Task DriverSeatThatIsNoViewSeatIsRefused()
-    {
-        var errors = new System.Collections.Generic.List<string>();
-        await Server.WaitPost(() => errors = RefusedInterior(BlindHullPrototype));
-        Assert.That(errors.Any(error => error.Contains("blind driver seat") && error.Contains("view seat")), Is.True,
-            $"the error should name the seat and say it needs to be a view seat; got: {string.Join("; ", errors)}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(twoDriversErrors.Any(error => error.Contains("second driver seat") || error.Contains("a second one")), Is.True,
+                $"the error should name the second driver seat; got: {string.Join("; ", twoDriversErrors)}");
+            Assert.That(blindErrors.Any(error => error.Contains("blind driver seat") && error.Contains("view seat")), Is.True,
+                $"the error should name the seat and say it needs to be a view seat; got: {string.Join("; ", blindErrors)}");
+        });
     }
 }

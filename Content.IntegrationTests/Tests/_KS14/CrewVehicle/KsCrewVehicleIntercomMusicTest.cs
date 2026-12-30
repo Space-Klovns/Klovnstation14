@@ -125,20 +125,15 @@ public sealed class KsCrewVehicleIntercomMusicTest : KsCrewVehicleDriveTestBase
             Assert.That(PlayingFrom(scene), Is.Empty, "off again: it stops");
             Assert.That(JukeboxStream(dash).Comp.State, Is.EqualTo(AudioState.Playing), "and the music inside plays on");
         });
-    }
 
-    [Test]
-    public async Task SwitchingOnWhileAlreadyPlayingJoinsMidTrack()
-    {
-        var (scene, dash) = await PlayingAsync(intercomOn: false);
+        // On again well into the track: it joins there.
         await RunTicks(TickRate * 2);
-
         await Server.WaitAssertion(() =>
         {
             SetIntercom(scene, true);
             var played = PlayingFrom(scene).Single();
             Assert.That(PositionOf(JukeboxStream(dash)), Is.GreaterThan(1.5f), "precondition: the track is well in");
-            Assert.That(PositionOf(played), Is.EqualTo(PositionOf(JukeboxStream(dash))).Within(0.1f), "not from the start");
+            Assert.That(PositionOf(played), Is.EqualTo(PositionOf(JukeboxStream(dash))).Within(0.1f), "switched on mid-track, it doesn't play from the start");
         });
     }
 
@@ -261,7 +256,7 @@ public sealed class KsCrewVehicleIntercomMusicTest : KsCrewVehicleDriveTestBase
     ///         hull; one played at the hull's place would stay behind.
     /// </summary>
     [Test]
-    public async Task MovingTheHullToAnotherMapTakesWhatItPlaysAlong()
+    public async Task WhatTheHullPlaysGoesWithItToAnotherMapAndWhenItIsDeleted()
     {
         var (scene, _) = await PlayingAsync(intercomOn: true);
         var otherMapId = (await Pair.CreateTestMap()).MapId;
@@ -278,18 +273,10 @@ public sealed class KsCrewVehicleIntercomMusicTest : KsCrewVehicleDriveTestBase
             Assert.That(SEntMan.EntityExists(played), Is.True, "it plays on");
             Assert.That(SComp<TransformComponent>(played).MapID, Is.EqualTo(otherMapId), "on the map the hull went to");
         });
-    }
-
-    [Test]
-    public async Task DeletingTheHullDeletesWhatItPlays()
-    {
-        var (scene, _) = await PlayingAsync(intercomOn: true);
-        EntityUid played = default;
-        await Server.WaitPost(() => played = SComp<KsCrewVehicleIntercomMusicComponent>(scene.Hull).Stream!.Value);
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(scene.Hull));
         await RunTicks(3);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(played), Is.False, "the music goes with the hull"));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(played), Is.False, "the music goes with the hull when it is deleted"));
     }
 
     /// <summary>

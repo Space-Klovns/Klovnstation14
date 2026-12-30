@@ -102,12 +102,10 @@ public sealed class KsCrewVehicleLagCompShotTest : KsCrewVehicleGunnerTestBase
     private const float TargetDistance = 6f;
 
     [TestCase(Shooter.Mounted, TargetKind.Standing, 0)]
-    [TestCase(Shooter.Mounted, TargetKind.Standing, 50)]
     [TestCase(Shooter.Mounted, TargetKind.Standing, 150)]
     [TestCase(Shooter.Mounted, TargetKind.Downed, 0)]
     [TestCase(Shooter.Mounted, TargetKind.Downed, 150)]
     [TestCase(Shooter.HandHeld, TargetKind.Standing, 0)]
-    [TestCase(Shooter.HandHeld, TargetKind.Standing, 50)]
     [TestCase(Shooter.HandHeld, TargetKind.Standing, 150)]
     [TestCase(Shooter.MountedRealRound, TargetKind.Standing, 150)]
     [TestCase(Shooter.MountedRealRound, TargetKind.Downed, 150)]

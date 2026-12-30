@@ -43,6 +43,9 @@ public sealed class KsCrewVehicleEngineTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     Off until started, and then only after its delay; it keeps running with nobody at the wheel, until it is stopped.
+    /// </summary>
     [Test]
     public async Task DrivesOnlyOnceStartedAndAfterItsDelay()
     {
@@ -69,20 +72,16 @@ public sealed class KsCrewVehicleEngineTest : KsCrewVehicleDriveTestBase
         Assert.That(drivableAt - startedAt, Is.GreaterThanOrEqualTo(delay - STiming.TickPeriod), "not before the start delay");
         Assert.That(drivableAt - startedAt, Is.LessThanOrEqualTo(delay + STiming.TickPeriod * 2), "and soon after it");
 
+        await StandAsync();
+        await Server.WaitAssertion(() =>
+            Assert.That(SComp<KsCrewVehicleEngineComponent>(scene.Hull).State, Is.EqualTo(KsCrewVehicleEngineState.Running),
+                "it keeps running when its driver gets up"));
+        await SitAsync(scene.DriverSeat);
+        await Server.WaitAssertion(() => Assert.That(CanMove(scene.Hull), Is.True, "precondition: sat down again, they can drive it at once"));
+
         await ToggleAsync(scene);
         await RunTicks(2);
         await Server.WaitAssertion(() => Assert.That(CanMove(scene.Hull), Is.False, "stopped, it can't be driven"));
-    }
-
-    [Test]
-    public async Task KeepsRunningWhenTheDriverGetsUp()
-    {
-        var scene = await SeatedAsync();
-        await ToggleAsync(scene);
-        await RunTicks(TickRate);
-        await StandAsync();
-        await Server.WaitAssertion(() =>
-            Assert.That(SComp<KsCrewVehicleEngineComponent>(scene.Hull).State, Is.EqualTo(KsCrewVehicleEngineState.Running)));
     }
 
     /// <summary>
@@ -125,7 +124,7 @@ public sealed class KsCrewVehicleEngineTest : KsCrewVehicleDriveTestBase
         Assert.Multiple(() =>
         {
             Assert.That(off, Is.EqualTo((0, 0)), "control: off, nothing idles");
-            Assert.That(on.Item1 + on.Item2, Is.EqualTo(2), "running: one loop on the hull, and one inside for the seated driver");
+            Assert.That(on, Is.EqualTo((1, 1)), "running: one loop on the hull, and one inside for the seated driver");
         });
     }
 
@@ -182,4 +181,5 @@ public sealed class KsCrewVehicleEngineTest : KsCrewVehicleDriveTestBase
             Assert.That(TryTow(), Is.False, "running: it can't be towed");
             StopTow();
         });
-    }}
+    }
+}

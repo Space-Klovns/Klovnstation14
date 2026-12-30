@@ -111,6 +111,10 @@ public sealed class KsCrewVehicleEjectionTest : GameTest
         Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(uid), Is.False, $"{what} is no longer inside");
     }
 
+    /// <summary>
+    ///     Everyone and everything loose is put out beside the vehicle. A seat is unanchored so it can sit where the interior's
+    ///         art has it, but it is part of the interior: it goes with the map instead.
+    /// </summary>
     /// <param name="destroyed">Destroyed, rather than deleted outright.</param>
     [TestCase(true)]
     [TestCase(false)]
@@ -136,6 +140,7 @@ public sealed class KsCrewVehicleEjectionTest : GameTest
         EntityUid spawnedIn = default;
         EntityUid teleportedIn = default;
         EntityUid droppedItem = default;
+        EntityUid seat = default;
         await Server.WaitPost(() =>
         {
             interiorMap = SComp<KsCrewVehicleInteriorComponent>(hull).InteriorMap!.Value;
@@ -145,6 +150,7 @@ public sealed class KsCrewVehicleEjectionTest : GameTest
             teleportedIn = SEntMan.Spawn(Mob, new MapCoordinates(new Vector2(8f, 8f), testMap.MapId));
             TransformSystem.SetMapCoordinates(teleportedIn, inside);
             droppedItem = SEntMan.Spawn(Crate, inside);
+            seat = SEntMan.Spawn(_seat, inside);
         });
         await Pair.RunTicksSync(2);
 
@@ -153,6 +159,7 @@ public sealed class KsCrewVehicleEjectionTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(spawnedIn), Is.True, "precondition: spawned in, an occupant");
             Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(teleportedIn), Is.True, "precondition: teleported in, an occupant");
+            Assert.That(SComp<TransformComponent>(seat).MapUid, Is.EqualTo(interiorMap), "precondition: the seat is inside");
 
             // The control: lost in the same tick it arrives, before anything noticed it, so not tracked.
             var inside = new MapCoordinates(new Vector2(1.5f, 1.5f), SComp<MapComponent>(interiorMap).MapId);
@@ -176,43 +183,8 @@ public sealed class KsCrewVehicleEjectionTest : GameTest
             AssertBeside(untracked, hullPosition, "a mob nothing tracked");
             AssertBeside(droppedItem, hullPosition, "an item on the floor");
             Assert.That(SEntMan.Deleted(interiorMap), Is.True, "the interior map is gone");
-            Assert.That((float)SEntMan.System<DamageableSystem>().GetTotalDamage(driver), Is.GreaterThan(0f), "being thrown clear hurts");
-        });
-    }
-
-    /// <summary>
-    ///     A seat is unanchored so it can sit where the interior's art has it, but it is part of the interior: it goes with
-    ///         the map instead of being thrown out beside the vehicle with what was lying on the floor.
-    /// </summary>
-    [Test]
-    public async Task TheInteriorsOwnSeatsGoWithTheMap()
-    {
-        var testMap = await Pair.CreateTestMap();
-        var hullPosition = new MapCoordinates(new Vector2(0.5f, -3.5f), testMap.MapId);
-        EntityUid hull = default;
-        EntityUid seat = default;
-        EntityUid crate = default;
-        EntityUid interiorMap = default;
-        await Server.WaitPost(() =>
-        {
-            hull = SEntMan.Spawn(Hull, hullPosition);
-            Assert.That(SEntMan.System<KsCrewVehicleInteriorSystem>()
-                .EnsureInterior(SEntity<KsCrewVehicleInteriorComponent>(hull), out var loadedMap), Is.True);
-            interiorMap = loadedMap!.Value;
-            var inside = new MapCoordinates(new Vector2(2.5f, 2.5f), SComp<MapComponent>(interiorMap).MapId);
-            seat = SEntMan.Spawn(_seat, inside);
-            crate = SEntMan.Spawn(Crate, inside);
-        });
-        await Pair.RunTicksSync(2);
-
-        await Server.WaitPost(() => SEntMan.System<SharedDestructibleSystem>().DestroyEntity(hull));
-        await Pair.RunTicksSync(3);
-
-        await Server.WaitAssertion(() =>
-        {
-            AssertBeside(crate, hullPosition, "the control, an item on the floor");
-            Assert.That(SEntMan.Deleted(interiorMap), Is.True, "the interior map is gone");
             Assert.That(SEntMan.Deleted(seat), Is.True, "the seat went with the interior map rather than out beside the vehicle");
+            Assert.That((float)SEntMan.System<DamageableSystem>().GetTotalDamage(driver), Is.GreaterThan(0f), "being thrown clear hurts");
         });
     }
 

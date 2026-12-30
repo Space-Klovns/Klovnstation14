@@ -112,6 +112,9 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await Pair.RunTicksSync(2);
     }
 
+    /// <summary>
+    ///     Off, on, off again, and on with the listener past the intercom's own range.
+    /// </summary>
     [Test]
     public async Task VoiceIsHeardFarOutsideFromTheHullOnlyWithTheIntercomOn()
     {
@@ -126,6 +129,14 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await SetIntercomAsync(false);
         var offAgain = await TalkAsync();
 
+        await SetIntercomAsync(true);
+        var onAgain = await TalkAsync();
+        var intercomRange = SComp<KsCrewVehicleIntercomComponent>(_hull).VoiceRange;
+        await Server.WaitPost(() =>
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, new MapCoordinates(new Vector2(intercomRange + 5f, 0f), _outsideMapId)));
+        await Pair.RunTicksSync(5);
+        var beyond = await TalkAsync();
+
         Assert.Multiple(() =>
         {
             Assert.That(off.Frames, Is.Zero, "off: out of a voice's reach");
@@ -137,21 +148,8 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
             Assert.That(on.Range, Is.GreaterThan(settingRange));
             Assert.That(distance, Is.GreaterThan(settingRange), "the control: it is heard where the setting alone would not carry it");
             Assert.That(offAgain.Frames, Is.Zero, "off again: as usual again");
+            Assert.That(onAgain.Frames, Is.EqualTo(1), "precondition: on again, and heard before the listener walks off");
+            Assert.That(beyond.Frames, Is.Zero, "on, but not heard past the intercom's own range");
         });
-    }
-
-    [Test]
-    public async Task VoiceIsNotHeardPastTheIntercomsRange()
-    {
-        await SetUpAsync();
-        await SetIntercomAsync(true);
-
-        var intercomRange = SComp<KsCrewVehicleIntercomComponent>(_hull).VoiceRange;
-        await Server.WaitPost(() =>
-            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, new MapCoordinates(new Vector2(intercomRange + 5f, 0f), _outsideMapId)));
-        await Pair.RunTicksSync(5);
-
-        var talk = await TalkAsync();
-        Assert.That(talk.Frames, Is.Zero, "not past the intercom's own range");
     }
 }

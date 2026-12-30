@@ -125,9 +125,12 @@ public sealed class KsCrewVehicleHitRecoilTest : KsCrewVehicleViewTestBase
     }
 
     [Test]
-    public async Task KickGrowsWithDamageUpToTheCap()
+    public async Task KickStartsAtTheFloorAndGrowsWithDamageUpToTheCap()
     {
         var scene = await SetUpRecoilAsync(Angle.Zero);
+
+        Assert.That(await HitAsync(scene, MinDamage - 1f), Is.EqualTo(Vector2.Zero), "a hit under the floor doesn't kick");
+        Assert.That((await HitAsync(scene, MinDamage)).Length(), Is.GreaterThan(0f), "one at the floor does");
 
         var small = (await HitAsync(scene, 20f)).Length();
         var larger = (await HitAsync(scene, 40f)).Length();
@@ -138,15 +141,6 @@ public sealed class KsCrewVehicleHitRecoilTest : KsCrewVehicleViewTestBase
         Assert.That(larger, Is.EqualTo(small * 2f).Within(0.04f), "twice the damage, twice the kick");
         Assert.That(cap, Is.EqualTo(Scale * MaxKick).Within(0.04f), "saturating damage gives the full kick");
         Assert.That(beyond, Is.EqualTo(cap).Within(0.04f), "more damage than that kicks no harder");
-    }
-
-    [Test]
-    public async Task HitBelowTheFloorDoesNothing()
-    {
-        var scene = await SetUpRecoilAsync(Angle.Zero);
-
-        Assert.That((await HitAsync(scene, MinDamage - 1f)), Is.EqualTo(Vector2.Zero), "under the floor");
-        Assert.That((await HitAsync(scene, MinDamage)).Length(), Is.GreaterThan(0f), "at the floor");
     }
 
     /// <summary>

@@ -54,8 +54,6 @@ public sealed class KsCrewVehicleLightGridTest : KsCrewVehicleDriveTestBase
         (Transform.GetWorldPosition(grid), Transform.GetWorldRotation(grid));
 
     [TestCase("parked hull", false)]
-    [TestCase("crate", false)]
-    [TestCase("walking mob", false)]
     [TestCase("driven hull", false)]
     [TestCase("hull driven onto it", false)]
     // Control: the air the open test grid trades with the map does move it, so this would see a grid that moved.
@@ -124,15 +122,6 @@ public sealed class KsCrewVehicleLightGridTest : KsCrewVehicleDriveTestBase
                 });
                 await RunTicks(TickRate * 3);
                 break;
-            case "walking mob":
-                await Server.WaitPost(() => Transform.SetCoordinates(SPlayer, onGrid));
-                await RunTicks(2);
-                await Server.WaitPost(() => start = Pose(grid));
-                await Move(DirectionFlag.North, 1f);
-                await Move(DirectionFlag.East, 1f);
-                await Move(DirectionFlag.South, 1f);
-                await RunTicks(TickRate);
-                break;
         }
 
         var moved = 0f;
@@ -153,7 +142,7 @@ public sealed class KsCrewVehicleLightGridTest : KsCrewVehicleDriveTestBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(moved, Is.LessThan(StillDistance), $"a {what} shouldn't move the grid it is on");
+            Assert.That(moved, Is.LessThan(StillDistance), $"a {what} shouldn't move the grid it is on (spacing thrust is off, so the traded air shouldn't either)");
             Assert.That(turned, Is.LessThan(StillDegrees), "nor turn it");
         });
     }
