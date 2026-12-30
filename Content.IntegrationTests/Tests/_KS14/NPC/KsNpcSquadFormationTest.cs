@@ -145,35 +145,43 @@ public sealed class KsNpcSquadFormationTest : GameTest
     }
 
     /// <summary>
-    ///     A lone NPC's squad merges into a nearby squad it can see.
+    ///     A lone NPC's squad merges into a nearby squad it can see. The same squads, just as close, stay apart with a wall
+    ///         between them, and with a window, which they see through but cannot cross: a squad is one its members can get to,
+    ///         not just see. Each case is on a map of its own, all three at once.
     /// </summary>
     [Test]
     public async Task TestUndersizedSquadAssimilates()
     {
-        var squads = await RunAssimilation(barrier: null);
-        Assert.That(squads, Is.EqualTo(new[] { 4 }));
-    }
+        var entManager = Pair.Server.ResolveDependency<IEntityManager>();
+        var open = await SetUpAssimilation(barrier: null);
+        var walled = await SetUpAssimilation(barrier: "WallSolid");
+        var windowed = await SetUpAssimilation(barrier: "Window");
 
-    /// <summary>
-    ///     Control for <see cref="TestUndersizedSquadAssimilates"/>: the same squads, just as close, but with a
-    ///         wall between them, stay apart. Without this, assimilation that ignored line of sight would pass.
-    /// </summary>
-    [Test]
-    public async Task TestAssimilationNeedsLineOfSight()
-    {
-        var squads = await RunAssimilation(barrier: "WallSolid");
-        Assert.That(squads, Is.EqualTo(new[] { 1, 3 }));
-    }
+        await Pair.RunTicksSync(SquadUpdateTicks);
 
-    /// <summary>
-    ///     The same squads with a window between them, which they see through but cannot cross, stay apart too: a squad
-    ///         is one its members can get to, not just see.
-    /// </summary>
-    [Test]
-    public async Task TestAssimilationNeedsAWayThere()
-    {
-        var squads = await RunAssimilation(barrier: "Window");
-        Assert.That(squads, Is.EqualTo(new[] { 1, 3 }));
+        await Pair.Server.WaitAssertion(() =>
+        {
+            foreach (var (gridUid, loneUid) in new[] { open, walled, windowed })
+            {
+                Assert.That(GetSquadSizes(gridUid), Is.EqualTo(new[] { 1, 3 }), "the lone NPC starts out of range, in its own squad");
+                entManager.System<SharedTransformSystem>().SetCoordinates(loneUid, new EntityCoordinates(gridUid, new Vector2(6.5f, 0.5f)));
+            }
+        });
+
+        await Pair.RunTicksSync(SquadUpdateTicks);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetSquadSizes(open.GridUid), Is.EqualTo(new[] { 4 }), "with nothing between them, the lone NPC should join the squad");
+                Assert.That(GetSquadSizes(walled.GridUid), Is.EqualTo(new[] { 1, 3 }), "with a wall between them, they should stay apart");
+                Assert.That(GetSquadSizes(windowed.GridUid), Is.EqualTo(new[] { 1, 3 }), "with a window between them, they should stay apart");
+            });
+        });
+
+        int[] GetSquadSizes(EntityUid gridUid) =>
+            GetSquads(entManager, gridUid).Select(squad => squad.Comp.Members.Count).OrderBy(count => count).ToArray();
     }
 
     /// <summary>
@@ -527,14 +535,12 @@ public sealed class KsNpcSquadFormationTest : GameTest
     }
 
     /// <summary>
-    ///     Forms a squad of three and a lone NPC far apart, then brings the lone one close, optionally with a
-    ///         <paramref name="barrier"/> - a wall, a window - all the way across between them, and returns the
-    ///         resulting squad sizes in ascending order.
+    ///     Three NPCs together and a lone one far off, on a grid of their own, optionally with a <paramref name="barrier"/> -
+    ///         a wall, a window - all the way across just past the three.
     /// </summary>
-    private async Task<int[]> RunAssimilation(string? barrier)
+    private async Task<(EntityUid GridUid, EntityUid LoneUid)> SetUpAssimilation(string? barrier)
     {
         var (entManager, gridUid) = await SetUpGrid(new Vector2i(-5, -5), new Vector2i(40, 5));
-        var transformSystem = entManager.System<SharedTransformSystem>();
         EntityUid loneUid = default;
 
         await Pair.Server.WaitPost(() =>
@@ -555,23 +561,7 @@ public sealed class KsNpcSquadFormationTest : GameTest
             }
         });
 
-        await Pair.RunTicksSync(SquadUpdateTicks);
-
-        await Pair.Server.WaitPost(() =>
-        {
-            Assert.That(GetSquads(entManager, gridUid), Has.Count.EqualTo(2), "the lone NPC starts out of range, in its own squad");
-            transformSystem.SetCoordinates(loneUid, new EntityCoordinates(gridUid, new Vector2(6.5f, 0.5f)));
-        });
-
-        await Pair.RunTicksSync(SquadUpdateTicks);
-
-        var sizes = System.Array.Empty<int>();
-        await Pair.Server.WaitPost(() =>
-        {
-            sizes = GetSquads(entManager, gridUid).Select(squad => squad.Comp.Members.Count).OrderBy(count => count).ToArray();
-        });
-
-        return sizes;
+        return (gridUid, loneUid);
     }
 
     /// <summary>
