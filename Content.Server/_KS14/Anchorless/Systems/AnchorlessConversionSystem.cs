@@ -60,8 +60,10 @@ public sealed partial class AnchorlessConversionSystem : EntitySystem
         _damage.ClearAllDamage(target);
         _mobState.ChangeMobState(target, MobState.Alive);
 
-        // The role goes to whatever the player is in, and a ghost is refused it.
-        _mind.UnVisit(mindId, mind);
+        // The role goes to whatever the player is in, so bring them back if this body is theirs.
+        if (mind.OwnedEntity == target)
+            _mind.UnVisit(mindId, mind);
+
         _antags.ForceMakeAntag<AnchorlessRuleComponent>(session, "Anchorless");
         var convertedEvent = new AnchorlessConvertedEvent(target);
         RaiseLocalEvent(ref convertedEvent);

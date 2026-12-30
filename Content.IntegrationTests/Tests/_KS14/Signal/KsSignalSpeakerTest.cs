@@ -22,7 +22,7 @@ public sealed class KsSignalSpeakerTest : InteractionTest
     private static readonly ProtoId<SinkPortPrototype> TriggerPort = "Trigger";
 
     /// <summary>
-    ///     A bracket is what markup starts with, so it is also what a text shown as markup chokes on.
+    ///     With a bracket, which markup starts with: examining the speaker has to show it as typed.
     /// </summary>
     [Test]
     public async Task SaysWhatWasTypedWhenSignalled()

@@ -100,7 +100,7 @@ public sealed class KsPtlTest : InteractionTest
             {
                 Assert.That(ptlComponent.SpesosHeld, Is.EqualTo(ShotMegajoules * SpesosPerMegajoule).Within(1), "the shot should pay by the charge it spent");
                 Assert.That(Charge(laser), Is.LessThan(0.1f), "the shot should spend the whole charge");
-                Assert.That(HeatDamage(victim), Is.Positive, "the shot should hurt what it hits");
+                Assert.That(HeatDamage(victim), Is.Positive /* by how much is not covered */, "the shot should hurt what it hits");
             }
         });
 

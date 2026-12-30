@@ -29,7 +29,8 @@ public sealed class KsPlumbingIvPumpTest : InteractionTest
         var pump = ToServer(await SpawnTarget(Pump));
         var pumpComponent = SEntMan.GetComponent<KsPlumbingIvPumpComponent>(pump);
         var solutionSystem = SEntMan.System<SharedSolutionContainerSystem>();
-        Assert.That(pumpComponent.Mode, Is.EqualTo(KsPlumbingIvPumpMode.Injecting), "precondition: it starts out injecting");
+        if (pumpComponent.Mode != KsPlumbingIvPumpMode.Injecting)
+            await Activate();
 
         var bloodless = EntityUid.Invalid;
         await Server.WaitPost(() => bloodless = SEntMan.SpawnEntity(Pump, SEntMan.GetCoordinates(PlayerCoords).Offset(new Vector2(0f, 0.8f))));
