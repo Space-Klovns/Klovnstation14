@@ -200,68 +200,54 @@ public sealed class KsCrewVehicleGunnerTest : KsCrewVehicleGunnerTestBase
 
     /// <summary>
     ///     A point beyond the weapon's reach is aimed at along the same bearing, at its reach, and the shot fires; one
-    ///         within reach is aimed at as it is.
+    ///         within reach is aimed at as it is. A point so far off that its distance overflows a float is brought in
+    ///         as well, not let through.
     /// </summary>
-    [TestCase(4f)]
-    [TestCase(0.5f)]
-    public async Task AimBeyondReachIsBroughtIn(float rangeMultiple)
+    [Test]
+    public async Task AimBeyondReachIsBroughtIn()
     {
         var (_, weapon) = await SeatGunnerAsync();
-        var muzzle = Vector2.Zero;
-        var target = Vector2.Zero;
-        var range = 0f;
-        await Server.WaitPost(() =>
-        {
-            muzzle = MuzzlePosition(weapon);
-            range = SComp<KsCrewVehicleWeaponComponent>(weapon).MaxAimRange;
-            target = muzzle + Vector2.Normalize(new Vector2(1f, -2f)) * range * rangeMultiple;
-            SEntMan.AddComponent<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon);
-        });
+        await Server.WaitPost(() => SEntMan.AddComponent<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon));
+        await AssertAimedAtAsync(weapon, "half its reach", range => range * 0.5f, inReach: true);
+        await AssertAimedAtAsync(weapon, "four times its reach", range => range * 4f, inReach: false);
 
-        await RequestShotAsync(weapon, OutsideAt(target));
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(Rounds(weapon), Has.Count.EqualTo(1), "the shot should fire");
-            var aimedAts = SComp<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon).AimedAt;
-            Assert.That(aimedAts, Has.Count.EqualTo(1));
-            var aimedAt = aimedAts[0];
-            var expected = muzzle + (target - muzzle) * MathF.Min(1f, 1f / rangeMultiple);
-            Assert.That((aimedAt - expected).Length(), Is.LessThan(0.01f),
-                $"aimed at {aimedAt}, expected {expected}: no further than {range} from the muzzle, on the same bearing");
-        });
+        // Finite, and valid as a point, but squaring it overflows.
+        const float tooFar = 1e25f;
+        Assert.That(float.IsFinite(new Vector2(tooFar, 0f).Length()), Is.False, "precondition: the aim's length overflows");
+        await AssertAimedAtAsync(weapon, "too far to measure", _ => tooFar, inReach: false);
     }
 
     /// <summary>
-    ///     A point so far off that its distance overflows a float is brought in as well, along its bearing, not let through.
+    ///     Fires one shot at a point <paramref name="distance"/> from the muzzle, and checks where the weapon aimed it.
     /// </summary>
-    [Test]
-    public async Task AimTooFarToMeasureIsBroughtIn()
+    private async Task AssertAimedAtAsync(EntityUid weapon, string where, Func<float, float> distance, bool inReach)
     {
-        var (_, weapon) = await SeatGunnerAsync();
+        var direction = Vector2.Normalize(new Vector2(1f, -2f));
         var muzzle = Vector2.Zero;
         var range = 0f;
-        var direction = Vector2.Normalize(new Vector2(1f, -2f));
+        HashSet<EntityUid> roundsBefore = [];
         await Server.WaitPost(() =>
         {
             muzzle = MuzzlePosition(weapon);
             range = SComp<KsCrewVehicleWeaponComponent>(weapon).MaxAimRange;
-            SEntMan.AddComponent<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon);
+            roundsBefore = Rounds(weapon).Select(round => round.Owner).ToHashSet();
+            SComp<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon).AimedAt.Clear();
         });
 
-        // Finite, and valid as a point, but squaring it overflows.
-        var target = direction * 1e25f;
-        Assert.That(float.IsFinite(target.Length()), Is.False, "precondition: the aim's length overflows");
-        await RequestShotAsync(weapon, OutsideAt(target));
+        await RequestShotAsync(weapon, OutsideAt(muzzle + direction * distance(range)));
 
         await Server.WaitAssertion(() =>
         {
+            Assert.That(Rounds(weapon).Count(round => !roundsBefore.Contains(round.Owner)), Is.EqualTo(1), $"aimed {where}: the shot should fire");
             var aimedAts = SComp<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon).AimedAt;
-            Assert.That(aimedAts, Has.Count.EqualTo(1), "the shot should fire");
-            var expected = muzzle + direction * range;
-            Assert.That((aimedAts[0] - expected).Length(), Is.LessThan(0.05f),
-                $"aimed at {aimedAts[0]}, expected {expected}: no further than {range} from the muzzle, on the same bearing");
+            Assert.That(aimedAts, Has.Count.EqualTo(1), $"aimed {where}: one shot should be aimed");
+            var expected = muzzle + direction * (inReach ? distance(range) : range);
+            Assert.That((aimedAts[0] - expected).Length(), Is.LessThan(0.01f),
+                $"aimed {where}: went to {aimedAts[0]}, expected {expected}: no further than {range} from the muzzle, on the same bearing");
         });
+
+        // Well past the fire rate, so that the next shot isn't refused for coming too soon.
+        await RunTicks(TickRate);
     }
 
     public enum GunnerState
@@ -382,6 +368,9 @@ public sealed class KsCrewVehicleGunnerTest : KsCrewVehicleGunnerTestBase
         await PutInsideAsync(scene);
         await SitAsync(scene.DriverSeat);
         await SetCombatMode(true);
+        await Server.WaitAssertion(() =>
+            Assert.That(SComp<KsCrewVehicleGunnerTestHitRecorderComponent>(target).Hits, Is.Empty,
+                "precondition: the first round is still flying with the second gunner at the weapon"));
         await Server.WaitPost(() => ReceiveFrom(ServerSession, ShotAt(weapon, targetCoordinates)));
 
         List<(EntityUid? Origin, NetUserId? Recipient)> hits = default!;
