@@ -4,17 +4,16 @@ using System.Threading.Tasks;
 using Content.Client._KS14.Voice;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Voice;
 using Content.Server._KS14.CrewVehicle.Interior;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.CrewVehicle.Intercom;
 using Content.Shared._KS14.CrewVehicle.Interior;
-using Content.Shared._KS14.Voice;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -86,9 +85,7 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await Server.WaitPost(() =>
         {
             speakerNetEntity = SEntMan.GetNetEntity(_speakerUid);
-            var samples = new short[KsVoiceConstants.MaxChunkSamples];
-            var payload = KsVoiceEncoder.Create(KsVoiceCodec.Adpcm, opusBitrate: 32000, opusComplexity: 2).Encode(samples);
-            Server.System<KsVoiceSystem>().HandleChunk(new KsVoiceInboundChunk(_speaker.UserId, KsVoiceCodec.Adpcm, payload, StreamStart: false, AbuseTriggered: false));
+            KsVoiceTestChunk.Send(Server.System<KsVoiceSystem>(), _speaker.UserId);
         });
         await Pair.RunTicksSync(5);
 
