@@ -175,42 +175,30 @@ public sealed partial class KsRaidPowerGridTest
     }
 
     [Test]
-    public async Task ARelaySwitchedOffIsClosedAgainByTheNearestCrewMember()
+    public async Task ARelaySwitchedOffIsClosedAgainByTheNearestCrewMemberAlone()
     {
         var (near, far, strip, raidMapUid) = await SetUpCrewAtSector(1);
 
         await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(strip.Relay, false));
         await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
-        await WaitUntilRepaired(() => IsDistrictLive(raidMapUid, strip));
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "the relay should be closed again");
-            Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "the district should be live again");
-            Assert.That(OnAJob(near), Is.False, "the job is over, and the crew member free");
-            Assert.That(SEntMan.System<SharedTransformSystem>().GetWorldPosition(near), Is.Not.EqualTo(SEntMan.System<SharedTransformSystem>().GetWorldPosition(far)));
-        });
-    }
+        await Server.WaitAssertion(() => Assert.That(IsDistrictLive(raidMapUid, strip), Is.False, "the district should go down with its relay"));
 
-    [Test]
-    public async Task ThePickIsTheNearestCrewMemberAndOnlyOneIsSent()
-    {
-        var (near, far, strip, raidMapUid) = await SetUpCrewAtSector(1);
-
-        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(strip.Relay, false));
-        await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
         var nearWent = false;
         var farWent = false;
         await WaitUntilRepaired(() =>
         {
             nearWent |= HasJob(near, strip);
             farWent |= HasJob(far, strip);
-            return nearWent;
+            return IsDistrictLive(raidMapUid, strip);
         });
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(nearWent, Is.True, "the nearer crew member should take the job");
             Assert.That(farWent, Is.False, "one crew member to a dark district, and the nearer one");
+            Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "the relay should be closed again");
+            Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "the district should be live again");
+            Assert.That(OnAJob(near), Is.False, "the job is over, and the crew member free");
         });
     }
 
@@ -257,26 +245,11 @@ public sealed partial class KsRaidPowerGridTest
     public async Task ACutLeadIsMendedWithTheCableTheCrewMemberCarries()
     {
         var (near, _, strip, raidMapUid) = await SetUpCrewAtSector(1);
-        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
         Assert.That(strip.LeadTile, Is.Not.Null, "the sector's strip has a lead");
 
         var coilBefore = 0;
-        await Server.WaitPost(() =>
-        {
-            coilBefore = SEntMan.GetComponent<StackComponent>(HeldCoil(near)).Count;
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), strip.LeadTile!.Value);
-            var leads = new List<EntityUid>();
-            while (anchored.MoveNext(out var uid))
-            {
-                if (SEntMan.GetComponent<MetaDataComponent>(uid.Value).EntityPrototype?.ID == LeadCable.Id)
-                    leads.Add(uid.Value);
-            }
-
-            Assert.That(leads, Is.Not.Empty, "the lead tile should hold a lead cable");
-            foreach (var lead in leads)
-                SEntMan.DeleteEntity(lead);
-        });
+        await Server.WaitPost(() => coilBefore = SEntMan.GetComponent<StackComponent>(HeldCoil(near)).Count);
+        await CutLead(raidMapUid, strip);
         await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
         await WaitUntilRepaired(() => IsDistrictLive(raidMapUid, strip));
 
@@ -291,29 +264,14 @@ public sealed partial class KsRaidPowerGridTest
     public async Task ACrewMemberWithoutCableCannotMendTheLeadAndIsNotSent()
     {
         var (near, _, strip, raidMapUid) = await SetUpCrewAtSector(1, withCable: false);
-        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-
-        await Server.WaitPost(() =>
-        {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), strip.LeadTile!.Value);
-            var leads = new List<EntityUid>();
-            while (anchored.MoveNext(out var uid))
-                leads.Add(uid.Value);
-
-            foreach (var lead in leads)
-            {
-                if (SEntMan.GetComponent<MetaDataComponent>(lead).EntityPrototype?.ID == LeadCable.Id)
-                    SEntMan.DeleteEntity(lead);
-            }
-        });
+        await CutLead(raidMapUid, strip);
         await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
         await Pair.RunSeconds(10);
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(OnAJob(near), Is.False, "nothing it could do, so nothing it was sent for");
-            Assert.That(IsDistrictLive(raidMapUid, strip), Is.False);
+            Assert.That(IsDistrictLive(raidMapUid, strip), Is.False, "nobody has cable, so the district should stay dark");
         });
     }
 

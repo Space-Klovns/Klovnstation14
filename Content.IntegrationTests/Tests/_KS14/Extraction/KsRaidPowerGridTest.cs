@@ -138,6 +138,31 @@ public sealed partial class KsRaidPowerGridTest : GameTest
         return raidMapUid;
     }
 
+    /// <summary>
+    ///     Deletes the lead cable on the strip's lead tile.
+    /// </summary>
+    private Task CutLead(EntityUid raidMapUid, KsRaidStrip strip)
+    {
+        return Server.WaitAssertion(() =>
+        {
+            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+            var grid = SComp<MapGridComponent>(raidMap.GridUid);
+            var anchored = SEntMan.System<SharedMapSystem>().GetAnchoredEntitiesEnumerator(raidMap.GridUid, grid, strip.LeadTile!.Value);
+            var leads = new List<EntityUid>();
+            while (anchored.MoveNext(out var uid))
+            {
+                if (SEntMan.GetComponent<MetaDataComponent>(uid.Value).EntityPrototype?.ID == LeadCable.Id)
+                    leads.Add(uid.Value);
+            }
+
+            Assert.That(leads, Is.Not.Empty, $"the lead tile {strip.LeadTile} of the {KsRaidDistricts.GetName(strip.District)} strip should hold a lead cable");
+            foreach (var lead in leads)
+            {
+                SEntMan.DeleteEntity(lead);
+            }
+        });
+    }
+
     private bool IsDistrictLive(EntityUid raidMapUid, KsRaidStrip strip)
     {
         return SEntMan.System<KsPowerBusSystem>().IsLive(raidMapUid, strip.Channel);
@@ -199,66 +224,92 @@ public sealed partial class KsRaidPowerGridTest : GameTest
     [Test]
     [TestCase(1)]
     [TestCase(2)]
-    public async Task EveryDistrictWithRoomsHasOneStripOfRealMachines(int seed)
+    public async Task EveryDistrictHasAStripThatFeedsItsLoads(int seed)
     {
         var raidMapUid = await MakeRaid(seed);
-        await Server.WaitAssertion(() =>
-        {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-            Assert.That(gridComponent.Strips.ContainsKey(KsRaidDistricts.Core), Is.True, "the core should have a strip");
-            Assert.That(gridComponent.Strips.Values.Select(strip => strip.Channel).Distinct().Count(), Is.EqualTo(gridComponent.Strips.Count), "every strip should have a channel of its own");
-            Assert.That(gridComponent.Strips.ContainsKey(KsRaidDistricts.Belt), Is.True, "the belt should have a strip");
-
-            for (var sector = 0; sector < raidMap.Sectors.Count; sector++)
-            {
-                var wanted = SProtoMan.Index(raidMap.Theme).Zones[raidMap.Sectors[sector].Zone].Substation;
-                Assert.That(gridComponent.Strips.ContainsKey(sector), Is.EqualTo(wanted), $"sector {sector} should have a strip exactly if its zone asks for one");
-            }
-
-            TestContext.Out.WriteLine($"seed {seed}: districts {string.Join(", ", gridComponent.Strips.Keys.Select(KsRaidDistricts.GetName))}, {gridComponent.TrunkTiles.Count} trunk tiles, attempts {raidMap.Attempts}");
-            foreach (var strip in gridComponent.Strips.Values)
-            {
-                Assert.That(SEntMan.EntityExists(strip.Substation) && SEntMan.EntityExists(strip.Apc) && SEntMan.EntityExists(strip.Relay), Is.True, "a strip should have all three machines");
-                Assert.That(raidMap.Rooms[strip.Room].Tiles, Does.Contain(strip.Tiles[0]).And.Contain(strip.Tiles[1]).And.Contain(strip.Tiles[2]), "a strip should stand on its room's floor");
-                Assert.That(SComp<KsPowerBusSourceComponent>(strip.Relay).Channel, Is.EqualTo(strip.Channel), "a relay should feed its district's channel");
-            }
-
-            Assert.That(SComp<KsRaidPowerComponent>(raidMapUid).Injector, Is.EqualTo(gridComponent.Strips[KsRaidDistricts.Core].Relay), "the core's relay is the plant's injector");
-        });
+        await Server.WaitAssertion(() => AssertEveryDistrictHasOneStripOfRealMachines(raidMapUid, seed));
+        await Server.WaitAssertion(() => AssertEveryBusLoadFollowsItsDistrict(raidMapUid));
+        await Server.WaitAssertion(() => AssertStripTilesAreBarePlatingAndCanBeWalkedTo(raidMapUid));
     }
 
-    [Test]
-    [TestCase(1)]
-    [TestCase(2)]
-    public async Task EveryBusLoadFollowsTheRelayOfItsDistrict(int seed)
+    private void AssertEveryDistrictHasOneStripOfRealMachines(EntityUid raidMapUid, int seed)
     {
-        var raidMapUid = await MakeRaid(seed);
-        await Server.WaitAssertion(() =>
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        Assert.That(gridComponent.Strips.ContainsKey(KsRaidDistricts.Core), Is.True, "the core should have a strip");
+        Assert.That(gridComponent.Strips.Values.Select(strip => strip.Channel).Distinct().Count(), Is.EqualTo(gridComponent.Strips.Count), "every strip should have a channel of its own");
+        Assert.That(gridComponent.Strips.ContainsKey(KsRaidDistricts.Belt), Is.True, "the belt should have a strip");
+
+        for (var sector = 0; sector < raidMap.Sectors.Count; sector++)
         {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var wanted = SProtoMan.Index(raidMap.Theme).Zones[raidMap.Sectors[sector].Zone].Substation;
+            Assert.That(gridComponent.Strips.ContainsKey(sector), Is.EqualTo(wanted), $"sector {sector} should have a strip exactly if its zone asks for one");
+        }
 
-            var seenChannels = new HashSet<int>();
-            var query = SEntMan.AllEntityQueryEnumerator<KsPowerBusLoadComponent, TransformComponent>();
-            while (query.MoveNext(out var uid, out var loadComponent, out var transformComponent))
+        TestContext.Out.WriteLine($"seed {seed}: districts {string.Join(", ", gridComponent.Strips.Keys.Select(KsRaidDistricts.GetName))}, {gridComponent.TrunkTiles.Count} trunk tiles, attempts {raidMap.Attempts}");
+        foreach (var strip in gridComponent.Strips.Values)
+        {
+            Assert.That(SEntMan.EntityExists(strip.Substation) && SEntMan.EntityExists(strip.Apc) && SEntMan.EntityExists(strip.Relay), Is.True, "a strip should have all three machines");
+            Assert.That(raidMap.Rooms[strip.Room].Tiles, Does.Contain(strip.Tiles[0]).And.Contain(strip.Tiles[1]).And.Contain(strip.Tiles[2]), "a strip should stand on its room's floor");
+            Assert.That(SComp<KsPowerBusSourceComponent>(strip.Relay).Channel, Is.EqualTo(strip.Channel), "a relay should feed its district's channel");
+        }
+
+        Assert.That(SComp<KsRaidPowerComponent>(raidMapUid).Injector, Is.EqualTo(gridComponent.Strips[KsRaidDistricts.Core].Relay), "the core's relay is the plant's injector");
+    }
+
+    private void AssertEveryBusLoadFollowsItsDistrict(EntityUid raidMapUid)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        var grid = SComp<MapGridComponent>(raidMap.GridUid);
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+
+        var seenChannels = new HashSet<int>();
+        var query = SEntMan.AllEntityQueryEnumerator<KsPowerBusLoadComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var loadComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid != raidMapUid || transformComponent.GridUid != raidMap.GridUid)
+                continue;
+
+            var tile = mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformComponent.Coordinates);
+            var expected = gridComponent.DistrictOfTile.TryGetValue(tile, out var district) && gridComponent.Strips.TryGetValue(district, out var strip)
+                ? strip.Channel
+                : 0;
+            Assert.That(loadComponent.BusChannel, Is.EqualTo(expected), $"{SEntMan.ToPrettyString(uid)} at {tile} should follow the channel of its district");
+            seenChannels.Add(loadComponent.BusChannel);
+        }
+
+        Assert.That(seenChannels, Does.Contain(0), "some load should follow the core");
+        Assert.That(seenChannels.Count, Is.GreaterThanOrEqualTo(3), "loads should follow several districts' relays");
+    }
+
+    private void AssertStripTilesAreBarePlatingAndCanBeWalkedTo(EntityUid raidMapUid)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        var grid = SComp<MapGridComponent>(raidMap.GridUid);
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+        var plating = tileDefinitionManager[Plating.Id].TileId;
+        var walkable = SEntMan.System<KsRaidTileSystem>().ClassifyTiles((raidMap.GridUid, grid));
+
+        foreach (var strip in gridComponent.Strips.Values)
+        {
+            var onPlating = strip.Tiles.Concat(strip.LeadTile is { } lead ? [lead] : []).ToList();
+            foreach (var tile in onPlating)
             {
-                if (transformComponent.MapUid != raidMapUid || transformComponent.GridUid != raidMap.GridUid)
-                    continue;
-
-                var tile = mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformComponent.Coordinates);
-                var expected = gridComponent.DistrictOfTile.TryGetValue(tile, out var district) && gridComponent.Strips.TryGetValue(district, out var strip)
-                    ? strip.Channel
-                    : 0;
-                Assert.That(loadComponent.BusChannel, Is.EqualTo(expected), $"{SEntMan.ToPrettyString(uid)} at {tile} should follow the channel of its district");
-                seenChannels.Add(loadComponent.BusChannel);
+                Assert.That(mapSystem.GetTileRef(raidMap.GridUid, grid, tile).Tile.TypeId, Is.EqualTo(plating), $"{tile} of the {KsRaidDistricts.GetName(strip.District)} strip should be bare plating");
             }
 
-            Assert.That(seenChannels, Does.Contain(0), "some load should follow the core");
-            Assert.That(seenChannels.Count, Is.GreaterThanOrEqualTo(3), "loads should follow several districts' relays");
-        });
+            // Something a mob can stand on beside each machine, outside the strip: the cable and the machine can be reached.
+            foreach (var machineTile in new[] { strip.Tiles[0], strip.Tiles[2] })
+            {
+                var reachable = KsRaidTileSystem.Neighbours.Any(offset => !strip.Tiles.Contains(machineTile + offset)
+                    && (KsRaidTileSystem.GetFlags(walkable, machineTile + offset) & KsRaidTileFlags.Free) != 0
+                    && raidMap.Distance.ContainsKey(machineTile + offset));
+                Assert.That(reachable, Is.True, $"the machine at {machineTile} should have reachable floor beside it");
+            }
+        }
     }
 
     [Test]
@@ -314,21 +365,7 @@ public sealed partial class KsRaidPowerGridTest : GameTest
         var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
         var strip = gridComponent.Strips.Values.OrderBy(candidate => candidate.District).First(candidate => candidate.LeadTile != null);
 
-        EntityUid leadUid = default;
-        await Server.WaitPost(() =>
-        {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
-            var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, grid, strip.LeadTile!.Value);
-            while (anchored.MoveNext(out var uid))
-            {
-                if (SEntMan.GetComponent<MetaDataComponent>(uid.Value).EntityPrototype?.ID == LeadCable.Id)
-                    leadUid = uid.Value;
-            }
-
-            Assert.That(leadUid, Is.Not.EqualTo(default(EntityUid)), "the strip's lead tile should hold a lead cable");
-            SEntMan.DeleteEntity(leadUid);
-        });
+        await CutLead(raidMapUid, strip);
 
         await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
         await Server.WaitAssertion(() =>
@@ -346,41 +383,5 @@ public sealed partial class KsRaidPowerGridTest : GameTest
 
         await WaitUntil(() => IsDistrictLive(raidMapUid, strip));
         await Server.WaitAssertion(() => Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "mending the lead should bring its district back"));
-    }
-
-    [Test]
-    [TestCase(1)]
-    [TestCase(2)]
-    public async Task StripTilesAreBarePlatingAndCanBeWalkedTo(int seed)
-    {
-        var raidMapUid = await MakeRaid(seed);
-        await Server.WaitAssertion(() =>
-        {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
-            var plating = tileDefinitionManager[Plating.Id].TileId;
-            var walkable = SEntMan.System<KsRaidTileSystem>().ClassifyTiles((raidMap.GridUid, grid));
-
-            foreach (var strip in gridComponent.Strips.Values)
-            {
-                var onPlating = strip.Tiles.Concat(strip.LeadTile is { } lead ? [lead] : []).ToList();
-                foreach (var tile in onPlating)
-                {
-                    Assert.That(mapSystem.GetTileRef(raidMap.GridUid, grid, tile).Tile.TypeId, Is.EqualTo(plating), $"{tile} of the {KsRaidDistricts.GetName(strip.District)} strip should be bare plating");
-                }
-
-                // Something a mob can stand on beside each machine, outside the strip: the cable and the machine can be reached.
-                foreach (var machineTile in new[] { strip.Tiles[0], strip.Tiles[2] })
-                {
-                    var reachable = KsRaidTileSystem.Neighbours.Any(offset => !strip.Tiles.Contains(machineTile + offset)
-                        && (KsRaidTileSystem.GetFlags(walkable, machineTile + offset) & KsRaidTileFlags.Free) != 0
-                        && raidMap.Distance.ContainsKey(machineTile + offset));
-                    Assert.That(reachable, Is.True, $"the machine at {machineTile} should have reachable floor beside it");
-                }
-            }
-        });
     }
 }

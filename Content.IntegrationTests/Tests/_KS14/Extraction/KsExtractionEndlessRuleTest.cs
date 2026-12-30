@@ -9,6 +9,7 @@ using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.Extraction.Deployment;
+using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Components;
 using Robust.UnitTesting;
@@ -36,7 +37,41 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
     private readonly EntProtoId _failingRule = KsRaidTestPrototypes.Ids.EndlessFailingRuleId;
     private readonly EntProtoId _roundEndingRule = KsRaidTestPrototypes.Ids.RuleId;
 
+    private readonly EntProtoId _twoThemeRule = "KsTestExtractionRuleTwoThemes";
+
     private const float CapSeconds = 120f;
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: ksRaidTheme
+  id: KsTestRaidThemeSecond
+  dungeon: KsTestRaidConfig
+  insertionCount: 2
+  extractionCount: 2
+  minExtractionDistance: 8
+  minReachableRooms: 3
+  zones:
+  - {}
+
+- type: entity
+  parent: KsTestExtractionRuleEndless
+  id: KsTestExtractionRuleTwoThemes
+  components:
+  - type: KsExtractionRule
+    repeat: true
+    endsRound: false
+    claimAllSpawns: false
+    firstRaidDelay: 0
+    intermission: 0.5
+    collapseGrace: 0.5
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 0.5
+      themes:
+      - KsTestRaidTheme
+      - KsTestRaidThemeSecond
+";
 
     private HashSet<EntityUid> MapsNow()
     {
@@ -132,6 +167,32 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
             var nextStamp = SEntMan.GetComponent<KsExtractionRuleComponent>(nextRuleUid).RaidStamp;
             Assert.That(stampOfRaidMap.Values, Does.Not.Contain(nextStamp), "a new rule should not reuse a stamp of the old one");
         });
+    }
+
+    /// <summary>
+    ///     An entry with several themes makes its raids of any of them, and of no other.
+    /// </summary>
+    [Test]
+    public async Task ARaidDrawsFromAllTheThemesOfItsEntry()
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _twoThemeRule);
+        var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+        var listed = rules.Raids[0].Themes;
+        Assert.That(listed, Has.Count.EqualTo(2), "precondition: an entry with two themes");
+
+        // The chance that a fair draw is still missing one of two after this many is one in about half a million.
+        const int maxRaids = 20;
+        var drawn = new HashSet<ProtoId<KsRaidThemePrototype>>();
+        for (var raid = 1; raid <= maxRaids && drawn.Count < listed.Count; raid++)
+        {
+            await RunUntilCompleted(ruleUid, raid, () =>
+            {
+                if (rules.RaidMapUid is { } raidMapUid && SEntMan.TryGetComponent(raidMapUid, out KsRaidMapComponent? raidMap))
+                    drawn.Add(raidMap.Theme);
+            });
+        }
+
+        Assert.That(drawn, Is.EquivalentTo(listed), $"the themes of up to {maxRaids} raids");
     }
 
     [Test]

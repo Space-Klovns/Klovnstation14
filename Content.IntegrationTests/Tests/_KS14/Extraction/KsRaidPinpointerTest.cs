@@ -63,7 +63,7 @@ public sealed class KsRaidPinpointerTest : GameTest
     private async Task<EntityUid> SpawnLocatorAt(EntityUid beaconUid, bool on)
     {
         EntityUid locatorUid = default;
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             locatorUid = SEntMan.SpawnAtPosition(_locator, SEntMan.GetComponent<TransformComponent>(beaconUid).Coordinates);
 
@@ -81,6 +81,7 @@ public sealed class KsRaidPinpointerTest : GameTest
 
     /// <summary>
     ///     Runs ticks until the locator's target is <paramref name="expected"/>, for at most a few retarget intervals.
+    ///         False if the locator goes with its map before that.
     /// </summary>
     private async Task<bool> WaitForTarget(EntityUid locatorUid, EntityUid? expected)
     {
@@ -93,72 +94,58 @@ public sealed class KsRaidPinpointerTest : GameTest
                 return true;
 
             await Pair.RunTicksSync(1);
+            if (!SEntMan.EntityExists(locatorUid))
+                return false;
         }
 
         return TargetOf(locatorUid) == expected;
     }
 
+    /// <summary>
+    ///     Three locators on one raid: one switched on and carried about, one switched off, one on another map. The raid's
+    ///         end comes last.
+    /// </summary>
     [Test]
-    public async Task TargetsNearestAndFollowsTheCarrier()
+    public async Task PointsAtTheNearestLiveBeaconWhileItIsOn()
     {
         await OpenRaid();
         var nearUid = _beacons[0];
         var farUid = _beacons[1];
+        var pinpointerSystem = Server.System<PinpointerSystem>();
+        var transformSystem = Server.System<SharedTransformSystem>();
 
         var locatorUid = await SpawnLocatorAt(nearUid, on: true);
+        var idleUid = await SpawnLocatorAt(nearUid, on: false);
+        EntityUid strayUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedMapSystem>().CreateMap(out var otherMapId);
+            strayUid = SEntMan.SpawnEntity(_locator, new Robust.Shared.Map.MapCoordinates(System.Numerics.Vector2.Zero, otherMapId));
+            Assert.That(pinpointerSystem.TogglePinpointer(strayUid), Is.True, "precondition: the one on another map switches on");
+        });
+
         Assert.That(await WaitForTarget(locatorUid, nearUid), Is.True, "it points at the beacon it stands by");
-
-        await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(locatorUid, SEntMan.GetComponent<TransformComponent>(farUid).Coordinates));
+        await Server.WaitPost(() => transformSystem.SetCoordinates(locatorUid, SEntMan.GetComponent<TransformComponent>(farUid).Coordinates));
         Assert.That(await WaitForTarget(locatorUid, farUid), Is.True, "carried to another beacon, it retargets");
-    }
 
-    [Test]
-    public async Task InactiveDoesNotRetarget()
-    {
-        await OpenRaid();
-
-        var locatorUid = await SpawnLocatorAt(_beacons[0], on: false);
-        var interval = SEntMan.GetComponent<KsRaidPinpointerComponent>(locatorUid).RetargetInterval.TotalSeconds;
+        var interval = SEntMan.GetComponent<KsRaidPinpointerComponent>(idleUid).RetargetInterval.TotalSeconds;
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, (float) interval * 4f));
+        Assert.That(TargetOf(idleUid), Is.Null, "switched off, it looks at nothing");
+        Assert.That(TargetOf(strayUid), Is.Null, "a live beacon on another map is not one to point at");
 
-        Assert.That(TargetOf(locatorUid), Is.Null, "switched off, it looks at nothing");
-
-        // And it looks at once when it is switched on.
-        await Server.WaitPost(() => Server.System<PinpointerSystem>().TogglePinpointer(locatorUid));
-        Assert.That(await WaitForTarget(locatorUid, _beacons[0]), Is.True, "switched on, it finds the beacon");
-    }
-
-    [Test]
-    public async Task PointsAtNothingOnceTheRaidCloses()
-    {
-        await OpenRaid();
-
-        var locatorUid = await SpawnLocatorAt(_beacons[0], on: true);
-        Assert.That(await WaitForTarget(locatorUid, _beacons[0]), Is.True, "precondition: it points at a live beacon");
+        // Each finds the beacon once what kept it from doing so is gone.
+        await Server.WaitPost(() =>
+        {
+            pinpointerSystem.TogglePinpointer(idleUid);
+            transformSystem.SetCoordinates(strayUid, SEntMan.GetComponent<TransformComponent>(nearUid).Coordinates);
+        });
+        Assert.That(await WaitForTarget(idleUid, nearUid), Is.True, "switched on, it finds the beacon");
+        Assert.That(await WaitForTarget(strayUid, nearUid), Is.True, "brought to the raid's map, it finds the beacon");
 
         await Server.WaitPost(() => Server.System<KsExtractionRuleSystem>().ForceEndRaid((_ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid))));
         await KsRaidTestHelpers.WaitForPhase(Pair, _ruleUid, KsRaidPhase.Collapsing, 5f);
 
-        Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_beacons[0]).Live, Is.False, "precondition: the beacon is dead");
+        Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(farUid).Live, Is.False, "precondition: the beacon is dead");
         Assert.That(await WaitForTarget(locatorUid, null), Is.True, "a dead beacon is nothing to point at");
-    }
-
-    [Test]
-    public async Task PointsAtNothingOnAnotherMap()
-    {
-        await OpenRaid();
-
-        EntityUid locatorUid = default;
-        await Server.WaitPost(() =>
-        {
-            SEntMan.System<SharedMapSystem>().CreateMap(out var otherMapId);
-            locatorUid = SEntMan.SpawnEntity(_locator, new Robust.Shared.Map.MapCoordinates(System.Numerics.Vector2.Zero, otherMapId));
-            Assert.That(Server.System<PinpointerSystem>().TogglePinpointer(locatorUid), Is.True, "precondition: it switches on");
-        });
-
-        var interval = SEntMan.GetComponent<KsRaidPinpointerComponent>(locatorUid).RetargetInterval.TotalSeconds;
-        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, (float) interval * 4f));
-
-        Assert.That(TargetOf(locatorUid), Is.Null, "a live beacon on another map is not one to point at");
     }
 }

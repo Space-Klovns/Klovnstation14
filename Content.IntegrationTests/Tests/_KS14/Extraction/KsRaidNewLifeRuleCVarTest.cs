@@ -22,7 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestOf(typeof(KsRaidOwnershipSystem))]
 public sealed class KsRaidNewLifeRuleCVarTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string JumpsuitSlot = "jumpsuit";
 
@@ -47,7 +47,7 @@ public sealed class KsRaidNewLifeRuleCVarTest : GameTest
 
             var inventory = SEntMan.System<InventorySystem>();
             var item = SSpawnAtPosition(_itemPrototype, map.GridCoords);
-            Assert.That(inventory.TryEquip(firstBody, item, JumpsuitSlot, silent: true, force: true));
+            Assert.That(inventory.TryEquip(firstBody, item, JumpsuitSlot, silent: true, force: true), "setup: the first body wears the item");
             SEntMan.System<MobStateSystem>().ChangeMobState(firstBody, MobState.Dead);
 
             Assert.That(SEntMan.HasComponent<KsRaidLastHolderComponent>(item), Is.EqualTo(ruleOn), "the item is stamped only under the rule");

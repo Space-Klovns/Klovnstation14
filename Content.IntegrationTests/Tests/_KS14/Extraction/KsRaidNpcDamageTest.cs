@@ -25,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 public sealed class KsRaidNpcDamageTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Dirty = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     // Upstream's: a plain human, no gear, so both take the same hit before the multiplier.
     private static readonly EntProtoId NpcPrototype = "MobHuman";

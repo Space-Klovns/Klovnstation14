@@ -364,6 +364,10 @@ public sealed class KsRaidPowerTest : GameTest
         }
     }
 
+    /// <summary>
+    ///     Off from afar is the generator's switch alone; on undoes both, whoever opened them. Each way the fed lights
+    ///         follow, the others stay as they are, and the raid's power event is raised once, as a remote change.
+    /// </summary>
     [Test]
     public async Task RemoteSwitchDarkensAndRestoresTheFedZones()
     {
@@ -371,82 +375,48 @@ public sealed class KsRaidPowerTest : GameTest
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
         var raidMapUid = await WaitForRaid(ruleUid);
         var powerSystem = Server.System<KsRaidPowerSystem>();
+        var power = SComp<KsRaidPowerComponent>(raidMapUid);
 
         List<EntityUid> busLights = new(), workLights = new();
         await Server.WaitPost(() =>
         {
             busLights = OnMap<KsPowerBusLoadComponent>(raidMapUid);
             workLights = OnMap<TransformComponent>(raidMapUid).Where(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == _workLight.Id).ToList();
-            probe.Records.Clear();
         });
 
         Assert.That(busLights, Is.Not.Empty, "precondition: the raid has fed lights");
         Assert.That(workLights, Is.Not.Empty, "precondition: the raid has work lights");
 
-        foreach (var on in new[] { false, true })
+        async Task SwitchFromAfar(bool on, string what)
         {
-            await Server.WaitPost(() =>
+            await Server.WaitAssertion(() =>
             {
-                Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True, "the generator should be there to switch");
+                probe.Records.Clear();
+                Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True, $"{what}: the generator should be there to switch");
             });
 
             await Pair.RunTicksSync(SettleTicks);
             await Server.WaitAssertion(() =>
             {
-                var state = on ? "back on" : "off";
-                Assert.That(powerSystem.IsPowered(raidMapUid), Is.EqualTo(on), $"the facility's power should be {state}");
-                Assert.That(busLights.All(uid => IsOn(uid) == on), Is.True, $"every fed light should be {(on ? "lit" : "dark")} with the power {state}");
-                Assert.That(workLights.All(uid => SComp<PointLightComponent>(uid).Enabled), Is.True, $"the work lights should stay lit with the power {state}");
-
-                Assert.That(probe.Records, Has.Count.EqualTo(1), $"switching the power {state} should raise the raid power event once");
-                Assert.That(probe.Records[0].RaidMapUid, Is.EqualTo(raidMapUid));
-                Assert.That(probe.Records[0].RuleUid, Is.EqualTo(ruleUid));
-                Assert.That(probe.Records[0].Powered, Is.EqualTo(on));
-                probe.Records.Clear();
+                Assert.That(IsSwitchedOn(power.Generator!.Value), Is.EqualTo(on), $"{what}: the generator's switch");
+                Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, $"{what}: off is the generator's alone, and on undoes the injector's switch too");
+                Assert.That(powerSystem.IsPowered(raidMapUid), Is.EqualTo(on), $"{what}: the facility's power");
+                Assert.That(busLights.All(uid => IsOn(uid) == on), Is.True, $"{what}: every fed light should be {(on ? "lit" : "dark")}");
+                Assert.That(workLights.All(uid => SComp<PointLightComponent>(uid).Enabled), Is.True, $"{what}: the work lights should stay lit");
+                Assert.That(probe.Records.Select(record => (record.RaidMapUid, record.RuleUid, record.Powered, record.Cause)),
+                    Is.EqualTo(new[] { (raidMapUid, ruleUid, on, KsRaidPowerChangeCause.Remote) }), $"{what}: the raid's power event, once");
             });
         }
 
-        await EndRaid(ruleUid);
-    }
-
-    [Test]
-    public async Task SwitchingOnFromAfarUndoesBothSwitchesAndSwitchingOffOnlyTheGenerators()
-    {
-        var probe = Server.System<KsRaidPowerProbeSystem>();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-        var raidMapUid = await WaitForRaid(ruleUid);
-        var powerSystem = Server.System<KsRaidPowerSystem>();
-        var switchSystem = Server.System<KsPowerSwitchSystem>();
-        var power = SComp<KsRaidPowerComponent>(raidMapUid);
+        await SwitchFromAfar(false, "off from afar");
+        await SwitchFromAfar(true, "back on from afar");
 
         // The injector off by hand: the generator is untouched, and the bus is dead.
-        await Server.WaitPost(() =>
-        {
-            switchSystem.SetOn(power.Injector!.Value, false);
-        });
+        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(power.Injector!.Value, false));
         await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitPost(() => probe.Records.Clear());
+        Assert.That(IsSwitchedOn(power.Generator!.Value), Is.True, "precondition: the generator is still on");
         Assert.That(powerSystem.IsPowered(raidMapUid), Is.False, "precondition: the injector's switch is the bus's");
-
-        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, true), Is.True));
-        await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.True);
-            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching on from afar should undo the injector's switch too");
-            Assert.That(powerSystem.IsPowered(raidMapUid), Is.True);
-            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (true, KsRaidPowerChangeCause.Remote) }));
-            probe.Records.Clear();
-        });
-
-        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, false), Is.True));
-        await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.False);
-            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching off from afar is the generator's alone");
-            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (false, KsRaidPowerChangeCause.Remote) }));
-        });
+        await SwitchFromAfar(true, "on from afar after the injector was switched off by hand");
 
         await EndRaid(ruleUid);
     }

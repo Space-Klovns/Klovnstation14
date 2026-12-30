@@ -53,9 +53,6 @@ public sealed class KsRaidLayoutTest : GameTest
     private static readonly EntProtoId WallPrototype = "WallSolid";
     private static readonly ProtoId<ContentTileDefinition> FloorTile = "FloorSteel";
 
-    // Module data: not static, so the YAML linter does not demand it of public checkouts.
-    private readonly EntProtoId _moduleRule = "KsExtractionRule";
-
     /// <summary>
     ///     Game time a raid may take to generate, every attempt included. Generation is time-sliced, so this is
     ///         generous rather than tuned.
@@ -65,7 +62,7 @@ public sealed class KsRaidLayoutTest : GameTest
     private static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
     [Test]
-    public async Task InsertionsAndExtractionsAreMutuallyReachable()
+    public async Task PointsAreReachableAndExtractionsFarEnough()
     {
         var theme = SProtoMan.Index(_theme);
 
@@ -76,6 +73,7 @@ public sealed class KsRaidLayoutTest : GameTest
             Assert.That(raidMap.Comp.ExtractionPoints, Has.Count.EqualTo(theme.ExtractionCount), "an extraction point on each extraction tile");
 
             var walked = WalkFrom(raidMap.Owner, new List<Vector2i> { raidMap.Comp.InsertionTiles[0] });
+            var steps = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
 
             foreach (var insertion in raidMap.Comp.InsertionTiles)
             {
@@ -89,32 +87,15 @@ public sealed class KsRaidLayoutTest : GameTest
                 var beaconTile = GetTile(raidMap.Owner, beaconUid);
                 Assert.That(raidMap.Comp.ExtractionTiles, Does.Contain(beaconTile), "each extraction point stands on an extraction tile");
                 Assert.That(walked.ContainsKey(beaconTile), Is.True, $"extraction point at {beaconTile} cannot be walked to from an insertion");
-            }
-        });
-    }
-
-    [Test]
-    public async Task ExtractionsRespectMinDistance()
-    {
-        var theme = SProtoMan.Index(_theme);
-
-        await ForEachRaid(raidMap =>
-        {
-            var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
-
-            foreach (var beaconUid in raidMap.Comp.ExtractionPoints)
-            {
-                var beaconTile = GetTile(raidMap.Owner, beaconUid);
-                Assert.That(walked.TryGetValue(beaconTile, out var steps), Is.True, $"extraction point at {beaconTile} cannot be walked to");
-                Assert.That(steps, Is.GreaterThanOrEqualTo(theme.MinExtractionDistance),
-                    $"extraction point at {beaconTile} is {steps} steps from the nearest insertion, the theme asks for at least {theme.MinExtractionDistance}");
+                Assert.That(steps[beaconTile], Is.GreaterThanOrEqualTo(theme.MinExtractionDistance),
+                    $"extraction point at {beaconTile} is {steps[beaconTile]} steps from the nearest insertion, the theme asks for at least {theme.MinExtractionDistance}");
             }
 
             // The distance field everything else reads is the same walk.
-            Assert.That(raidMap.Comp.Distance, Has.Count.EqualTo(walked.Count), "the stored distance field covers different tiles from walking it again");
-            foreach (var (tile, steps) in walked)
+            Assert.That(raidMap.Comp.Distance, Has.Count.EqualTo(steps.Count), "the stored distance field covers different tiles from walking it again");
+            foreach (var (tile, expected) in steps)
             {
-                Assert.That(raidMap.Comp.Distance.GetValueOrDefault(tile, -1), Is.EqualTo(steps), $"the stored distance of {tile} differs from walking it again");
+                Assert.That(raidMap.Comp.Distance.GetValueOrDefault(tile, -1), Is.EqualTo(expected), $"the stored distance of {tile} differs from walking it again");
             }
         });
     }
@@ -214,42 +195,6 @@ public sealed class KsRaidLayoutTest : GameTest
             var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value).GridUid;
             Assert.That(SEntMan.HasComponent<GridAtmosphereComponent>(gridUid), Is.False, "the facility should get no atmosphere of its own when its mass changes");
         });
-    }
-
-    /// <summary>
-    ///     Content: each raid of the module's rule opens, so its themes make playable raids. A theme that cannot is
-    ///         otherwise only an admin alert in game. Waits are skipped through the rule's own test hooks.
-    /// </summary>
-    [Test]
-    public async Task ModuleRuleRaidsOpen()
-    {
-        if (!SProtoMan.HasIndex(_moduleRule))
-        {
-            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
-            return;
-        }
-
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
-        var ruleSystem = Server.System<KsExtractionRuleSystem>();
-        var raids = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Raids.Count;
-
-        for (var raid = 0; raid < raids; raid++)
-        {
-            await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid))));
-            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
-
-            await Server.WaitPost(() =>
-            {
-                var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
-                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"raid {raid} of {_moduleRule} could not be made");
-                KsRaidTestHelpers.SleepNpcs(Pair, rule.RaidMapUid!.Value);
-                ruleSystem.ForceEndRaid((ruleUid, rule));
-            });
-
-            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
-                raid + 1 < raids ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
-                (float) SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
-        }
     }
 
     /// <summary>

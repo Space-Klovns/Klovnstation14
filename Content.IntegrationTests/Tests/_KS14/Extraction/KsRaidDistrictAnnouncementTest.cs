@@ -169,54 +169,47 @@ public sealed partial class KsRaidDistrictAnnouncementTest : GameTest
         await Pair.RunTicksSync(SettleTicks);
     }
 
+    /// <summary>
+    ///     The core's relay and the plant's generator are not a district's doing, though every sector goes with the
+    ///         latter; a sector's own relay is, heard last on the same raid, so silence before it was the system's.
+    /// </summary>
     [Test]
-    public async Task ASectorLosingAndRegainingPowerIsAnnounced()
+    public async Task OnlyASectorsOwnPowerIsADistrictAnnouncement()
     {
         var (raidMapUid, strip) = await EnterRaid();
-
-        await SwitchRelay(raidMapUid, strip, on: false);
-        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { DistrictLost })));
-
-        await SwitchRelay(raidMapUid, strip, on: true);
-        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { DistrictLost, DistrictRestored })));
-    }
-
-    [Test]
-    public async Task TheCoreAloneIsNotADistrictAnnouncement()
-    {
-        var (raidMapUid, _) = await EnterRaid();
         var generator = SComp<KsRaidPowerComponent>(raidMapUid).Generator!.Value;
-        var coreStrip = SComp<KsRaidPowerGridComponent>(raidMapUid).Strips[KsRaidDistricts.Core];
+        var strips = SComp<KsRaidPowerGridComponent>(raidMapUid).Strips;
+        var sectorStrips = strips.Values.Where(other => other.District >= 0).ToList();
 
-        // The generator by hand, and the core's own relay by hand: both are the core's, which has announcements of its own.
+        // The core's own relay by hand, which has announcements of its own.
         foreach (var on in new[] { false, true })
         {
-            await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(generator, on));
-            await Pair.RunTicksSync(SettleTicks);
-            await SwitchRelay(raidMapUid, coreStrip, on);
+            await SwitchRelay(raidMapUid, strips[KsRaidDistricts.Core], on);
+            Assert.That(IsLive(raidMapUid, strips[KsRaidDistricts.Core]), Is.EqualTo(on), $"precondition: the core's bus follows its relay {(on ? "on" : "off")}");
+            await AssertNoDistrictHeard($"the core's relay switched {(on ? "on" : "off")}");
         }
-
-        await Client.WaitAssertion(() => Assert.That(Heard, Does.Not.Contain(DistrictLost).And.Not.Contain(DistrictRestored), "the core's change is not a district's"));
-    }
-
-    [Test]
-    public async Task ThePlantGoingDownAndUpAddsNoDistrictAnnouncements()
-    {
-        var (raidMapUid, _) = await EnterRaid();
-        var generator = SComp<KsRaidPowerComponent>(raidMapUid).Generator!.Value;
-        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-        var sectorStrips = gridComponent.Strips.Values.Where(strip => strip.District >= 0).ToList();
 
         // The districts' power comes down the trunk from the plant, so they follow it, with the chain's lag.
         foreach (var on in new[] { false, true })
         {
             await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(generator, on));
-            await WaitUntil(() => sectorStrips.All(strip => IsLive(raidMapUid, strip) == on));
+            await WaitUntil(() => sectorStrips.All(other => IsLive(raidMapUid, other) == on));
             await Pair.RunTicksSync(SettleTicks);
-            Assert.That(sectorStrips.All(strip => IsLive(raidMapUid, strip) == on), Is.True, $"precondition: the districts follow the plant {(on ? "up" : "down")}");
+            Assert.That(sectorStrips.All(other => IsLive(raidMapUid, other) == on), Is.True, $"precondition: the districts follow the plant {(on ? "up" : "down")}");
+            await AssertNoDistrictHeard($"the plant switched {(on ? "on" : "off")}");
         }
 
-        await Client.WaitAssertion(() => Assert.That(Heard, Does.Not.Contain(DistrictLost).And.Not.Contain(DistrictRestored), "only the plant's own announcements"));
+        await Client.WaitPost(() => Probe.Records.Clear());
+        await SwitchRelay(raidMapUid, strip, on: false);
+        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { DistrictLost }), "a sector's relay switched off"));
+
+        await SwitchRelay(raidMapUid, strip, on: true);
+        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { DistrictLost, DistrictRestored }), "a sector's relay switched back on"));
+    }
+
+    private Task AssertNoDistrictHeard(string what)
+    {
+        return Client.WaitAssertion(() => Assert.That(Heard, Does.Not.Contain(DistrictLost).And.Not.Contain(DistrictRestored), $"{what} is not a district's announcement"));
     }
 
     [Test]

@@ -98,104 +98,103 @@ public sealed partial class KsRaidOwnershipTest : GameTest
         SEntMan.System<MobStateSystem>().ChangeMobState(mobUid, MobState.Dead);
     }
 
+    /// <summary>
+    ///     The routes by which a player's next body could take what its earlier one had, each on three fresh bodies: a
+    ///         refusal must not be the doing of an earlier step's stamp.
+    /// </summary>
     [Test]
-    public async Task SameUserCannotUnequipOldBody()
+    public async Task NextBodyIsRefusedWhatTheOldOneHad()
     {
         await SpawnBodies();
-        await Server.WaitAssertion(() =>
-        {
-            var inventory = SEntMan.System<InventorySystem>();
-            var item = SSpawnAtPosition(_itemPrototype, At(_a1));
-            Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true));
-            Kill(_a1);
+        await Server.WaitAssertion(AssertCannotUnequipOldBody);
 
-            Assert.That(inventory.CanUnequip(_a2, _a1, JumpsuitSlot, out var reason), Is.False,
-                "The same player's new body could take its old body's clothes.");
-            Assert.That(reason, Is.EqualTo(SEntMan.GetComponent<KsRaidBodyComponent>(_a1).RefuseStripText.Id));
-            Assert.That(inventory.CanUnequip(_b, _a1, JumpsuitSlot, out reason), Is.True,
-                "Another player was refused too: " + reason);
-        });
+        await SpawnBodies();
+        await Server.WaitAssertion(AssertCannotPickUpOldBodysDrop);
+
+        await SpawnBodies();
+        await Server.WaitAssertion(AssertWornThenRemovedItemIsRefused);
+
+        await SpawnBodies(assignOwners: false);
+        await Server.WaitAssertion(AssertItemWornAtDeathIsRefused);
+
+        await SpawnBodies();
+        await Server.WaitAssertion(AssertOwnDropInSameLifeAllowed);
+    }
+
+    private void AssertCannotUnequipOldBody()
+    {
+        var inventory = SEntMan.System<InventorySystem>();
+        var item = SSpawnAtPosition(_itemPrototype, At(_a1));
+        Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true), "Setup: the first body could not wear the item.");
+        Kill(_a1);
+
+        Assert.That(inventory.CanUnequip(_a2, _a1, JumpsuitSlot, out var reason), Is.False,
+            "The same player's new body could take its old body's clothes.");
+        Assert.That(reason, Is.EqualTo(SEntMan.GetComponent<KsRaidBodyComponent>(_a1).RefuseStripText.Id),
+            "The refusal gave another reason than the body's own text.");
+        Assert.That(inventory.CanUnequip(_b, _a1, JumpsuitSlot, out reason), Is.True,
+            "Another player was refused too: " + reason);
     }
 
     private EntityCoordinates At(EntityUid mobUid) => SEntMan.GetComponent<TransformComponent>(mobUid).Coordinates;
 
-    [Test]
-    public async Task SameUserCannotPickUpOldBodysDrop()
+    private void AssertCannotPickUpOldBodysDrop()
     {
-        await SpawnBodies();
-        await Server.WaitAssertion(() =>
-        {
-            var hands = SEntMan.System<SharedHandsSystem>();
-            var blocker = SEntMan.System<ActionBlockerSystem>();
-            var item = SSpawnAtPosition(_itemPrototype, At(_a1));
-            Assert.That(hands.TryPickup(_a1, item), "The setup body couldn't pick the item up.");
-            Assert.That(hands.TryDrop(_a1, item, checkActionBlocker: false));
-            Kill(_a1);
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var blocker = SEntMan.System<ActionBlockerSystem>();
+        var item = SSpawnAtPosition(_itemPrototype, At(_a1));
+        Assert.That(hands.TryPickup(_a1, item), "The setup body couldn't pick the item up.");
+        Assert.That(hands.TryDrop(_a1, item, checkActionBlocker: false), "The setup body couldn't drop the item.");
+        Kill(_a1);
 
-            // Each route is asked on its own, as another system that also refuses would hide a missing handler.
-            Assert.That(blocker.CanPickup(_a2, item), Is.False, "The pickup attempt let the old body's item through.");
-            Assert.That(hands.TryPickup(_a2, item, checkActionBlocker: false), Is.False,
-                "The hand container took the old body's item.");
-            Assert.That(hands.IsHolding(_a2, item), Is.False);
+        // Each route is asked on its own, as another system that also refuses would hide a missing handler.
+        Assert.That(blocker.CanPickup(_a2, item), Is.False, "The pickup attempt let the old body's item through.");
+        Assert.That(hands.TryPickup(_a2, item, checkActionBlocker: false), Is.False,
+            "The hand container took the old body's item.");
+        Assert.That(hands.IsHolding(_a2, item), Is.False, "The new body ended up holding the old body's item.");
 
-            Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
-        });
+        Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
     }
 
     /// <summary>
     ///     Worn, then taken off while its wearer is alive: only the stamp from wearing it remembers.
     /// </summary>
-    [Test]
-    public async Task WornThenRemovedItemIsRefused()
+    private void AssertWornThenRemovedItemIsRefused()
     {
-        await SpawnBodies();
-        await Server.WaitAssertion(() =>
-        {
-            var inventory = SEntMan.System<InventorySystem>();
-            var hands = SEntMan.System<SharedHandsSystem>();
-            var item = SSpawnAtPosition(_itemPrototype, At(_a1));
-            Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true));
-            Assert.That(inventory.TryUnequip(_a1, JumpsuitSlot, silent: true, force: true));
+        var inventory = SEntMan.System<InventorySystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var item = SSpawnAtPosition(_itemPrototype, At(_a1));
+        Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true), "Setup: the first body could not wear the item.");
+        Assert.That(inventory.TryUnequip(_a1, JumpsuitSlot, silent: true, force: true), "Setup: the first body could not take the item off.");
 
-            Assert.That(hands.TryPickup(_a2, item), Is.False, "The new body took what the old one wore.");
-            Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
-        });
+        Assert.That(hands.TryPickup(_a2, item), Is.False, "The new body took what the old one wore.");
+        Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
     }
 
     /// <summary>
     ///     Worn from before the body was given to the player, then the body dies: only the stamp made at death remembers.
     /// </summary>
-    [Test]
-    public async Task ItemWornAtDeathIsRefused()
+    private void AssertItemWornAtDeathIsRefused()
     {
-        await SpawnBodies(assignOwners: false);
-        await Server.WaitAssertion(() =>
-        {
-            var inventory = SEntMan.System<InventorySystem>();
-            var hands = SEntMan.System<SharedHandsSystem>();
-            var item = SSpawnAtPosition(_itemPrototype, At(_a1));
-            Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true));
-            AssignOwners();
-            Kill(_a1);
-            Assert.That(inventory.TryUnequip(_b, _a1, JumpsuitSlot, silent: true, force: true));
+        var inventory = SEntMan.System<InventorySystem>();
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var item = SSpawnAtPosition(_itemPrototype, At(_a1));
+        Assert.That(inventory.TryEquip(_a1, item, JumpsuitSlot, silent: true, force: true), "Setup: the first body could not wear the item.");
+        AssignOwners();
+        Kill(_a1);
+        Assert.That(inventory.TryUnequip(_b, _a1, JumpsuitSlot, silent: true, force: true), "Setup: the item could not be taken off the dead body.");
 
-            Assert.That(hands.TryPickup(_a2, item), Is.False, "The new body took what the old one died wearing.");
-            Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
-        });
+        Assert.That(hands.TryPickup(_a2, item), Is.False, "The new body took what the old one died wearing.");
+        Assert.That(hands.TryPickup(_b, item), "Another player was refused.");
     }
 
-    [Test]
-    public async Task OwnDropInSameLifeAllowed()
+    private void AssertOwnDropInSameLifeAllowed()
     {
-        await SpawnBodies();
-        await Server.WaitAssertion(() =>
-        {
-            var hands = SEntMan.System<SharedHandsSystem>();
-            var item = SSpawnAtPosition(_itemPrototype, At(_a2));
-            Assert.That(hands.TryPickup(_a2, item));
-            Assert.That(hands.TryDrop(_a2, item, checkActionBlocker: false));
-            Assert.That(hands.TryPickup(_a2, item), "A body was refused its own item.");
-        });
+        var hands = SEntMan.System<SharedHandsSystem>();
+        var item = SSpawnAtPosition(_itemPrototype, At(_a2));
+        Assert.That(hands.TryPickup(_a2, item), "The setup body couldn't pick its own item up.");
+        Assert.That(hands.TryDrop(_a2, item, checkActionBlocker: false), "The setup body couldn't drop its own item.");
+        Assert.That(hands.TryPickup(_a2, item), "A body was refused its own item.");
     }
 
     [Test]

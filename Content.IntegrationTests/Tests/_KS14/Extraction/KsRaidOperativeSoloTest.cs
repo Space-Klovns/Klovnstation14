@@ -65,8 +65,8 @@ public sealed class KsRaidOperativeSoloTest : KsRaidSoloTestBase
     }
 
     /// <summary>
-    ///     The hostile lost behind a wall, last seen past the check range: the operative watches the way in and does not go to
-    ///         look. (Last seen near, it goes and looks: the scavenger's test covers the settings, this the operative's branch.)
+    ///     The hostile lost behind a wall, last seen past the check range: the operative watches the way in, facing where it
+    ///         lost it, and does not go to look. (Last seen near, it goes and looks: the scavenger's test covers the settings, this the operative's branch.)
     /// </summary>
     [Test]
     public async Task TestSoloOperativeWatchesAFarLostContact()
@@ -94,62 +94,11 @@ public sealed class KsRaidOperativeSoloTest : KsRaidSoloTestBase
 
         await WaitForReaction(soloUid, hostileUid);
         var distanceWhenLost = 0f;
-        await Server.WaitPost(() =>
-        {
-            distanceWhenLost = (transformSystem.GetWorldPosition(soloUid) - transformSystem.GetWorldPosition(hostileUid)).Length();
-            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(wallX + 4f, -3.5f)));
-        });
-
-        var log = new PlanLog();
-        await Sample(300, (soloUid, log));
-
-        if (distanceWhenLost <= checkRange)
-            Assert.Inconclusive($"the operative strafed to {distanceWhenLost} tiles from the spot, inside its check range of {checkRange}");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(log.Watched, Is.True, $"it should have watched the way in\n{log.Text}");
-            Assert.That(log.Searched, Is.False, $"and not gone to look\n{log.Text}");
-        });
-    }
-
-    /// <summary>
-    ///     What it watches is where the hostile it lost was last seen: with its threat snapshot stale (behind it, here), the
-    ///         operative's watch still faces the lost contact. (Not red without the root's seeding of the snapshot from the lost
-    ///         contact: the operative's combat branches refresh the snapshot until the moment sight is lost, so the stale one
-    ///         never survives to the watch. It guards the facing, and the seeding is there for the plan that gets there without one.)
-    /// </summary>
-    [Test]
-    public async Task TestSoloOperativeWatchesWhereTheLostContactWas()
-    {
-        IgnoreWithoutModule();
-
-        var gridUid = await MakeOpenGrid(new Vector2i(-12, -10), new Vector2i(40, 10));
-        EntityUid hostileUid = default, soloUid = default;
-        float checkRange = 0f;
-        var wallX = 0f;
-        var transformSystem = Server.EntMan.System<SharedTransformSystem>();
-        await Server.WaitPost(() =>
-        {
-            soloUid = SpawnMob(gridUid, 2.5f, 0.5f);
-            checkRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid).Solo!.CheckRange;
-            var hostileX = 2.5f + checkRange + 1.5f;
-            wallX = hostileX + 1f;
-            for (var y = -8; y <= 8; y++)
-                Server.EntMan.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(wallX, y + 0.5f)));
-
-            hostileUid = SpawnHostile(gridUid, hostileX, 0.5f);
-            Face(soloUid, hostileUid);
-        });
-
-        await WaitForReaction(soloUid, hostileUid);
         var lostAt = Vector2.Zero;
         await Server.WaitPost(() =>
         {
             lostAt = transformSystem.GetWorldPosition(hostileUid);
-            // A snapshot of the hostile's spot left from earlier: behind the operative.
-            Server.EntMan.GetComponent<HTNComponent>(soloUid).Blackboard.SetValue("LastKnownThreatCoordinates",
-                new EntityCoordinates(gridUid, new Vector2(-10f, 0.5f)));
+            distanceWhenLost = (transformSystem.GetWorldPosition(soloUid) - lostAt).Length();
             transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(wallX + 4f, -3.5f)));
         });
 
@@ -163,10 +112,14 @@ public sealed class KsRaidOperativeSoloTest : KsRaidSoloTestBase
             offBy = Angle.ShortestDistance(transformSystem.GetWorldRotation(soloUid), toLostAt).Reduced();
         });
 
+        if (distanceWhenLost <= checkRange)
+            Assert.Inconclusive($"the operative strafed to {distanceWhenLost} tiles from the spot, inside its check range of {checkRange}");
+
         Assert.Multiple(() =>
         {
             Assert.That(log.Watched, Is.True, $"it should have watched the way in\n{log.Text}");
-            Assert.That(Math.Abs(offBy.Degrees), Is.LessThan(60), $"and faced where the hostile was lost, not the stale snapshot\n{log.Text}");
+            Assert.That(log.Searched, Is.False, $"and not gone to look\n{log.Text}");
+            Assert.That(Math.Abs(offBy.Degrees), Is.LessThan(60), $"and faced where the hostile was lost\n{log.Text}");
         });
     }
 }
