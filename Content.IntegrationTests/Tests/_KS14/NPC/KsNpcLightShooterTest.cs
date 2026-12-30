@@ -32,7 +32,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcLightShooterTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { ServerLightTree = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Shooter = "KsLightShooterTestShooter";
     private const string Plain = "KsLightShooterTestPlain";

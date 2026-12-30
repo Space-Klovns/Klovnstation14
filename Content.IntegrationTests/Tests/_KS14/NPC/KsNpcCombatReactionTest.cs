@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Squad;
 using Content.Server._KS14.NPC.Squad;
@@ -28,6 +29,8 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 public sealed class KsNpcCombatReactionTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
+
+    public static PoolSettings NoLightTree => new() { Connected = false, ServerLightTree = false };
 
     private const string SingleGun = "KsCombatReactionTestSingleGun";
     private const string PelletGun = "KsCombatReactionTestPelletGun";
@@ -402,11 +405,12 @@ public sealed class KsNpcCombatReactionTest : GameTest
     }
 
     /// <summary>
-    ///     Light detection switched on without a server light tree - the ordinary test server has none - does not
+    ///     Light detection switched on without a server light tree does not
     ///         hide anyone: every target counts as lit. Nor does turning the light tree cvar on mid-round: that builds no
     ///         tree, being only read at startup, so light detection must not believe there is one.
     /// </summary>
     [Test]
+    [PairConfig(nameof(NoLightTree))]
     public async Task TestLightDetectionWithoutLightTreeTreatsTargetsAsLit()
     {
         await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Content.Shared._KS14.CCVar.KsCCVars.NpcLightDetection, true);

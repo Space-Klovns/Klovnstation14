@@ -40,7 +40,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestFixture]
 public sealed class KsRaidCorridorLightTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true, ServerLightTree = true };
+    public override PoolSettings PoolSettings => new() { Connected = false, DummyTicker = false, Dirty = true };
 
     [TestPrototypes]
     private const string Prototypes = @"

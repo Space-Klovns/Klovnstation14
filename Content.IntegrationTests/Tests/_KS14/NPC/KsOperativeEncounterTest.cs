@@ -23,8 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 [TestFixture]
 public sealed class KsOperativeEncounterTest : GameTest
 {
-    // A light tree, for the tests in the dark: light levels need one, which the server only builds if told to at startup.
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, ServerLightTree = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private readonly ProtoId<HTNCompoundPrototype> _operativeRoot = "KsOperativeCombatCompound";
 

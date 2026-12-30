@@ -72,7 +72,6 @@ public static class KsRoundBenchmark
                 InLobby = options.Scenario == "round",
                 DummyTicker = options.Scenario != "round",
                 AdminLogsEnabled = true,
-                ServerLightTree = true, // The KS14 preset has it on.
                 Dirty = true,
                 Destructive = true,
             },
