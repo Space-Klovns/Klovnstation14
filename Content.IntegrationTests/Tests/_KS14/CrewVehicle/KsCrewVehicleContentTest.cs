@@ -128,7 +128,7 @@ public sealed class KsCrewVehicleContentTest : GameTest
         var testMap = await Pair.CreateTestMap();
         var interiors = new Dictionary<EntProtoId, EntityUid>();
         var mapsBefore = 0;
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             var tileDefinition = SProtoMan.Index(InteriorFloor);
             Assert.That(tileDefinition.Indestructible, Is.True, "the interior floor can't be broken");

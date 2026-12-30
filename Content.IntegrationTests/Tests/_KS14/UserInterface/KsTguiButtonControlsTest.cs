@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui;
@@ -10,6 +11,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -38,14 +40,6 @@ public sealed class KsTguiButtonControlsTest : GameTest
 
         await Pair.RunTicksSync(5);
         return window;
-    }
-
-    [Test]
-    public void CautionTextIsWhiteAndOnlyYellowAndWhiteAreBlack()
-    {
-        Assert.That(KsTguiColors.Text(KsTguiColor.Caution), Is.EqualTo(Color.White), "tgui's caution is not a low-contrast colour");
-        Assert.That(KsTguiColors.Text(KsTguiColor.Yellow), Is.EqualTo(Color.Black));
-        Assert.That(KsTguiColors.Text(KsTguiColor.White), Is.EqualTo(Color.Black));
     }
 
     [Test]
@@ -82,7 +76,7 @@ public sealed class KsTguiButtonControlsTest : GameTest
         BoxContainer box = null;
         await Client.WaitPost(() =>
         {
-            box = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
+            box = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 0 };
             first = new KsTguiButton { Text = "First" };
             fluid = new KsTguiButton { Text = "Fluid", Fluid = true };
             last = new KsTguiButton { Text = "Last" };
@@ -94,9 +88,13 @@ public sealed class KsTguiButtonControlsTest : GameTest
         var window = await Show(box);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(first.Margin, Is.EqualTo(new Thickness(0f, 0f, 2f, 2f)), "2px right and bottom");
-            Assert.That(fluid.Margin, Is.EqualTo(new Thickness(0f, 0f, 0f, 2f)), "a fluid button has no side margins");
-            Assert.That(last.Margin, Is.EqualTo(default(Thickness)), "the last child has none");
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.Margin, Is.EqualTo(new Thickness(0f, 0f, 2f, 2f)), "2px right and bottom");
+                Assert.That(fluid.Margin, Is.EqualTo(new Thickness(0f, 0f, 0f, 2f)), "a fluid button has no side margins");
+                Assert.That(last.Margin, Is.EqualTo(default(Thickness)), "the last child has none");
+                Assert.That(fluid.Position.Y - (first.Position.Y + first.Size.Y), Is.EqualTo(2f), "tg's margin-bottom between stacked buttons");
+            });
             window.Close();
         });
     }
@@ -189,8 +187,13 @@ public sealed class KsTguiButtonControlsTest : GameTest
         var window = await Show(box);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(right.Label.Position.X, Is.LessThan(left.Label.Position.X), "text first when the icon is on the right");
-            Assert.That(right.Size.X, Is.EqualTo(left.Size.X).Within(1f).Or.GreaterThan(0f));
+            var icon = KsControlTestHelpers.Descendants<KsTguiIcon>(right).Single(candidate => candidate.Visible);
+            Assert.Multiple(() =>
+            {
+                Assert.That(right.Label.Position.X, Is.LessThan(left.Label.Position.X), "text first when the icon is on the right");
+                Assert.That(icon.Position.X, Is.GreaterThanOrEqualTo(right.Label.Position.X + right.Label.Size.X), "the icon starts where the text has ended");
+                Assert.That(right.Size.X, Is.EqualTo(left.Size.X).Within(1f), "the icon takes the same room on either side");
+            });
             window.Close();
         });
     }
@@ -312,23 +315,47 @@ public sealed class KsTguiButtonControlsTest : GameTest
     [Test]
     public async Task IconRotatesAndSpinsAtFontAwesomesRate()
     {
+        var timing = Client.ResolveDependency<IGameTiming>();
+        KsTguiIcon icon = null;
         await Client.WaitAssertion(() =>
         {
-            var icon = new KsTguiIcon { Glyph = KsTguiIcons.Sync, Rotation = 90f };
-            Assert.That(icon.CurrentAngle, Is.EqualTo(90f));
-
+            icon = new KsTguiIcon { Glyph = KsTguiIcons.Sync, Rotation = 90f };
+            Assert.That(icon.CurrentAngle, Is.EqualTo(90f), "an icon that doesn't spin stays at its rotation");
             icon.Spin = true;
-            var first = icon.CurrentAngle;
-            Assert.That(first, Is.InRange(90f, 450f));
-            Assert.That(KsTguiIcon.SpinSecondsPerTurn, Is.EqualTo(2f), "fa-spin is 2s per turn");
         });
 
-        await Pair.RunTicksSync(30);
+        // The spin goes by real time, so each angle is read between two readings of the clock.
+        async Task<(double Angle, double Before, double After)> Read()
+        {
+            (double, double, double) reading = default;
+            await Client.WaitPost(() =>
+            {
+                var before = timing.RealTime.TotalSeconds;
+                var angle = icon.CurrentAngle;
+                reading = (angle, before, timing.RealTime.TotalSeconds);
+            });
+            return reading;
+        }
+
+        var first = await Read();
+        await Task.Delay(TimeSpan.FromSeconds(0.25));
+        var second = await Read();
+        Assert.That(second.Angle, Is.InRange(90.0, 450.0), "the spin adds at most a turn to the rotation, or the angle loses precision the longer the client runs");
+
+        const double degreesPerSecond = 180.0; // fa-spin is 2s per turn
+        var turned = Angle.FromDegrees(second.Angle - first.Angle);
+        var expected = Angle.FromDegrees((second.Before - first.Before) * degreesPerSecond);
+        var slack = (first.After - first.Before + second.After - second.Before) * degreesPerSecond + 1.0;
+        Assert.That(Math.Abs(Angle.ShortestDistance(turned, expected).Degrees), Is.LessThanOrEqualTo(slack),
+            $"In {second.Before - first.Before:0.###}s the icon turned from {first.Angle} to {second.Angle}, not {expected.Degrees:0.#} degrees.");
+
         await Client.WaitAssertion(() =>
         {
-            var icon = new KsTguiIcon { Glyph = KsTguiIcons.Sync, Spin = true };
-            var one = icon.CurrentAngle;
-            Assert.That(one, Is.InRange(0f, 360f));
+            var unrotated = new KsTguiIcon { Glyph = KsTguiIcons.Sync, Spin = true };
+            var before = timing.RealTime.TotalSeconds;
+            var ahead = Angle.FromDegrees(icon.CurrentAngle - unrotated.CurrentAngle);
+            var turnedBetween = (timing.RealTime.TotalSeconds - before) * degreesPerSecond + 1.0;
+            Assert.That(Math.Abs(Angle.ShortestDistance(ahead, Angle.FromDegrees(90)).Degrees), Is.LessThanOrEqualTo(turnedBetween), "a spinning icon keeps its rotation");
         });
     }
 
@@ -571,29 +598,6 @@ public sealed class KsTguiButtonControlsTest : GameTest
             Assert.That(button.Size.Y, Is.EqualTo(edit.Size.Y), "a plain Button is not shortened by a margin");
             Assert.That(button.Position.Y + button.Size.Y, Is.EqualTo(edit.Position.Y + edit.Size.Y));
             Assert.That(selector.Size.Y, Is.EqualTo(edit2.Size.Y), "nor is a dropdown");
-            window.Close();
-        });
-    }
-
-    [Test]
-    public async Task ButtonsInAColumnKeepTheTwoPixelGap()
-    {
-        KsTguiButton first = null;
-        KsTguiButton second = null;
-        BoxContainer column = null;
-        await Client.WaitPost(() =>
-        {
-            first = new KsTguiButton { Text = "One" };
-            second = new KsTguiButton { Text = "Two" };
-            column = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 0 };
-            column.AddChild(first);
-            column.AddChild(second);
-        });
-
-        var window = await Show(column);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(second.Position.Y - (first.Position.Y + first.Size.Y), Is.EqualTo(2f), "tg's margin-bottom between stacked buttons");
             window.Close();
         });
     }

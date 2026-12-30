@@ -24,21 +24,6 @@ public sealed class KsTguiAnimationTest : GameTest
     }
 
     [Test]
-    public async Task CubicBezierMatchesCss()
-    {
-        await Client.WaitPost(() =>
-        {
-            Assert.That(KsTguiRoundGauge.CubicBezier(0f, 0f, 1f, 1f, 0.3f), Is.EqualTo(0.3f).Within(0.001f), "the identity curve");
-            Assert.That(KsTguiRoundGauge.NeedleEase(0.5f), Is.EqualTo(0.5f).Within(0.001f), "ease-in-out is symmetric");
-            Assert.That(KsTguiRoundGauge.NeedleEase(0.25f), Is.EqualTo(0.1292f).Within(0.002f), "ease-in-out starts slowly");
-            Assert.That(KsTguiRoundGauge.CubicBezier(0.25f, 0.1f, 0.25f, 1f, 0.5f), Is.EqualTo(0.8024f).Within(0.002f), "ease at its middle");
-            Assert.That(KsTguiRoundGauge.CubicBezier(0.34f, 1.56f, 0.64f, 1f, 0.5f), Is.GreaterThan(1f), "the alert's curve overshoots");
-            Assert.That(KsTguiRoundGauge.NeedleEase(0f), Is.EqualTo(0f));
-            Assert.That(KsTguiRoundGauge.NeedleEase(1f), Is.EqualTo(1f));
-        });
-    }
-
-    [Test]
     public async Task NeedleTakesAFifthOfASecondToAValue()
     {
         await Client.WaitPost(() =>

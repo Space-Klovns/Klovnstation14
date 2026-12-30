@@ -124,19 +124,9 @@ public sealed class KsTguiInputsTest : GameTest
             Assert.That(changes, Is.EqualTo(new[] { 60f }));
             Assert.That(slider.Value, Is.EqualTo(60f));
             Assert.That(slider.IsEditing, Is.False, "A drag does not start typing.");
-        });
-    }
 
-    /// <summary>
-    ///     Without a <c>stepPixelSize</c> the bar's own width is the whole range.
-    /// </summary>
-    [Test]
-    public async Task SliderDefaultStepPixelSizeIsItsWidthOverTheSteps()
-    {
-        var changes = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var slider = MakeSlider(changes);
+            // Without a stepPixelSize the bar's own width is the whole range.
+            slider = MakeSlider(changes);
             slider.StepPixelSize = null;
             Layout(slider, 200f, 20f);
 
@@ -418,7 +408,7 @@ public sealed class KsTguiInputsTest : GameTest
     ///     Text ends at the right padding, whatever its length, and the caret positions the engine reports are the ones the
     ///         text is drawn at: a click on a letter's left edge puts the caret before it.
     /// </summary>
-    private static void AssertRightAligned(KsTguiRightAlignedLineEdit edit, float padding)
+    private static void AssertRightAligned(KsTguiRightAlignedLineEdit edit, float padding, string what)
     {
         // Select-all-on-focus swallows clicks made on the frame the box took the keyboard, which these boxes did in the test.
         edit.SelectAllOnFocus = false;
@@ -429,86 +419,113 @@ public sealed class KsTguiInputsTest : GameTest
             edit.SetText(text, invokeEvent: true);
 
             var end = edit.GetOffsetAtIndex(text.Length);
-            Assert.That(end, Is.EqualTo(edit.Size.X - padding - 1f).Within(0.01f), $"'{text}' ends at the right padding.");
+            Assert.That(end, Is.EqualTo(edit.Size.X - padding - 1f).Within(0.01f), $"'{text}' in {what} ends at the right padding.");
 
             for (var index = 0; index < text.Length; index++)
             {
                 ClickAt(edit, edit.GetOffsetAtIndex(index) + 0.1f, ++clicks);
-                Assert.That(edit.CursorPosition, Is.EqualTo(index), $"A click at the left of '{text}'[{index}] puts the caret there (x {edit.GetOffsetAtIndex(index)}, size {edit.Size}, scale {edit.UIScale}, margin {edit.TextLeftMargin}, offsets {string.Join(',', System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, text.Length + 1), i => edit.GetOffsetAtIndex(i)))}).");
+                Assert.That(edit.CursorPosition, Is.EqualTo(index), $"A click at the left of '{text}'[{index}] in {what} puts the caret there (x {edit.GetOffsetAtIndex(index)}, size {edit.Size}, scale {edit.UIScale}, margin {edit.TextLeftMargin}, offsets {string.Join(',', System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, text.Length + 1), i => edit.GetOffsetAtIndex(i)))}).");
             }
 
             ClickAt(edit, end + 0.1f, ++clicks);
-            Assert.That(edit.CursorPosition, Is.EqualTo(text.Length), "A click past the end puts the caret at the end.");
+            Assert.That(edit.CursorPosition, Is.EqualTo(text.Length), $"A click past the end of '{text}' in {what} puts the caret at the end.");
         }
 
         // A longer text than the room scrolls like the engine's, from the plain padding.
         edit.SetText(new string('8', 80), invokeEvent: true);
-        Assert.That(edit.TextLeftMargin, Is.EqualTo(padding));
+        Assert.That(edit.TextLeftMargin, Is.EqualTo(padding), $"A text longer than {what} starts at the left padding.");
 
         // And a shorter one goes back to the right.
         edit.SetText("7", invokeEvent: true);
-        Assert.That(edit.GetOffsetAtIndex(1), Is.EqualTo(edit.Size.X - padding - 1f).Within(0.01f));
+        Assert.That(edit.GetOffsetAtIndex(1), Is.EqualTo(edit.Size.X - padding - 1f).Within(0.01f), $"A short text after a long one in {what} is back at the right.");
     }
 
     [Test]
-    public async Task RestrictedInputTextEndsAtTheRight()
+    public async Task NumericTextEndsAtTheRight()
     {
         await SetTheme(true);
 
-        await Client.WaitAssertion(() =>
+        await Client.WaitAssertion(() => Assert.Multiple(() =>
         {
-            var input = new KsTguiRestrictedInput { AllowFloats = true, MinValue = -10000f };
-            UiManager.PopupRoot.AddChild(input);
-            input.ForceRunStyleUpdate();
-            Layout(input, 120f, 22f);
-
-            AssertRightAligned(input, 5f);
-            input.Orphan();
-        });
+            AssertRestrictedInputTextIsRightAligned();
+            AssertKnobEditTextIsRightAligned();
+            AssertNumberInputEditTextIsRightAligned();
+            AssertSliderEditTextIsRightAligned();
+            AssertRightAlignedTextFollowsTheSize();
+        }));
     }
 
-    [Test]
-    public async Task KnobEditTextEndsAtTheRight()
+    private void AssertRestrictedInputTextIsRightAligned()
     {
-        await SetTheme(true);
+        var input = new KsTguiRestrictedInput { AllowFloats = true, MinValue = -10000f };
+        UiManager.PopupRoot.AddChild(input);
+        input.ForceRunStyleUpdate();
+        Layout(input, 120f, 22f);
 
-        await Client.WaitAssertion(() =>
-        {
-            var knob = new KsTguiKnob { KnobSize = 3f, MinValue = 0f, MaxValue = 1000f };
-            UiManager.PopupRoot.AddChild(knob);
-            knob.SetValue(5f);
-            knob.BeginPress(0f);
-            knob.Release();
-            knob.Advance(KsTguiKnob.HoldSeconds);
-            Assert.That(knob.IsEditing);
-            knob.ForceRunStyleUpdate();
-            knob.Edit.ForceRunStyleUpdate();
-            Layout(knob, 120f, 22f);
-
-            AssertRightAligned(knob.Edit, 6f);
-            knob.Orphan();
-        });
+        AssertRightAligned(input, 5f, "a restricted input");
+        input.Orphan();
     }
 
-    [Test]
-    public async Task NumberInputEditTextEndsAtTheRight()
+    private void AssertKnobEditTextIsRightAligned()
     {
-        await SetTheme(true);
+        var knob = new KsTguiKnob { KnobSize = 3f, MinValue = 0f, MaxValue = 1000f };
+        UiManager.PopupRoot.AddChild(knob);
+        knob.SetValue(5f);
+        knob.BeginPress(0f);
+        knob.Release();
+        knob.Advance(KsTguiKnob.HoldSeconds);
+        Assert.That(knob.IsEditing, "a knob's edit is being typed in.");
+        knob.ForceRunStyleUpdate();
+        knob.Edit.ForceRunStyleUpdate();
+        Layout(knob, 120f, 22f);
 
-        await Client.WaitAssertion(() =>
-        {
-            var input = new KsTguiNumberInput { MinValue = 0f, MaxValue = 1000f, WidthPixels = 120f };
-            UiManager.PopupRoot.AddChild(input);
-            input.SetValue(5f);
-            input.BeginDrag(0f);
-            input.EndDrag();
-            Assert.That(input.IsEditing);
-            input.Edit.ForceRunStyleUpdate();
-            Layout(input, 120f, 22f);
+        AssertRightAligned(knob.Edit, 6f, "a knob's edit");
+        knob.Orphan();
+    }
 
-            AssertRightAligned(input.Edit, 6f);
-            input.Orphan();
-        });
+    private void AssertNumberInputEditTextIsRightAligned()
+    {
+        var input = new KsTguiNumberInput { MinValue = 0f, MaxValue = 1000f, WidthPixels = 120f };
+        UiManager.PopupRoot.AddChild(input);
+        input.SetValue(5f);
+        input.BeginDrag(0f);
+        input.EndDrag();
+        Assert.That(input.IsEditing, "a number input's edit is being typed in.");
+        input.Edit.ForceRunStyleUpdate();
+        Layout(input, 120f, 22f);
+
+        AssertRightAligned(input.Edit, 6f, "a number input's edit");
+        input.Orphan();
+    }
+
+    private void AssertSliderEditTextIsRightAligned()
+    {
+        var changes = new List<float>();
+        var slider = MakeSlider(changes);
+        UiManager.PopupRoot.AddChild(slider);
+        Click(slider);
+        slider.Edit.ForceRunStyleUpdate();
+        Layout(slider, 200f, 22f);
+
+        AssertRightAligned(slider.Edit, 6f, "a slider's edit");
+        slider.Orphan();
+    }
+
+    /// <summary>
+    ///     A resize keeps the text at the right edge, and a font change moves the margin with the text's width.
+    /// </summary>
+    private void AssertRightAlignedTextFollowsTheSize()
+    {
+        var input = new KsTguiRestrictedInput();
+        UiManager.PopupRoot.AddChild(input);
+        input.ForceRunStyleUpdate();
+        input.SetValue(123f);
+
+        Layout(input, 100f, 22f);
+        Assert.That(input.GetOffsetAtIndex(3), Is.EqualTo(100f - 5f - 1f).Within(0.01f), "The text of a box 100 px wide.");
+        Layout(input, 160f, 22f);
+        Assert.That(input.GetOffsetAtIndex(3), Is.EqualTo(160f - 5f - 1f).Within(0.01f), "The text once the box is 160 px wide.");
+        input.Orphan();
     }
 
     /// <summary>
@@ -539,48 +556,6 @@ public sealed class KsTguiInputsTest : GameTest
             input.Commit();
             Assert.That(input.Value, Is.EqualTo(input.MinValue), "Text that is not a number changed the value.");
             Assert.That(committed, Has.Count.EqualTo(2), "Text that is not a number was committed.");
-        });
-    }
-
-    [Test]
-    public async Task SliderEditTextEndsAtTheRight()
-    {
-        await SetTheme(true);
-
-        await Client.WaitAssertion(() =>
-        {
-            var changes = new List<float>();
-            var slider = MakeSlider(changes);
-            UiManager.PopupRoot.AddChild(slider);
-            Click(slider);
-            slider.Edit.ForceRunStyleUpdate();
-            Layout(slider, 200f, 22f);
-
-            AssertRightAligned(slider.Edit, 6f);
-            slider.Orphan();
-        });
-    }
-
-    /// <summary>
-    ///     A resize keeps the text at the right edge, and a font change moves the margin with the text's width.
-    /// </summary>
-    [Test]
-    public async Task RightAlignedTextFollowsTheSize()
-    {
-        await SetTheme(true);
-
-        await Client.WaitAssertion(() =>
-        {
-            var input = new KsTguiRestrictedInput();
-            UiManager.PopupRoot.AddChild(input);
-            input.ForceRunStyleUpdate();
-            input.SetValue(123f);
-
-            Layout(input, 100f, 22f);
-            Assert.That(input.GetOffsetAtIndex(3), Is.EqualTo(100f - 5f - 1f).Within(0.01f));
-            Layout(input, 160f, 22f);
-            Assert.That(input.GetOffsetAtIndex(3), Is.EqualTo(160f - 5f - 1f).Within(0.01f));
-            input.Orphan();
         });
     }
 
@@ -879,7 +854,8 @@ public sealed class KsTguiInputsTest : GameTest
 
     /// <summary>
     ///     tgui-core's Input blurs after Enter, once its handler has run: in a window with the tgui chrome, a line edit lets go
-    ///         of the keyboard.
+    ///         of the keyboard. A handler that moves the keyboard to another box keeps it there: only the box that took the key
+    ///         is blurred.
     /// </summary>
     [Test]
     public async Task EnterInAWindowsLineEditLetsGoAfterTheHandlerRan()
@@ -911,33 +887,13 @@ public sealed class KsTguiInputsTest : GameTest
             Assert.That(entered, "The handler runs.");
             Assert.That(focusedInHandler, "...before the line edit lets go.");
             Assert.That(UiManager.KeyboardFocused, Is.Not.SameAs(input), "tg's Input blurs after Enter.");
-            window.Close();
-        });
-    }
 
-    /// <summary>
-    ///     An Enter handler that moves the keyboard to another box keeps it there: only the box that took the key is blurred.
-    /// </summary>
-    [Test]
-    public async Task EnterThatHandsFocusToAnotherBoxKeepsIt()
-    {
-        await SetTheme(true);
-        var inputManager = Client.ResolveDependency<IInputManager>();
-
-        await Client.WaitAssertion(() =>
-        {
-            var window = new DefaultWindow();
-            window.OpenCentered();
-            var first = new LineEdit();
             var second = new LineEdit();
-            window.Contents.AddChild(first);
             window.Contents.AddChild(second);
-            first.OnTextEntered += _ => second.GrabKeyboardFocus();
-            first.GrabKeyboardFocus();
-
+            input.OnTextEntered += _ => second.GrabKeyboardFocus();
+            input.GrabKeyboardFocus();
             PressEnter(inputManager);
-
-            Assert.That(UiManager.KeyboardFocused, Is.SameAs(second));
+            Assert.That(UiManager.KeyboardFocused, Is.SameAs(second), "The box the handler gave the keyboard to keeps it.");
             window.Close();
         });
     }
@@ -946,7 +902,7 @@ public sealed class KsTguiInputsTest : GameTest
     ///     Not in chat, the lobby or anything else outside a tgui window, nor in a window under Baron.
     /// </summary>
     [Test]
-    public async Task EnterOutsideAWindowKeepsTheCaret()
+    public async Task EnterOutsideATguiWindowKeepsTheCaret()
     {
         await SetTheme(true);
         var inputManager = Client.ResolveDependency<IInputManager>();
@@ -962,16 +918,11 @@ public sealed class KsTguiInputsTest : GameTest
             PressEnter(inputManager);
 
             Assert.That(entered, "Enter did reach it.");
-            Assert.That(UiManager.KeyboardFocused, Is.SameAs(input));
+            Assert.That(UiManager.KeyboardFocused, Is.SameAs(input), "A box outside any window keeps the keyboard.");
             input.Orphan();
         });
-    }
 
-    [Test]
-    public async Task EnterInABaronWindowKeepsTheCaret()
-    {
         await SetTheme(false);
-        var inputManager = Client.ResolveDependency<IInputManager>();
 
         await Client.WaitAssertion(() =>
         {
@@ -985,8 +936,8 @@ public sealed class KsTguiInputsTest : GameTest
 
             PressEnter(inputManager);
 
-            Assert.That(entered);
-            Assert.That(UiManager.KeyboardFocused, Is.SameAs(input));
+            Assert.That(entered, "Enter did reach the one in Baron's window.");
+            Assert.That(UiManager.KeyboardFocused, Is.SameAs(input), "A box in a window under Baron keeps the keyboard.");
             window.Close();
         });
     }

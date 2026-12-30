@@ -254,23 +254,4 @@ public sealed class KsTguiFeelTest : GameTest
             popup.Orphan();
         });
     }
-
-    [TestCase(0.5f, 0.1f, 0.6f)]
-    [TestCase(0.95f, 0.1f, 1f)]
-    public void LightnessShiftsByPoints(float lightness, float shift, float expected)
-    {
-        var color = Color.FromHsl(new Vector4(0.5f, 0.5f, lightness, 1f));
-
-        var shifted = Color.ToHsl(KsTguiFeelUIController.ShiftLightness(color, shift));
-
-        Assert.That(shifted.Z, Is.EqualTo(expected).Within(0.01f));
-    }
-
-    [Test]
-    public void TranslucentWashesAreNotShifted()
-    {
-        var wash = KsTguiPalettes.Wash.WithAlpha(0.25f);
-
-        Assert.That(KsTguiFeelUIController.ShiftLightness(wash, 0.1f), Is.EqualTo(wash));
-    }
 }

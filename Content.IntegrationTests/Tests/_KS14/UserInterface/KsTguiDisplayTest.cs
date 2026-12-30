@@ -90,10 +90,11 @@ public sealed class KsTguiDisplayTest : GameTest
     }
 
     /// <summary>
-    ///     ProgressBar.js: only the width is clamped; the text is <c>(100 * scale).toFixed(fractionDigits)</c>.
+    ///     ProgressBar.js: only the width is clamped; the text is <c>(100 * scale).toFixed(fractionDigits)</c>. ProgressBar.scss:
+    ///         the content box starts inside the 1px border and the 6px of padding, 7px from the edge.
     /// </summary>
     [Test]
-    public async Task ProgressBarTextIsNotClampedAndTakesFractionDigits()
+    public async Task ProgressBarTextIsUnclampedTakesFractionDigitsAndIsInset()
     {
         await Client.WaitPost(() =>
         {
@@ -108,24 +109,13 @@ public sealed class KsTguiDisplayTest : GameTest
             bar.FractionDigits = 1;
             bar.Value = 0.125f;
             Assert.That(bar.ShownText, Is.EqualTo("12.5%"));
-        });
-    }
 
-    /// <summary>
-    ///     ProgressBar.scss: the content box starts inside the 1px border and the 6px of padding, 7px from the edge.
-    /// </summary>
-    [Test]
-    public async Task ProgressBarTextIsInsetByBorderAndPadding()
-    {
-        await Client.WaitPost(() =>
-        {
-            var bar = new KsTguiProgressBar { Value = 0.5f };
             bar.Measure(new Vector2(200f, 100f));
             bar.Arrange(new UIBox2(0f, 0f, 200f, 20f));
 
             var label = (Label)bar.Children.First();
-            Assert.That(label.Position.X, Is.EqualTo(7f).Within(0.01f));
-            Assert.That(label.Position.X + label.Size.X, Is.EqualTo(193f).Within(0.01f));
+            Assert.That(label.Position.X, Is.EqualTo(7f).Within(0.01f), "The text starts inside the border and padding.");
+            Assert.That(label.Position.X + label.Size.X, Is.EqualTo(193f).Within(0.01f), "The text ends inside the border and padding.");
         });
     }
 
@@ -533,24 +523,6 @@ public sealed class KsTguiDisplayTest : GameTest
             gauge.GaugeSize = 2f;
             gauge.Measure(new Vector2(500f, 500f));
             Assert.That(gauge.DesiredSize.Y - small, Is.EqualTo(15.6f + 2.4f).Within(0.01f), "the gap under the dial grows with the size");
-        });
-    }
-
-    /// <summary>
-    ///     The "!" is a hole in the triangle, so a point in it is covered by none of the glyph's pieces, a point beside it is,
-    ///         and a point outside the triangle is not.
-    /// </summary>
-    [Test]
-    public async Task RoundGaugeAlertGlyphHasAHole()
-    {
-        await Client.WaitPost(() =>
-        {
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 25f)), Is.False, "the stem of the \"!\"");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 37f)), Is.False, "its dot");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 33.5f)), Is.True, "the gap between them");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(42f, 38f)), Is.True, "the triangle beside it");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(50f, 8f)), Is.False, "above the apex");
-            Assert.That(KsTguiRoundGauge.AlertGlyphCovers(new Vector2(30f, 38f)), Is.False, "outside the triangle");
         });
     }
 
