@@ -89,6 +89,7 @@ public sealed class KsRaidSectorLayoutTest : GameTest
         var theme = SProtoMan.Index(_sectoredTheme);
         var built = 0;
         var avoidedKinds = 0;
+        var toppedUp = 0;
         var discards = new List<string>();
 
         foreach (var seed in Seeds)
@@ -113,6 +114,9 @@ public sealed class KsRaidSectorLayoutTest : GameTest
                     InsertionsAvoidMarkedSectors(theme, raidMap.Comp, label);
                     ZonesFollowRingsAndSectors(theme, raidMap.Comp, label);
                 });
+
+                if (ShortInsertionsAreToppedUpFromAvoidedSectors(theme, raidMap.Comp, seed, label))
+                    toppedUp++;
             });
         }
 
@@ -126,6 +130,59 @@ public sealed class KsRaidSectorLayoutTest : GameTest
         // Most seeds must build, and enough of them with the avoided kind, or the checks above proved little.
         Assert.That(built, Is.GreaterThanOrEqualTo(Seeds.Length * 2 / 3), "too few seeds gave a layout");
         Assert.That(avoidedKinds, Is.GreaterThanOrEqualTo(2), "too few layouts had a sector that avoids insertions");
+        Assert.That(toppedUp, Is.GreaterThanOrEqualTo(2), "too few layouts had both kinds of sector, so little was checked of topping up insertions");
+    }
+
+    /// <summary>
+    ///     Insertions on a real layout's tiles: too few preferred tiles are topped up from the sectors that avoid
+    ///         insertions, keeping every preferred one; and the walk filter applies to both lists, so preferred tiles that
+    ///         all fail it fall back to avoided ones that pass, rather than failing the layout. False if the layout has not
+    ///         both kinds of tile, and so shows nothing.
+    /// </summary>
+    private static bool ShortInsertionsAreToppedUpFromAvoidedSectors(KsRaidThemePrototype theme, KsRaidMapComponent raidMap, int seed, string label)
+    {
+        var tiles = new Dictionary<Vector2i, KsTileWalkFlags>();
+        foreach (var tile in raidMap.Distance.Keys)
+        {
+            tiles[tile] = KsTileWalkFlags.Free;
+        }
+
+        var preferred = new List<Vector2i>();
+        var avoided = new List<Vector2i>();
+        foreach (var room in raidMap.Rooms)
+        {
+            if (room.Role != KsRaidRoomRole.Outer || room.Ring != KsRaidRing.Outer)
+                continue;
+
+            (theme.Zones[room.Zone].AvoidInsertions ? avoided : preferred).AddRange(room.Tiles);
+        }
+
+        if (preferred.Count == 0 || avoided.Count < theme.InsertionCount)
+            return false;
+
+        var onePreferred = new List<Vector2i> { preferred[0] };
+        var avoidedSet = new HashSet<Vector2i>(avoided);
+
+        // One preferred tile for more insertions: it is kept, the rest come from the avoided sectors.
+        var toppedUp = KsRaidLayoutSystem.PickInsertions(tiles, onePreferred, new List<Vector2i>(avoided), farEnough: null, theme.InsertionCount, new System.Random(seed));
+        Assert.That(toppedUp, Is.Not.Null, $"{label}: one preferred tile and {avoided.Count} avoided ones gave no insertions");
+        Assert.That(toppedUp!, Has.Count.EqualTo(theme.InsertionCount), label);
+        Assert.That(toppedUp, Is.Unique, label);
+        Assert.That(toppedUp, Does.Contain(preferred[0]), $"{label}: the preferred tile was passed over");
+        Assert.That(toppedUp.Count(avoidedSet.Contains), Is.EqualTo(theme.InsertionCount - 1), $"{label}: the rest are not from the avoided sectors");
+
+        // Every preferred tile fails the walk filter: the avoided ones that pass it are used.
+        var preferredSet = new HashSet<Vector2i>(preferred);
+        Predicate<Vector2i> farEnough = tile => !preferredSet.Contains(tile) && tile.X % 2 == 0;
+        var filtered = KsRaidLayoutSystem.PickInsertions(tiles, new List<Vector2i>(preferred), new List<Vector2i>(avoided), farEnough, theme.InsertionCount, new System.Random(seed));
+        Assert.That(filtered, Is.Not.Null, $"{label}: preferred tiles that fail the walk filter failed the insertions though avoided ones pass it");
+        Assert.That(filtered!, Has.Count.EqualTo(theme.InsertionCount), label);
+        foreach (var tile in filtered)
+        {
+            Assert.That(avoidedSet.Contains(tile) && farEnough(tile), Is.True, $"{label}: insertion {tile} is not an avoided tile that passes the filter");
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -294,72 +351,6 @@ public sealed class KsRaidSectorLayoutTest : GameTest
             Assert.That(built, Is.True, $"the row as one sector should lay out: {failure}");
             Assert.That(raidMap.Sectors[2].Rooms, Has.Count.EqualTo(OuterRooms), "every outer room should be in sector 2");
         });
-    }
-
-    /// <summary>
-    ///     Insertions on a real layout's tiles: too few preferred tiles are topped up from the sectors that avoid
-    ///         insertions, keeping every preferred one; and the walk filter applies to both lists, so preferred tiles that
-    ///         all fail it fall back to avoided ones that pass, rather than failing the layout.
-    /// </summary>
-    [Test]
-    public async Task ShortInsertionsAreToppedUpFromAvoidedSectors()
-    {
-        var theme = SProtoMan.Index(_sectoredTheme);
-        var checkedLayouts = 0;
-
-        foreach (var seed in Seeds)
-        {
-            await KsRaidTestHelpers.LayOutTheme(Pair, theme, seed, MaxTicksPerDungeon, (built, _, raidMap, _) =>
-            {
-                if (!built || !raidMap.Comp.Sectors.Exists(sector => theme.Zones[sector.Zone].AvoidInsertions))
-                    return;
-
-                var label = $"{theme.ID} seed {seed}";
-                var tiles = new Dictionary<Vector2i, KsTileWalkFlags>();
-                foreach (var tile in raidMap.Comp.Distance.Keys)
-                {
-                    tiles[tile] = KsTileWalkFlags.Free;
-                }
-
-                var preferred = new List<Vector2i>();
-                var avoided = new List<Vector2i>();
-                foreach (var room in raidMap.Comp.Rooms)
-                {
-                    if (room.Role != KsRaidRoomRole.Outer || room.Ring != KsRaidRing.Outer)
-                        continue;
-
-                    (theme.Zones[room.Zone].AvoidInsertions ? avoided : preferred).AddRange(room.Tiles);
-                }
-
-                if (preferred.Count == 0 || avoided.Count < theme.InsertionCount)
-                    return;
-
-                checkedLayouts++;
-                var onePreferred = new List<Vector2i> { preferred[0] };
-                var avoidedSet = new HashSet<Vector2i>(avoided);
-
-                // One preferred tile for more insertions: it is kept, the rest come from the avoided sectors.
-                var toppedUp = KsRaidLayoutSystem.PickInsertions(tiles, onePreferred, new List<Vector2i>(avoided), farEnough: null, theme.InsertionCount, new System.Random(seed));
-                Assert.That(toppedUp, Is.Not.Null, $"{label}: one preferred tile and {avoided.Count} avoided ones gave no insertions");
-                Assert.That(toppedUp!, Has.Count.EqualTo(theme.InsertionCount), label);
-                Assert.That(toppedUp, Is.Unique, label);
-                Assert.That(toppedUp, Does.Contain(preferred[0]), $"{label}: the preferred tile was passed over");
-                Assert.That(toppedUp.Count(avoidedSet.Contains), Is.EqualTo(theme.InsertionCount - 1), $"{label}: the rest are not from the avoided sectors");
-
-                // Every preferred tile fails the walk filter: the avoided ones that pass it are used.
-                var preferredSet = new HashSet<Vector2i>(preferred);
-                Predicate<Vector2i> farEnough = tile => !preferredSet.Contains(tile) && tile.X % 2 == 0;
-                var filtered = KsRaidLayoutSystem.PickInsertions(tiles, new List<Vector2i>(preferred), new List<Vector2i>(avoided), farEnough, theme.InsertionCount, new System.Random(seed));
-                Assert.That(filtered, Is.Not.Null, $"{label}: preferred tiles that fail the walk filter failed the insertions though avoided ones pass it");
-                Assert.That(filtered!, Has.Count.EqualTo(theme.InsertionCount), label);
-                foreach (var tile in filtered)
-                {
-                    Assert.That(avoidedSet.Contains(tile) && farEnough(tile), Is.True, $"{label}: insertion {tile} is not an avoided tile that passes the filter");
-                }
-            });
-        }
-
-        Assert.That(checkedLayouts, Is.GreaterThanOrEqualTo(2), "too few layouts had both kinds of sector, so little was checked");
     }
 
     /// <summary>

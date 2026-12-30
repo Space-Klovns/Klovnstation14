@@ -252,8 +252,42 @@ public sealed class KsRaidStraysTest : GameTest
         }
     }
 
+    /// <summary>
+    ///     No stray stands near an insertion, or near an NPC of its zone's garrison.
+    /// </summary>
+    private void AssertStraysKeepApart(EntityUid mapUid)
+    {
+        var theme = SProtoMan.Index(_theme);
+        var separation = OuterStrays(_theme).Separation;
+        var raidMap = SComp<KsRaidMapComponent>(mapUid);
+        var walked = KsRaidTestHelpers.WalkOver(raidMap, raidMap.InsertionTiles);
+        var strays = LiveOn(mapUid, _stray);
+        var garrison = LiveOn(mapUid, _garrison)
+            .Where(npc => npc.Room is { } room && theme.Zones[room.Zone].Strays != null)
+            .ToList();
+
+        Assert.That(strays, Is.Not.Empty, "no stray stands, so nothing was checked");
+        Assert.That(garrison, Is.Not.Empty, "nobody of the strays' zone stands, so nothing was checked");
+
+        foreach (var stray in strays)
+        {
+            Assert.That(walked.TryGetValue(stray.Tile, out var steps), Is.True, $"the stray at {stray.Tile} cannot be walked to");
+            Assert.That(steps, Is.GreaterThan(theme.NpcSafeDistance), $"the stray at {stray.Tile} is {steps} steps from an insertion");
+
+            foreach (var npc in garrison)
+            {
+                Assert.That(Chebyshev(stray.Tile, npc.Tile), Is.GreaterThan(separation),
+                    $"the zone's NPC at {npc.Tile} stands within {separation} of the stray at {stray.Tile}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     At the opening, strays stand in every sector of the kind that has them and in no other, away from the insertions
+    ///         and from their zone's garrison.
+    /// </summary>
     [Test]
-    public async Task StraysInEverySectorOfTheirKind()
+    public async Task StraysInEverySectorOfTheirKindKeepingApart()
     {
         var mapUid = await StartRaid(_rule);
 
@@ -285,39 +319,7 @@ public sealed class KsRaidStraysTest : GameTest
 
             Assert.That(sectorsWithStrays, Is.Positive, "no sector is of the kind with strays, so nothing was checked");
         });
-    }
-
-    [Test]
-    public async Task StraysKeepApartAtTheOpening()
-    {
-        var mapUid = await StartRaid(_rule);
-
-        await Server.WaitAssertion(() =>
-        {
-            var theme = SProtoMan.Index(_theme);
-            var separation = OuterStrays(_theme).Separation;
-            var raidMap = SComp<KsRaidMapComponent>(mapUid);
-            var walked = KsRaidTestHelpers.WalkOver(raidMap, raidMap.InsertionTiles);
-            var strays = LiveOn(mapUid, _stray);
-            var garrison = LiveOn(mapUid, _garrison)
-                .Where(npc => npc.Room is { } room && theme.Zones[room.Zone].Strays != null)
-                .ToList();
-
-            Assert.That(strays, Is.Not.Empty, "no stray stands, so nothing was checked");
-            Assert.That(garrison, Is.Not.Empty, "nobody of the strays' zone stands, so nothing was checked");
-
-            foreach (var stray in strays)
-            {
-                Assert.That(walked.TryGetValue(stray.Tile, out var steps), Is.True, $"the stray at {stray.Tile} cannot be walked to");
-                Assert.That(steps, Is.GreaterThan(theme.NpcSafeDistance), $"the stray at {stray.Tile} is {steps} steps from an insertion");
-
-                foreach (var npc in garrison)
-                {
-                    Assert.That(Chebyshev(stray.Tile, npc.Tile), Is.GreaterThan(separation),
-                        $"the zone's NPC at {npc.Tile} stands within {separation} of the stray at {stray.Tile}");
-                }
-            }
-        });
+        await Server.WaitAssertion(() => AssertStraysKeepApart(mapUid));
     }
 
     [Test]

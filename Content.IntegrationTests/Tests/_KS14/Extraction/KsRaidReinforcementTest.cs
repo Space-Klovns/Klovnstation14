@@ -218,27 +218,6 @@ public sealed partial class KsRaidReinforcementTest : GameTest
     }
 
     [Test]
-    public async Task OpeningPlacesOnlyAShare()
-    {
-        var (_, mapUid) = await StartRaid();
-
-        await Server.WaitAssertion(() =>
-        {
-            var state = SComp<KsRaidReinforcementStateComponent>(mapUid);
-            var standing = LiveNpcsOn(mapUid);
-
-            Assert.That(state.Groups, Is.Not.Empty, "the reinforced zone made no group");
-            Assert.That(Standing(state), Is.LessThan(Planned(state)), "the whole plan stands at the opening: nothing is left to arrive");
-            Assert.That(Standing(state), Is.GreaterThan(0), "nothing stands at the opening");
-            Assert.That(standing, Has.Count.EqualTo(Standing(state)), "an NPC stands that no group counts, or the other way round");
-            foreach (var uid in standing)
-            {
-                Assert.That(SEntMan.HasComponent<KsRaidGroupMemberComponent>(uid), Is.True, $"{SEntMan.ToPrettyString(uid)} is not marked as a group member");
-            }
-        });
-    }
-
-    [Test]
     public async Task ArrivalsAreUnseenAndAway()
     {
         var (_, mapUid) = await StartRaid();
@@ -490,10 +469,29 @@ public sealed partial class KsRaidReinforcementTest : GameTest
         Assert.That(recovered, Is.True, $"the population did not return to its plan of {planned}, less what else lives on the map, within {capSeconds} s");
     }
 
+    /// <summary>
+    ///     The opening places only a share of the plan, every NPC of it in a group; and nobody makes up the rest, or a
+    ///         death, before the interval has passed.
+    /// </summary>
     [Test]
-    public async Task NothingArrivesBeforeTheInterval()
+    public async Task OpeningPlacesOnlyAShareAndNothingArrivesBeforeTheInterval()
     {
         var (_, mapUid) = await StartRaid();
+        await Server.WaitAssertion(() =>
+        {
+            var state = SComp<KsRaidReinforcementStateComponent>(mapUid);
+            var standing = LiveNpcsOn(mapUid);
+
+            Assert.That(state.Groups, Is.Not.Empty, "the reinforced zone made no group");
+            Assert.That(Standing(state), Is.LessThan(Planned(state)), "the whole plan stands at the opening: nothing is left to arrive");
+            Assert.That(Standing(state), Is.GreaterThan(0), "nothing stands at the opening");
+            Assert.That(standing, Has.Count.EqualTo(Standing(state)), "an NPC stands that no group counts, or the other way round");
+            foreach (var uid in standing)
+            {
+                Assert.That(SEntMan.HasComponent<KsRaidGroupMemberComponent>(uid), Is.True, $"{SEntMan.ToPrettyString(uid)} is not marked as a group member");
+            }
+        });
+
         var settings = Settings;
         var before = 0;
         await Server.WaitPost(() =>

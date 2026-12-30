@@ -77,7 +77,6 @@ public sealed partial class KsRaidWatchTest : GameTest
     private readonly EntProtoId _radiation = "KsTestRaidWatchRadiation";
     private readonly EntProtoId _rule = KsRaidTestPrototypes.Ids.LongRuleId;
 
-
     private const string GlovesSlot = "gloves";
     private const float GenerationCapSeconds = 120f;
 
@@ -180,8 +179,11 @@ public sealed partial class KsRaidWatchTest : GameTest
         return text[(end + SecondsSentinel.ToString().Length)..];
     }
 
+    /// <summary>
+    ///     Each warning buzzes the wearer, once, and nobody else.
+    /// </summary>
     [Test]
-    public async Task WarningBuzzesWearerOnly()
+    public async Task EachWarningBuzzesTheWearerOnly()
     {
         await SetUp();
         var floorWatchUid = EntityUid.Invalid;
@@ -193,26 +195,17 @@ public sealed partial class KsRaidWatchTest : GameTest
 
         Assert.That(await CountLabels(BuzzMessage(2, 0)), Is.EqualTo(1), "the wearer hears the warning once, and not for the watch on the floor");
 
+        await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, TimeSpan.FromSeconds(60))));
+        await Pair.RunTicksSync(5);
+        Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.EqualTo(1), "the second warning");
+        Assert.That(await CountLabels(BuzzMessage(2, 0)), Is.EqualTo(1), "the first warning is not said again");
+
         // A bystander watching, with no watch: the wearer's buzz is not theirs.
         await Attach(_bystanderUid);
-        await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, TimeSpan.FromSeconds(60))));
+        await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, TimeSpan.FromSeconds(30))));
         await Pair.RunTicksSync(5);
 
-        Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.Zero, "someone not wearing it is not buzzed");
-    }
-
-    [Test]
-    public async Task EachWarningBuzzes()
-    {
-        await SetUp();
-
-        await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, TimeSpan.FromSeconds(180))));
-        await Pair.RunTicksSync(5);
-        await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, TimeSpan.FromSeconds(60))));
-        await Pair.RunTicksSync(5);
-
-        Assert.That(await CountLabels(BuzzMessage(3, 0)), Is.EqualTo(1), "the first warning");
-        Assert.That(await CountLabels(BuzzMessage(1, 0)), Is.EqualTo(1), "the second warning");
+        Assert.That(await CountLabels(BuzzMessage(0, 30)), Is.Zero, "someone not wearing it is not buzzed");
     }
 
     [Test]
@@ -308,7 +301,6 @@ public sealed partial class KsRaidWatchTest : GameTest
 
         Assert.That(await BuzzesWithin(capTicks), Is.True, "taken out into a hand, it buzzes again");
     }
-
 
     [Test]
     public async Task PurgeAndStuttersReachTheWearerOnTheRaidMap()
