@@ -76,11 +76,25 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="distance"/> from the middle of the next tile is too far to be done with that tile, as it
-    ///         is where a planned path ends. That was found good from the middle: at its edge it may still be out of range.
+    ///     Whether <paramref name="distance"/> from the middle of <paramref name="node"/>, the next tile, is too far to be
+    ///         done with that tile, as it may be where a path ends. That was found good from the middle: at its edge the
+    ///         target may still be out of range.
     /// </summary>
-    private static bool KsIsShortOfPlannedEnd(NPCSteeringComponent steering, float distance)
+    /// <param name="targetDistance">How far it is from where it is going, which it is not in range of yet.</param>
+    private bool KsIsShortOfPathEnd(EntityUid uid, NPCSteeringComponent steering, PathPoly node, float distance, float targetDistance)
     {
-        return steering.KsPlannedGoal != null && steering.CurrentPath.Count == 1 && distance > KsPlannedEndTolerance;
+        if (steering.CurrentPath.Count != 1)
+            return false;
+
+        if (steering.KsPlannedGoal != null)
+            return distance > KsPlannedEndTolerance;
+
+        // Too far to walk straight at the target, or with something in the way, it would ask for a path once done with this
+        //      one, and be given the same tile again: for good, stood in the corner of it. From the middle it is in range.
+        //      If it can't get there, the stuck check gives the move up.
+        return targetDistance > steering.Range &&
+            _ksPlanetWrap.TryDistance(node.Coordinates, steering.Coordinates, out var endDistance) &&
+            endDistance <= steering.Range &&
+            (targetDistance >= steering.RepathRange || !KsIsBeelineClear(uid, steering, targetDistance));
     }
 }

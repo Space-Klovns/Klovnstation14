@@ -238,7 +238,7 @@ public sealed partial class NPCSteeringSystem
         // This is to avoid popping it too early
         else if (steering.CurrentPath.TryPeek(out var node) && IsFreeSpace(uid, steering, node))
         {
-            arrived = node.Box.Contains(ourCoordinates.Position) && !KsIsShortOfPlannedEnd(steering, direction.Length()) /* KS14: added */;
+            arrived = node.Box.Contains(ourCoordinates.Position) && !KsIsShortOfPathEnd(uid, steering, node, direction.Length(), targetDistance) /* KS14: added */;
         }
         // Try getting into blocked range I guess?
         // TODO: Consider melee range or the likes.
