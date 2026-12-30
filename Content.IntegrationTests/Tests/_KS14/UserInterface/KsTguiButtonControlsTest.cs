@@ -340,6 +340,7 @@ public sealed class KsTguiButtonControlsTest : GameTest
         var first = await Read();
         await Task.Delay(TimeSpan.FromSeconds(0.25));
         var second = await Read();
+        Assert.That(second.Angle, Is.InRange(90.0, 450.0), "the spin adds at most a turn to the rotation, or the angle loses precision the longer the client runs");
 
         const double degreesPerSecond = 180.0; // fa-spin is 2s per turn
         var turned = Angle.FromDegrees(second.Angle - first.Angle);

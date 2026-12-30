@@ -445,14 +445,14 @@ public sealed class KsTguiInputsTest : GameTest
     {
         await SetTheme(true);
 
-        await Client.WaitAssertion(() =>
+        await Client.WaitAssertion(() => Assert.Multiple(() =>
         {
             AssertRestrictedInputTextIsRightAligned();
             AssertKnobEditTextIsRightAligned();
             AssertNumberInputEditTextIsRightAligned();
             AssertSliderEditTextIsRightAligned();
             AssertRightAlignedTextFollowsTheSize();
-        });
+        }));
     }
 
     private void AssertRestrictedInputTextIsRightAligned()

@@ -45,9 +45,9 @@ public sealed class KsVoiceRelayTests : GameTest
     private EntityUid _speakerUid;
     private EntityUid _listenerUid;
 
-    private async Task Setup(bool enabled = true, float listenerDistance = 2f)
+    private async Task Setup(float listenerDistance = 2f)
     {
-        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, enabled);
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, true);
         await OverrideCVar(Side.Server, KsCCVars.VoiceAdminLogBursts, false);
 
         _map = await Pair.CreateTestMap();
@@ -277,44 +277,34 @@ public sealed class KsVoiceRelayTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Each thing that silences a talker holding the key, with their voice heard before and after, so the silence is
+    ///         that thing's.
+    /// </summary>
     [Test]
-    public async Task DisabledVoiceRelaysNothing()
-    {
-        await Setup(enabled: false);
-        await HoldPushToTalk(true);
-
-        Assert.That(await Talk(), Is.Zero);
-    }
-
-    [Test]
-    public async Task AdminMuteBlocksAndUnmuteRestores()
+    public async Task MutesTheCvarAndSpeechBlockersSilenceVoice()
     {
         await Setup();
         await HoldPushToTalk(true);
 
         await Server.WaitPost(() => Server.System<KsVoiceSystem>().Mute(_speaker.UserId, duration: null, "test", adminSession: null));
-        var muted = await Talk();
+        Assert.That(await Talk(), Is.Zero, "an admin mute must silence the talker");
 
         await Server.WaitPost(() => Server.System<KsVoiceSystem>().Unmute(_speaker.UserId, adminSession: null));
-        var unmuted = await Talk();
+        Assert.That(await Talk(), Is.EqualTo(1), "lifting an admin mute must give the talker their voice back");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(muted, Is.Zero);
-            Assert.That(unmuted, Is.EqualTo(1));
-        });
-    }
-
-    [Test]
-    public async Task SpeechBlockersSilenceVoice()
-    {
-        await Setup();
+        // The key is pressed again each time, as switching voice off may forget who holds it.
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, false);
         await HoldPushToTalk(true);
+        Assert.That(await Talk(), Is.Zero, "nothing may be relayed while voice is disabled");
+
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, true);
+        await HoldPushToTalk(true);
+        Assert.That(await Talk(), Is.EqualTo(1), "enabling voice again must let the talker be heard");
 
         // The same freeze-and-mute admins use on speech must also silence voice, via SpeakAttemptEvent.
         await Server.WaitPost(() => Server.System<AdminFrozenSystem>().FreezeAndMute(_speakerUid));
-
-        Assert.That(await Talk(), Is.Zero);
+        Assert.That(await Talk(), Is.Zero, "a talker who can't speak must not be heard over voice");
     }
 
     [Test]

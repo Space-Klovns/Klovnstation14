@@ -184,7 +184,7 @@ public sealed partial class KsZLevelElevatorTest : GameTest
     }
 
     [Test]
-    public async Task TestElevatorAscendsOneFloor()
+    public async Task TestElevatorAscendsAndDescendsOneFloor()
     {
         var shaft = await CreateShaft(2);
         var elevatorUid = await CreateElevator(shaft, floor: 0);
@@ -209,22 +209,11 @@ public sealed partial class KsZLevelElevatorTest : GameTest
             Assert.That(transformSystem.GetWorldPosition(elevatorUid), Is.EqualTo(ShaftPosition),
                 "changing floor must not move the elevator horizontally");
         });
-    }
-
-    [Test]
-    public async Task TestElevatorDescendsOneFloor()
-    {
-        var shaft = await CreateShaft(2);
-        var elevatorUid = await CreateElevator(shaft, floor: 1);
-
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var elevatorSystem = entManager.System<ZLevelElevatorSystem>();
 
         await server.WaitPost(() =>
             elevatorSystem.TryStartDescent((elevatorUid, entManager.GetComponent<ZLevelElevatorComponent>(elevatorUid))));
 
-        Assert.That(await RunUntilIdle(entManager, elevatorUid), Is.True, "the elevator never finished its leg");
+        Assert.That(await RunUntilIdle(entManager, elevatorUid), Is.True, "the elevator never finished its leg back down");
 
         await server.WaitAssertion(() =>
             Assert.That(MapOf(entManager, elevatorUid), Is.EqualTo(shaft.Bottom),

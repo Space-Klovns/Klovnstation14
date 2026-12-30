@@ -44,7 +44,7 @@ public sealed class KsZLevelDepthPredictionTest : KsZLevelTestBase
     }
 
     [Test]
-    public async Task TestDepthReachesTheClient()
+    public async Task TestDepthReachesTheClientAndCanBeSetThere()
     {
         var stack = await CreateStack();
         var clientZLevelUid = await PutPlayerOnStackAsync(stack);
@@ -69,20 +69,8 @@ public sealed class KsZLevelDepthPredictionTest : KsZLevelTestBase
             Assert.That(clientEntManager.GetComponent<KsZLevelComponent>(clientZLevelUid).Depth,
                 Is.EqualTo(3f).Within(0.0001f),
                 "SetDepth has to dirty the z-level, or the client keeps scaling its render passes by the old depth"));
-    }
 
-    /// <summary>
-    ///     The prerequisite for prediction: the setter has to run and apply on the client under its own steam.
-    /// </summary>
-    [Test]
-    public async Task TestClientCanApplyDepthItself()
-    {
-        var stack = await CreateStack();
-        var clientZLevelUid = await PutPlayerOnStackAsync(stack);
-
-        var client = Pair.Client;
-        var clientEntManager = client.ResolveDependency<IEntityManager>();
-
+        // The prerequisite for prediction: the setter has to run and apply on the client under its own steam.
         await client.WaitPost(() =>
             clientEntManager.System<KsZLevelSystem>().SetDepth(clientZLevelUid, 4f));
 

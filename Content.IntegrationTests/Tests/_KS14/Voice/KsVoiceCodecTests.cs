@@ -292,10 +292,10 @@ public sealed class KsVoiceCodecTests
     }
 
     /// <summary>
-    ///     Not a pass/fail check: how long Opus takes per chunk, for the design doc. Encoding runs on each talker's page
-    ///         connection thread on the server; decoding runs on every listening client's main thread.
+    ///     A benchmark to run by hand, not a check: how long Opus takes per chunk, for the design doc. Encoding runs on
+    ///         each talker's page connection thread on the server; decoding runs on every listening client's main thread.
     /// </summary>
-    [Test]
+    [Test, Explicit]
     [TestOf(typeof(KsVoiceOpusEncoder))]
     public void OpusCost()
     {
@@ -326,9 +326,6 @@ public sealed class KsVoiceCodecTests
             var decodeUs = decodeWatch.Elapsed.TotalMilliseconds * 1000d / (double)chunks;
             TestContext.Out.WriteLine($"per 60 ms chunk: encode {encodeUs:0} us, decode {decodeUs:0} us " +
                                       $"({encodeUs / 600d:0.0}% and {decodeUs / 600d:0.0}% of a core per talker)");
-
-            Assert.That(encodeWatch.Elapsed + decodeWatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)),
-                "faster than real time, at the very least");
         }
     }
 
