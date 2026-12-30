@@ -48,17 +48,21 @@ public sealed partial class NukeCalibrationRule : StationEventSystem<NukeCalibra
                 if (!_transform.AnchorEntity(nuke, nukeTransform))
                     continue;
 
+            // Before arming: an armed nuke that loses its disk disarms.
+            var diskUid = nukeComponent.DiskSlot.Item;
+            if (diskUid != null)
+                _transform.SetCoordinates(diskUid.Value, nukeTransform.Coordinates);
+
             _nukeSystem.SetRemainingTime(nuke, (float)component.NukeTimer.TotalSeconds);
             _nukeSystem.ArmBomb(nuke, nukeComponent);
             component.AffectedNuke = nuke;
 
-            if (!nukeComponent.DiskSlot.HasItem)
-                _popups.PopupEntity(KsPopupMessage.Create("station-event-nuke-calibration-arm-popup"), nuke, PopupType.LargeCaution);
-            else
-            {
-                _transform.SetCoordinates(nukeComponent.DiskSlot.ContainerSlot!.ContainedEntity!.Value, nukeTransform.Coordinates);
-                _popups.PopupEntity(KsPopupMessage.Create("station-event-nuke-calibration-arm-and-disk-ejected-popup"), nuke, PopupType.LargeCaution);
-            }
+            _popups.PopupEntity(
+                KsPopupMessage.Create(diskUid == null
+                    ? "station-event-nuke-calibration-arm-popup"
+                    : "station-event-nuke-calibration-arm-and-disk-ejected-popup"),
+                nuke,
+                PopupType.LargeCaution);
 
             break;
         }
