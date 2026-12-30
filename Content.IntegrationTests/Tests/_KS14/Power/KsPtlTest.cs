@@ -13,13 +13,15 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Power;
 
 /// <summary>
-///     The power transmission laser turns its whole charge into one shot, which hurts what it hits and pays by the charge.
+///     The power transmission laser turns its whole charge into one shot, which hurts, up to a limit, and pays by that charge.
 /// </summary>
 [TestOf(typeof(PtlSystem))]
 public sealed class KsPtlTest : InteractionTest
 {
     private const float Megajoule = 1e6f;
     private const float ShotMegajoules = 4f;
+    private const float DamagePerMegajoule = 10f;
+    private const float MaxDamage = 60f;
     private const float SpesosPerMegajoule = 5f;
     private const float ShootDelaySeconds = 0.5f;
 
@@ -44,6 +46,11 @@ public sealed class KsPtlTest : InteractionTest
     shootDelay: {ShootDelaySeconds}
     minShootDelay: {ShootDelaySeconds}
     spesosMultiplier: {SpesosPerMegajoule}
+    damageMultiplier: 2
+    baseBeamDamage:
+      types:
+        Heat: {DamagePerMegajoule / 2f}
+    maxBeamDamage: {MaxDamage}
     shootOffset: 0, -2
   - type: PowerNetworkBattery
     maxChargeRate: 0
@@ -89,10 +96,7 @@ public sealed class KsPtlTest : InteractionTest
         await AssertNotFired(laser, victim, 1f, "a laser charged below its minimum");
 
         await SetCharge(laser, ShotMegajoules);
-        for (var waited = 0; waited < 300 && ptlComponent.SpesosHeld <= 0; waited++)
-            await RunTicks(1);
-
-        await RunTicks(2);
+        await WaitForPay(ptlComponent);
 
         await Server.WaitAssertion(() =>
         {
@@ -100,7 +104,7 @@ public sealed class KsPtlTest : InteractionTest
             {
                 Assert.That(ptlComponent.SpesosHeld, Is.EqualTo(ShotMegajoules * SpesosPerMegajoule).Within(1), "the shot should pay by the charge it spent");
                 Assert.That(Charge(laser), Is.LessThan(0.1f), "the shot should spend the whole charge");
-                Assert.That(HeatDamage(victim), Is.Positive /* by how much is not covered */, "the shot should hurt what it hits");
+                Assert.That(HeatDamage(victim), Is.EqualTo(ShotMegajoules * DamagePerMegajoule).Within(1f), "the shot should hurt by the charge it spent");
             }
         });
 
@@ -109,6 +113,24 @@ public sealed class KsPtlTest : InteractionTest
         await SendBui(PTLUiKey.Key, new PtlWithdrawMessage());
         await Server.WaitAssertion(() =>
             Assert.That(CreditsOnTheFloor(), Is.EqualTo(owed), "withdrawing should pay out what was earned, once"));
+
+        // Twice what it takes to reach the limit.
+        var damageBefore = HeatDamage(victim);
+        await SetCharge(laser, 2f * MaxDamage / DamagePerMegajoule);
+        await WaitForPay(ptlComponent);
+        await Server.WaitAssertion(() =>
+            Assert.That(HeatDamage(victim) - damageBefore, Is.EqualTo(MaxDamage).Within(1f), "a shot should not hurt more than its limit"));
+    }
+
+    /// <summary>
+    ///     Until the laser, with nothing owed yet, has fired.
+    /// </summary>
+    private async Task WaitForPay(PtlComponent ptlComponent)
+    {
+        for (var waited = 0; waited < 300 && ptlComponent.SpesosHeld <= 0; waited++)
+            await RunTicks(1);
+
+        await RunTicks(2);
     }
 
     private async Task AssertNotFired(EntityUid laser, EntityUid victim, float megajoules, string what)

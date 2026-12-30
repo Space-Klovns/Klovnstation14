@@ -13,6 +13,7 @@
     baseBeamDamage:
       types:
         Heat: 5
+    maxBeamDamage: 300
     shootOffset: 0, -1.5
   - type: UserInterface
     interfaces:
@@ -107,7 +108,7 @@
   - type: HitscanBasicDamage
     damage:
       types:
-        Heat: 30
+        Heat: 30 # set anew for each shot, from the laser's baseBeamDamage and maxBeamDamage
   - type: HitscanBasicVisuals
     muzzleFlash:
       sprite: _KS14/Structures/Machines/PTL/pt_beam.rsi
