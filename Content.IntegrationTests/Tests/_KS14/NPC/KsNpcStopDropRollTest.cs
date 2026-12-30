@@ -288,19 +288,8 @@ public sealed class KsNpcStopDropRollTest : GameTest
         entManager.System<NPCSystem>().WakeNPC(npcUid, entManager.GetComponent<HTNComponent>(npcUid));
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
-        });
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-6, -6), new Vector2i(6, 6));
     }
 }

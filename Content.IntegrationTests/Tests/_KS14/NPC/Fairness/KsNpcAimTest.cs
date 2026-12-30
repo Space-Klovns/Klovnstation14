@@ -109,102 +109,103 @@ public sealed class KsNpcAimTest : GameTest
     // The error model's outputs
 
     /// <summary>
-    ///     The spread is the first shot spread at the start of a burst, half of it half way through the settle time, and
-    ///         none from then on. Without aim settings, or without the component, it is none.
+    ///     What <see cref="KsNpcAimSystem"/> works out for a shot, asked directly: how wide the spread is through a burst and
+    ///         under fire, and where a shot goes within it.
     /// </summary>
     [Test]
-    public async Task TestSpreadSettlesWithContinuousFire()
+    public async Task TestSpreadOfAShot()
     {
         var (entManager, gridUid) = await SetUpOpenGrid();
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
-            var aimSystem = entManager.System<KsNpcAimSystem>();
-            var shooterUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
-            var noAimUid = SpawnAt(entManager, _noAimShooter, gridUid, 0, 0);
-            var shooter = (shooterUid, entManager.GetComponent<KsNpcFairnessComponent>(shooterUid));
-            var noAim = (noAimUid, entManager.GetComponent<KsNpcFairnessComponent>(noAimUid));
-            var settle = TimeSpan.FromSeconds(SettleSeconds);
-
-            Assert.That(aimSystem.GetSpread(shooter, TimeSpan.Zero).Degrees, Is.EqualTo(FirstSpreadDegrees).Within(1e-6));
-            Assert.That(aimSystem.GetSpread(shooter, settle / 2).Degrees, Is.EqualTo(FirstSpreadDegrees / 2).Within(1e-6));
-            Assert.That(aimSystem.GetSpread(shooter, settle).Degrees, Is.EqualTo(0).Within(1e-6));
-            Assert.That(aimSystem.GetSpread(shooter, settle * 3).Degrees, Is.EqualTo(0).Within(1e-6));
-            Assert.That(aimSystem.GetSpread(noAim, TimeSpan.Zero), Is.EqualTo(Angle.Zero), "no aim block, no error");
+            AssertSpreadSettlesWithContinuousFire(entManager, gridUid);
+            AssertSuppressionWidensSpread(entManager, gridUid);
+            AssertShotsRollWithinSpreadAndPointBlankIsTrue(entManager, gridUid);
         });
+    }
+
+    /// <summary>
+    ///     The spread is the first shot spread at the start of a burst, half of it half way through the settle time, and
+    ///         none from then on. Without aim settings it is none.
+    /// </summary>
+    private void AssertSpreadSettlesWithContinuousFire(IEntityManager entManager, EntityUid gridUid)
+    {
+        var aimSystem = entManager.System<KsNpcAimSystem>();
+        var shooterUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
+        var noAimUid = SpawnAt(entManager, _noAimShooter, gridUid, 0, 0);
+        var shooter = (shooterUid, entManager.GetComponent<KsNpcFairnessComponent>(shooterUid));
+        var noAim = (noAimUid, entManager.GetComponent<KsNpcFairnessComponent>(noAimUid));
+        var settle = TimeSpan.FromSeconds(SettleSeconds);
+
+        Assert.That(aimSystem.GetSpread(shooter, TimeSpan.Zero).Degrees, Is.EqualTo(FirstSpreadDegrees).Within(1e-6), "the spread of a burst's first shot");
+        Assert.That(aimSystem.GetSpread(shooter, settle / 2).Degrees, Is.EqualTo(FirstSpreadDegrees / 2).Within(1e-6), "the spread half way through settling");
+        Assert.That(aimSystem.GetSpread(shooter, settle).Degrees, Is.EqualTo(0).Within(1e-6), "the spread once settled");
+        Assert.That(aimSystem.GetSpread(shooter, settle * 3).Degrees, Is.EqualTo(0).Within(1e-6), "the spread long after settling");
+        Assert.That(aimSystem.GetSpread(noAim, TimeSpan.Zero), Is.EqualTo(Angle.Zero), "no aim block, no error");
     }
 
     /// <summary>
     ///     Being shot at (the pinnable meter) widens the spread in proportion, even once the burst has settled; without the
     ///         meter's component it adds nothing.
     /// </summary>
-    [Test]
-    public async Task TestSuppressionWidensSpread()
+    private void AssertSuppressionWidensSpread(IEntityManager entManager, EntityUid gridUid)
     {
-        var (entManager, gridUid) = await SetUpOpenGrid();
-        await Pair.Server.WaitPost(() =>
-        {
-            var aimSystem = entManager.System<KsNpcAimSystem>();
-            var meterSystem = entManager.System<NpcMeterSystem>();
-            var pinnedUid = SpawnAt(entManager, _pinnedShooter, gridUid, 0, 0);
-            var calmUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
-            var pinned = (pinnedUid, entManager.GetComponent<KsNpcFairnessComponent>(pinnedUid));
-            var calm = (calmUid, entManager.GetComponent<KsNpcFairnessComponent>(calmUid));
-            var settled = TimeSpan.FromSeconds(SettleSeconds * 2);
+        var aimSystem = entManager.System<KsNpcAimSystem>();
+        var meterSystem = entManager.System<NpcMeterSystem>();
+        var pinnedUid = SpawnAt(entManager, _pinnedShooter, gridUid, 0, 0);
+        var calmUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
+        var pinned = (pinnedUid, entManager.GetComponent<KsNpcFairnessComponent>(pinnedUid));
+        var calm = (calmUid, entManager.GetComponent<KsNpcFairnessComponent>(calmUid));
+        var settled = TimeSpan.FromSeconds(SettleSeconds * 2);
 
-            Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(0).Within(1e-6), "not under fire");
+        Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(0).Within(1e-6), "not under fire");
 
-            meterSystem.Set(pinnedUid, _meter, 50f);
-            meterSystem.Set(calmUid, _meter, 50f);
-            Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(SuppressedDegrees / 2).Within(1e-3));
-            Assert.That(aimSystem.GetSpread(pinned, TimeSpan.Zero).Degrees, Is.EqualTo(FirstSpreadDegrees + SuppressedDegrees / 2).Within(1e-3));
-            Assert.That(aimSystem.GetSpread(calm, settled).Degrees, Is.EqualTo(0).Within(1e-6), "no NpcPinnable, no suppression");
+        meterSystem.Set(pinnedUid, _meter, 50f);
+        meterSystem.Set(calmUid, _meter, 50f);
+        Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(SuppressedDegrees / 2).Within(1e-3), "half suppressed, settled");
+        Assert.That(aimSystem.GetSpread(pinned, TimeSpan.Zero).Degrees, Is.EqualTo(FirstSpreadDegrees + SuppressedDegrees / 2).Within(1e-3), "half suppressed, first shot");
+        Assert.That(aimSystem.GetSpread(calm, settled).Degrees, Is.EqualTo(0).Within(1e-6), "no NpcPinnable, no suppression");
 
-            meterSystem.Set(pinnedUid, _meter, 100f);
-            Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(SuppressedDegrees).Within(1e-3));
-        });
+        meterSystem.Set(pinnedUid, _meter, 100f);
+        Assert.That(aimSystem.GetSpread(pinned, settled).Degrees, Is.EqualTo(SuppressedDegrees).Within(1e-3), "fully suppressed, settled");
     }
 
     /// <summary>
     ///     Each shot goes off by a roll within the spread, either way; at point blank the aim is true; and an NPC without
     ///         aim settings is never moved.
     /// </summary>
-    [Test]
-    public async Task TestShotsRollWithinSpreadAndPointBlankIsTrue()
+    private void AssertShotsRollWithinSpreadAndPointBlankIsTrue(IEntityManager entManager, EntityUid gridUid)
     {
-        var (entManager, gridUid) = await SetUpOpenGrid();
-        await Pair.Server.WaitPost(() =>
+        var aimSystem = entManager.System<KsNpcAimSystem>();
+        var shooterUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
+        var noAimUid = SpawnAt(entManager, _noAimShooter, gridUid, 0, 0);
+        var plainUid = SpawnAt(entManager, _plainShooter, gridUid, 0, 0);
+        var targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 10, 0);
+
+        var offsets = new List<double>();
+        for (var shot = 1; shot <= 40; shot++)
         {
-            var aimSystem = entManager.System<KsNpcAimSystem>();
-            var shooterUid = SpawnAt(entManager, _aimShooter, gridUid, 0, 0);
-            var noAimUid = SpawnAt(entManager, _noAimShooter, gridUid, 0, 0);
-            var plainUid = SpawnAt(entManager, _plainShooter, gridUid, 0, 0);
-            var targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 10, 0);
+            // A different next fire time each call: a new shot, rolled afresh. The burst is held at its first shot.
+            var spot = new Vector2(10, 0);
+            aimSystem.ApplyAim(shooterUid, targetUid, Vector2.Zero, 10, Vector2.Zero, TimeSpan.Zero - TimeSpan.FromTicks(shot), ref spot);
+            offsets.Add(spot.ToAngle().Degrees);
+        }
 
-            var offsets = new List<double>();
-            for (var shot = 1; shot <= 40; shot++)
-            {
-                // A different next fire time each call: a new shot, rolled afresh. The burst is held at its first shot.
-                var spot = new Vector2(10, 0);
-                aimSystem.ApplyAim(shooterUid, targetUid, Vector2.Zero, 10, Vector2.Zero, TimeSpan.Zero - TimeSpan.FromTicks(shot), ref spot);
-                offsets.Add(spot.ToAngle().Degrees);
-            }
+        // The burst began at the first call, and 40 calls in one tick are all at its start.
+        Assert.That(offsets.All(offset => Math.Abs(offset) <= FirstSpreadDegrees + 1e-3), "within the spread");
+        Assert.That(offsets.Any(offset => offset > FirstSpreadDegrees * 0.3), "off to one side");
+        Assert.That(offsets.Any(offset => offset < -FirstSpreadDegrees * 0.3), "off to the other");
 
-            // The burst began at the first call, and 40 calls in one tick are all at its start.
-            Assert.That(offsets.All(offset => Math.Abs(offset) <= FirstSpreadDegrees + 1e-3), "within the spread");
-            Assert.That(offsets.Any(offset => offset > FirstSpreadDegrees * 0.3), "off to one side");
-            Assert.That(offsets.Any(offset => offset < -FirstSpreadDegrees * 0.3), "off to the other");
+        foreach (var uid in new[] { noAimUid, plainUid })
+        {
+            var spot = new Vector2(10, 0);
+            aimSystem.ApplyAim(uid, targetUid, new Vector2(5, 0), 10, Vector2.Zero, TimeSpan.Zero, ref spot);
+            Assert.That(spot, Is.EqualTo(new Vector2(10, 0)), "without aim settings the aim point is never moved");
+        }
 
-            foreach (var uid in new[] { noAimUid, plainUid })
-            {
-                var spot = new Vector2(10, 0);
-                aimSystem.ApplyAim(uid, targetUid, new Vector2(5, 0), 10, Vector2.Zero, TimeSpan.Zero, ref spot);
-                Assert.That(spot, Is.EqualTo(new Vector2(10, 0)), "without aim settings the aim point is never moved");
-            }
-
-            var closeSpot = new Vector2(1, 0);
-            aimSystem.ApplyAim(shooterUid, targetUid, new Vector2(0, 5), 1, Vector2.Zero, TimeSpan.Zero - TimeSpan.FromTicks(99), ref closeSpot);
-            Assert.That(closeSpot, Is.EqualTo(new Vector2(1, 0)), "nobody misses across a table");
-        });
+        var closeSpot = new Vector2(1, 0);
+        aimSystem.ApplyAim(shooterUid, targetUid, new Vector2(0, 5), 1, Vector2.Zero, TimeSpan.Zero - TimeSpan.FromTicks(99), ref closeSpot);
+        Assert.That(closeSpot, Is.EqualTo(new Vector2(1, 0)), "nobody misses across a table");
     }
 
     /// <summary>

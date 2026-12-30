@@ -591,16 +591,7 @@ public sealed class KsNpcSquadFormationTest : GameTest
 
     private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid(Vector2i min, Vector2i max)
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner;
-        });
+        var (entManager, gridUid) = await KsNpcSquadTestHelpers.SetUpGrid(Pair, min, max);
 
         // Joining a squad needs a walk to it, which needs the navmesh. A squad update before it exists has every NPC
         //      found its own squad, and those only merge pairwise over later updates, so how many squads a test ends up

@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Callsigns;
 using Content.Server._KS14.NPC.HTN.Preconditions;
@@ -107,17 +108,22 @@ public sealed class KsNpcCalloutTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var callsignSystem = SEntMan.System<NpcCallsignSystem>();
-            var names = new List<string>();
+            var names = new List<LocId>();
 
-            for (var i = 0; i < 3; i++)
+            Assert.That(Server.ProtoMan.Index<EntityPrototype>(VoicedMob).TryGetComponent<NpcCallsignComponent>(out var callsignComponent, SEntMan.ComponentFactory),
+                "the test mob should take a callsign");
+            var firstCallsigns = Server.ProtoMan.Index(callsignComponent!.Set).Callsigns.Take(3).Select(callsign => callsign.Name).ToList();
+            Assert.That(firstCallsigns, Has.Count.EqualTo(3).And.Unique, "the set needs three callsigns to tell apart");
+
+            foreach (var _ in firstCallsigns)
             {
                 var mobUid = SEntMan.SpawnAtPosition(VoicedMob, map.GridCoords);
                 Assert.That(callsignSystem.TryGetCallsign(mobUid, out var callsign), "it should have a callsign");
                 Assert.That(SEntMan.GetComponent<MetaDataComponent>(mobUid).EntityName, Does.EndWith(Loc.GetString(callsign.Name)), "shown after its name");
-                names.Add(Loc.GetString(callsign.Name));
+                names.Add(callsign.Name);
             }
 
-            Assert.That(names, Is.EqualTo(new[] { "Viper 1", "Titan 1", "Dagger 1" }));
+            Assert.That(names, Is.EqualTo(firstCallsigns), "one each, in the order of the set");
         });
     }
 

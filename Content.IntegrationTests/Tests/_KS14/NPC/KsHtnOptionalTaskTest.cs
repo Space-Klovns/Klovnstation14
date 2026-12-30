@@ -121,74 +121,34 @@ public sealed class KsHtnOptionalTaskTest : GameTest
 ";
 
     /// <summary>
-    ///     A task after a nested compound failing tries that compound's next branch, and whatever comes after the compound
-    ///         still runs. The planner used to lose it, and hand back a plan cut short at the end of the compound.
+    ///     What the planner makes of a branch with a task in it that cannot plan: which branches it took, and how many tasks
+    ///         the plan has.
     /// </summary>
     [Test]
-    public async Task TestBacktrackingIntoANestedCompoundKeepsWhatComesAfterIt()
+    public async Task TestBranchWithATaskThatCannotPlan()
     {
-        var plan = await PlanFor("KsBacktrackTestRoot");
-
-        Assert.That(plan, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(new List<int> { 0, 1 }),
-                "the nested compound's second branch should have let the rest of the root's first branch plan");
-            Assert.That(plan.Tasks, Has.Count.EqualTo(3), "the nested compound's task, and both tasks after it");
-        });
+        // The planner used to lose what comes after the compound, and hand back a plan cut short at its end.
+        await AssertPlan("KsBacktrackTestRoot", [0, 1], 3,
+            "the nested compound's second branch should let the rest of the root's first branch plan, both tasks after it included");
+        await AssertPlan("KsBacktrackTestNothingWorksRoot", [1], 1,
+            "with no branch of the nested compound any use, the branch it is in should fail as a whole");
+        await AssertPlan("KsOptionalTestPrimitiveRoot", [0], 1,
+            "an optional primitive should be skipped, and neither fail its branch nor be in the plan");
+        await AssertPlan("KsOptionalTestRequiredRoot", [1], 1,
+            "without optional, a primitive that cannot plan should fail its branch");
+        await AssertPlan("KsOptionalTestCompoundRoot", [0], 1,
+            "an optional compound should be skipped, and neither fail its branch nor add a traversal entry");
     }
 
-    /// <summary>
-    ///     With no branch of the nested compound any use, the branch it is in fails as a whole.
-    /// </summary>
-    [Test]
-    public async Task TestNoNestedBranchWorkingFailsTheOuterBranch()
+    private async Task AssertPlan(string rootCompound, List<int> expectedRecord, int expectedTasks, string message)
     {
-        var plan = await PlanFor("KsBacktrackTestNothingWorksRoot");
+        var plan = await PlanFor(rootCompound);
 
-        Assert.That(plan, Is.Not.Null);
+        Assert.That(plan, Is.Not.Null, $"{rootCompound} should plan: {message}");
         Assert.Multiple(() =>
         {
-            Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(new List<int> { 1 }));
-            Assert.That(plan.Tasks, Has.Count.EqualTo(1));
-        });
-    }
-
-    [Test]
-    public async Task TestOptionalPrimitiveIsSkipped()
-    {
-        var plan = await PlanFor("KsOptionalTestPrimitiveRoot");
-
-        Assert.That(plan, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(new List<int> { 0 }),
-                "a skipped optional primitive must not fail its branch");
-            Assert.That(plan.Tasks, Has.Count.EqualTo(1), "the skipped primitive must not be in the plan");
-        });
-    }
-
-    [Test]
-    public async Task TestRequiredPrimitiveStillFailsBranch()
-    {
-        var plan = await PlanFor("KsOptionalTestRequiredRoot");
-
-        Assert.That(plan, Is.Not.Null);
-        Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(new List<int> { 1 }),
-            "without optional, a primitive that cannot plan fails its branch as before");
-    }
-
-    [Test]
-    public async Task TestOptionalCompoundIsSkipped()
-    {
-        var plan = await PlanFor("KsOptionalTestCompoundRoot");
-
-        Assert.That(plan, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(new List<int> { 0 }),
-                "a skipped optional compound must not fail its branch, nor add a traversal entry");
-            Assert.That(plan.Tasks, Has.Count.EqualTo(1));
+            Assert.That(plan!.BranchTraversalRecord, Is.EqualTo(expectedRecord), $"{rootCompound}, branches taken: {message}");
+            Assert.That(plan.Tasks, Has.Count.EqualTo(expectedTasks), $"{rootCompound}, tasks planned: {message}");
         });
     }
 
@@ -200,7 +160,7 @@ public sealed class KsHtnOptionalTaskTest : GameTest
 
         HTNPlan? plan = null;
 
-        await server.WaitPost(() =>
+        await server.WaitAssertion(() =>
         {
             var ownerUid = entManager.SpawnEntity(null, MapCoordinates.Nullspace);
             var blackboard = new NPCBlackboard();
@@ -219,8 +179,8 @@ public sealed class KsHtnOptionalTaskTest : GameTest
                 job.Run();
             }
 
-            Assert.That(job.Status, Is.EqualTo(JobStatus.Finished));
-            Assert.That(job.Exception, Is.Null);
+            Assert.That(job.Status, Is.EqualTo(JobStatus.Finished), $"{rootCompound} should finish planning");
+            Assert.That(job.Exception, Is.Null, $"{rootCompound} should plan without an exception");
             plan = job.Result;
 
             entManager.DeleteEntity(ownerUid);

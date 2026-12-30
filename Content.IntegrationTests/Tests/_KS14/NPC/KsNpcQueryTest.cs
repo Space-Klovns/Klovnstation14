@@ -15,6 +15,7 @@ using Content.Server.Explosion.EntitySystems;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Queries.Considerations;
 using Content.Server.NPC.Queries.Curves;
 using Content.Shared._KS14.NPC;
@@ -133,36 +134,12 @@ public sealed class KsNpcQueryTest : GameTest
 
     /// <summary>
     ///     A flash is nothing to run from for an NPC it would do nothing to, even at its feet, where the margin would have it
-    ///         run from any reach at all. That goes for flashes only: the same NPC runs from an explosive.
+    ///         run from any reach at all. That goes for flashes only: the same NPC runs from an explosive. What protects it may
+    ///         be what it wears, and stops when taken off. Asking whether a flash would matter does not flash anything: a
+    ///         consideration changes nothing.
     /// </summary>
     [Test]
     public async Task TestFlashProtectionRulesOutFlashes()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        var danger = new TargetDangerRangeCon { Curve = new BoolCurve() };
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            danger.Initialise(entManager.EntitySysManager.DependencyCollection);
-
-            var flashProofUid = SpawnAt(entManager, FlashProofMob, gridUid, 0, 0);
-            var flashUid = SpawnAt(entManager, TestFlash, gridUid, 0, 0);
-            var explosiveUid = SpawnAt(entManager, TestExplosive, gridUid, 0, 0);
-            var blackboard = new NPCBlackboard();
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(danger.GetScore(blackboard, flashProofUid, flashUid), Is.Zero, "a flash cannot touch it");
-                Assert.That(danger.GetScore(blackboard, flashProofUid, explosiveUid), Is.EqualTo(1f), "an explosive still can");
-            });
-        });
-    }
-
-    /// <summary>
-    ///     What protects an NPC from a flash may be what it wears, and stops when taken off.
-    /// </summary>
-    [Test]
-    public async Task TestWornFlashProtection()
     {
         var (entManager, gridUid) = await SetUpGrid();
         var inventorySystem = entManager.System<InventorySystem>();
@@ -172,41 +149,32 @@ public sealed class KsNpcQueryTest : GameTest
         {
             danger.Initialise(entManager.EntitySysManager.DependencyCollection);
 
-            var ownerUid = SpawnAt(entManager, ClothedMob, gridUid, 0, 0);
-            var flashUid = SpawnAt(entManager, TestFlash, gridUid, 0, 0);
-            var gogglesUid = SpawnAt(entManager, FlashGoggles, gridUid, 0, 0);
             var blackboard = new NPCBlackboard();
-
-            Assert.That(danger.GetScore(blackboard, ownerUid, flashUid), Is.EqualTo(1f), "bare-eyed, it should run");
-
-            Assert.That(inventorySystem.TryEquip(ownerUid, gogglesUid, "eyes", silent: true, force: true));
-            Assert.That(danger.GetScore(blackboard, ownerUid, flashUid), Is.Zero, "with them on, it need not");
-
-            Assert.That(inventorySystem.TryUnequip(ownerUid, "eyes", silent: true, force: true));
-            Assert.That(danger.GetScore(blackboard, ownerUid, flashUid), Is.EqualTo(1f), "and with them off it should run again");
-        });
-    }
-
-    /// <summary>
-    ///     Asking whether a flash would matter does not flash anything: a consideration changes nothing.
-    /// </summary>
-    [Test]
-    public async Task TestWeighingAFlashDoesNotHurt()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        var danger = new TargetDangerRangeCon { Curve = new BoolCurve() };
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            danger.Initialise(entManager.EntitySysManager.DependencyCollection);
-
-            var ownerUid = SpawnAt(entManager, HurtByFlashesMob, gridUid, 0, 0);
             var flashUid = SpawnAt(entManager, TestFlash, gridUid, 0, 0);
+            var explosiveUid = SpawnAt(entManager, TestExplosive, gridUid, 0, 0);
 
+            var flashProofUid = SpawnAt(entManager, FlashProofMob, gridUid, 0, 0);
             Assert.Multiple(() =>
             {
-                Assert.That(danger.GetScore(new NPCBlackboard(), ownerUid, flashUid), Is.EqualTo(1f), "it should run from something that would hurt it");
-                Assert.That(entManager.System<DamageableSystem>().GetTotalDamage(ownerUid).Float(), Is.Zero, "without having been hurt by the thought");
+                Assert.That(danger.GetScore(blackboard, flashProofUid, flashUid), Is.Zero, "a flash cannot touch it");
+                Assert.That(danger.GetScore(blackboard, flashProofUid, explosiveUid), Is.EqualTo(1f), "an explosive still can");
+            });
+
+            var clothedUid = SpawnAt(entManager, ClothedMob, gridUid, 0, 0);
+            var gogglesUid = SpawnAt(entManager, FlashGoggles, gridUid, 0, 0);
+            Assert.That(danger.GetScore(blackboard, clothedUid, flashUid), Is.EqualTo(1f), "bare-eyed, it should run");
+
+            Assert.That(inventorySystem.TryEquip(clothedUid, gogglesUid, "eyes", silent: true, force: true), "the test needs it wearing the goggles");
+            Assert.That(danger.GetScore(blackboard, clothedUid, flashUid), Is.Zero, "with goggles on, it need not run");
+
+            Assert.That(inventorySystem.TryUnequip(clothedUid, "eyes", silent: true, force: true), "the test needs the goggles off again");
+            Assert.That(danger.GetScore(blackboard, clothedUid, flashUid), Is.EqualTo(1f), "and with them off it should run again");
+
+            var hurtUid = SpawnAt(entManager, HurtByFlashesMob, gridUid, 0, 0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(danger.GetScore(blackboard, hurtUid, flashUid), Is.EqualTo(1f), "it should run from something that would hurt it");
+                Assert.That(entManager.System<DamageableSystem>().GetTotalDamage(hurtUid).Float(), Is.Zero, "without having been hurt by the thought");
             });
         });
     }
@@ -589,10 +557,11 @@ public sealed class KsNpcQueryTest : GameTest
     }
 
     /// <summary>
-    ///     Squadmates that planned side by side all reach the claim: the first gets it, and the rest fail and plan again.
+    ///     Of squadmates that planned side by side, the first to act goes on, and the rest fail and plan again: at the claim, and
+    ///         at a cooldown with <see cref="CooldownOperator.FailIfRunning"/>.
     /// </summary>
     [Test]
-    public async Task TestOnlyTheFirstToActOnAPlanGetsTheClaim()
+    public async Task TestOnlyTheFirstToActOnAPlanGoesOn()
     {
         var (entManager, gridUid) = await SetUpGrid();
         EntityUid firstUid = default;
@@ -613,18 +582,29 @@ public sealed class KsNpcQueryTest : GameTest
             var claim = new ClaimTargetOperator();
             claim.Initialize(entManager.EntitySysManager);
 
-            HTNOperatorStatus Act(EntityUid uid)
+            var cooldown = new CooldownOperator
+            {
+                Id = "KsQueryTestRaceCooldown",
+                Duration = System.TimeSpan.FromHours(1),
+                SquadWide = true,
+                FailIfRunning = true,
+            };
+            cooldown.Initialize(entManager.EntitySysManager);
+
+            HTNOperatorStatus Act(HTNOperator htnOperator, EntityUid uid)
             {
                 var blackboard = new NPCBlackboard();
                 blackboard.SetValue(NPCBlackboard.Owner, uid);
                 blackboard.SetValue(claim.TargetKey, targetUid);
-                return claim.Update(blackboard, 0f);
+                return htnOperator.Update(blackboard, 0f);
             }
 
             Assert.Multiple(() =>
             {
-                Assert.That(Act(firstUid), Is.EqualTo(HTNOperatorStatus.Finished));
-                Assert.That(Act(secondUid), Is.EqualTo(HTNOperatorStatus.Failed));
+                Assert.That(Act(claim, firstUid), Is.EqualTo(HTNOperatorStatus.Finished), "the first to claim the target gets it");
+                Assert.That(Act(claim, secondUid), Is.EqualTo(HTNOperatorStatus.Failed), "a squadmate cannot claim it after that");
+                Assert.That(Act(cooldown, firstUid), Is.EqualTo(HTNOperatorStatus.Finished), "the first to start the cooldown goes on");
+                Assert.That(Act(cooldown, secondUid), Is.EqualTo(HTNOperatorStatus.Failed), "a squadmate cannot start it while it runs");
             });
         });
     }
@@ -660,50 +640,6 @@ public sealed class KsNpcQueryTest : GameTest
             {
                 Assert.That(shot.GetScore(blackboard, ownerUid, shotUid), Is.EqualTo(1f));
                 Assert.That(shot.GetScore(blackboard, ownerUid, otherUid), Is.Zero);
-            });
-        });
-    }
-
-    /// <summary>
-    ///     With <see cref="CooldownOperator.FailIfRunning"/>, of squadmates that planned side by side, one gets to go on.
-    /// </summary>
-    [Test]
-    public async Task TestOnlyTheFirstToActOnAPlanStartsTheCooldown()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        EntityUid firstUid = default;
-        EntityUid secondUid = default;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            firstUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
-            secondUid = SpawnAt(entManager, SyndicateMob, gridUid, 1, 0);
-        });
-
-        await Pair.RunTicksSync(SquadUpdateTicks);
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var cooldown = new CooldownOperator
-            {
-                Id = "KsQueryTestRaceCooldown",
-                Duration = System.TimeSpan.FromHours(1),
-                SquadWide = true,
-                FailIfRunning = true,
-            };
-            cooldown.Initialize(entManager.EntitySysManager);
-
-            HTNOperatorStatus Act(EntityUid uid)
-            {
-                var blackboard = new NPCBlackboard();
-                blackboard.SetValue(NPCBlackboard.Owner, uid);
-                return cooldown.Update(blackboard, 0f);
-            }
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(Act(firstUid), Is.EqualTo(HTNOperatorStatus.Finished));
-                Assert.That(Act(secondUid), Is.EqualTo(HTNOperatorStatus.Failed));
             });
         });
     }
@@ -751,17 +687,8 @@ public sealed class KsNpcQueryTest : GameTest
         });
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() =>
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-12, -12), new Vector2i(12, 12)).Owner);
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-12, -12), new Vector2i(12, 12));
     }
 }

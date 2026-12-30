@@ -394,17 +394,9 @@ public sealed class KsNpcGrenadeCookTest : GameTest
             left = (entManager.GetComponent<TimerTriggerComponent>(grenadeUid).NextTrigger - timing.CurTime).TotalSeconds;
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() => gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -4), new Vector2i(12, 10)).Owner);
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-6, -4), new Vector2i(12, 10));
     }
 
     /// <summary>

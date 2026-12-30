@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
@@ -347,7 +348,8 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     /// <summary>
     ///     A pry that starts nothing is not a breach: with the same pry already on the clock (a duplicate do-after is
     ///         refused, though the prying system still reports the attempt as made), starting one is refused, and leaves
-    ///         no breach and the weapon in hand.
+    ///         no breach and the weapon in hand. A door steering failed to start forcing like that is left alone for a
+    ///         while: no new try (and no swap of hands) each tick.
     /// </summary>
     [Test]
     public async Task TestRefusedPryIsNoBreach()
@@ -355,27 +357,37 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         var scene = await SetUp(lockedFirelock: true, airlockFirst: true);
         var entManager = scene.EntManager;
         var doorSystem = entManager.System<NpcDoorSystem>();
-        var handsSystem = entManager.System<SharedHandsSystem>();
-        var started = true;
-        var breaching = true;
-        var activeHand = "";
+        var doAfterSystem = entManager.System<SharedDoAfterSystem>();
+        var retryDelay = TimeSpan.Zero;
 
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
+        {
+            StartPry();
+            Assert.That(doorSystem.TryStartBreach(scene.WalkerUid, scene.FirelockUid, scene.JawsUid, NpcDoorSystem.DefaultBreachTimeout, fromSteering: false),
+                Is.False, "a pry that could not start should not count as a breach");
+            Assert.That(entManager.HasComponent<NpcBreachingComponent>(scene.WalkerUid), Is.False, "and leaves no breach behind");
+            Assert.That(entManager.System<SharedHandsSystem>().GetActiveHand(scene.WalkerUid), Is.EqualTo("right"), "with the weapon still in hand");
+            Assert.That(doorSystem.IsBreachRetryPending(scene.WalkerUid, scene.FirelockUid), Is.False, "a breach steering did not ask for should not hold it off the door");
+
+            // The refused one also ended the pry it was a duplicate of. Steering's does too, so its second try is up against nothing but the wait.
+            var steeringPryId = StartPry();
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "steering's start should fail while the other pry runs");
+            Assert.That(doAfterSystem.GetStatus(steeringPryId), Is.Not.EqualTo(DoAfterStatus.Running), "precondition: no pry is left to refuse the next as a duplicate");
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "and steering should not try again straight away");
+            retryDelay = entManager.GetComponent<NpcDoorUserComponent>(scene.WalkerUid).BreachRetryDelay;
+        });
+
+        // Only the wait held it back: with that over, the same start works.
+        await Pair.RunTicksSync((int) ((retryDelay.TotalSeconds + 0.5) * Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate));
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), "a while later steering should force the door"));
+
+        DoAfterId? StartPry()
         {
             Assert.That(entManager.System<PryingSystem>().TryPry(scene.FirelockUid, scene.WalkerUid, out var pryId, scene.JawsUid) && pryId != null,
                 "the pry that is already under way should start");
-
-            started = doorSystem.TryStartBreach(scene.WalkerUid, scene.FirelockUid, scene.JawsUid, NpcDoorSystem.DefaultBreachTimeout, fromSteering: false);
-            breaching = entManager.HasComponent<NpcBreachingComponent>(scene.WalkerUid);
-            activeHand = handsSystem.GetActiveHand(scene.WalkerUid) ?? "";
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(started, Is.False, "a pry that could not start should not count as a breach");
-            Assert.That(breaching, Is.False, "and leaves no breach behind");
-            Assert.That(activeHand, Is.EqualTo("right"), "with the weapon still in hand");
-        });
+            return pryId;
+        }
     }
 
     /// <summary>
@@ -406,34 +418,6 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         {
             Assert.That(running, Is.False, "the pry should not outlive the breach");
             Assert.That(secondStarted, "so the next breach on the same door starts");
-        });
-    }
-
-    /// <summary>
-    ///     A door steering failed to start forcing is left alone for a while: no new try (and no swap of hands) each tick.
-    /// </summary>
-    [Test]
-    public async Task TestFailedStartBacksOff()
-    {
-        var scene = await SetUp(lockedFirelock: true, airlockFirst: true);
-        var entManager = scene.EntManager;
-        var doorSystem = entManager.System<NpcDoorSystem>();
-        var first = true;
-        var second = true;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            // A pry already on the clock makes steering's own start fail.
-            Assert.That(entManager.System<PryingSystem>().TryPry(scene.FirelockUid, scene.WalkerUid, out var pryId, scene.JawsUid) && pryId != null);
-            first = doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid);
-            entManager.System<SharedDoAfterSystem>().Cancel(pryId);
-            second = doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid);
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(first, Is.False, "the start fails while the other pry runs");
-            Assert.That(second, Is.False, "and steering does not try again straight away");
         });
     }
 
