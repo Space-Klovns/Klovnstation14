@@ -128,7 +128,8 @@ public sealed class KsTguiKnobTest : GameTest
 
     /// <summary>
     ///     Up is more, relative to the press, only once held for a tenth of a second, and nothing is reported until the button
-    ///         is let go.
+    ///         is let go. The value stays inside the range, and with no <c>stepPixelSize</c> the knob's own width is the whole
+    ///         range.
     /// </summary>
     [Test]
     public async Task DragChangesTheValueUpwardsAndReportsOnlyOnRelease()
@@ -158,40 +159,19 @@ public sealed class KsTguiKnobTest : GameTest
             Assert.That(changes, Is.EqualTo(new[] { 600f }));
             Assert.That(knob.Value, Is.EqualTo(600f), "The knob stays where it was let go.");
             Assert.That(knob.IsEditing, Is.False, "A drag does not start editing.");
-        });
-    }
 
-    [Test]
-    public async Task DragStaysInsideTheRange()
-    {
-        var changes = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var knob = Make(changes, value: 990f);
+            var nearTheTop = Make(changes, value: 990f);
+            nearTheTop.BeginPress(300f);
+            nearTheTop.Advance(KsTguiKnob.HoldSeconds);
+            nearTheTop.DragTo(-5000f);
+            Assert.That(nearTheTop.Value, Is.EqualTo(1000f), "A drag far up stops at the maximum.");
+            nearTheTop.DragTo(9000f);
+            Assert.That(nearTheTop.Value, Is.EqualTo(0f), "A drag far down stops at the minimum.");
 
-            knob.BeginPress(300f);
-            knob.Advance(KsTguiKnob.HoldSeconds);
-            knob.DragTo(-5000f);
-            Assert.That(knob.Value, Is.EqualTo(1000f));
-            knob.DragTo(9000f);
-            Assert.That(knob.Value, Is.EqualTo(0f));
-        });
-    }
-
-    /// <summary>
-    ///     With no <c>stepPixelSize</c> the knob's own width is the whole range.
-    /// </summary>
-    [Test]
-    public async Task DefaultStepPixelSizeIsTheKnobsWidthOverTheSteps()
-    {
-        var changes = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var knob = Make(changes);
-            knob.StepPixelSize = null;
-
-            knob.BeginPress(300f);
-            Assert.That(knob.EffectiveStepPixelSize, Is.EqualTo(39f / 200f).Within(0.0001f));
+            var withoutStepSize = Make(changes);
+            withoutStepSize.StepPixelSize = null;
+            withoutStepSize.BeginPress(300f);
+            Assert.That(withoutStepSize.EffectiveStepPixelSize, Is.EqualTo(39f / 200f).Within(0.0001f), "The 39px knob's width over its 200 steps.");
         });
     }
 

@@ -463,33 +463,25 @@ public sealed class KsTguiScrollTest : GameTest
                 Assert.That(tabs.Width, Is.EqualTo(300f), "The strip is the room it is given, not the tabs'");
                 Assert.That(tabs.LeftFade, Is.EqualTo(0f));
                 Assert.That(tabs.RightFade, Is.EqualTo(KsTguiTabs.MaskWidth), "3.25em of 12px");
-                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)));
+                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)), "A button only where there is more");
             });
 
             tabs.Parent!.Orphan();
-        });
-    }
 
-    [Test]
-    public async Task TabsThatFitHaveNoFadeAndNoButtons()
-    {
-        await Client.WaitAssertion(() =>
-        {
-            var tabs = Strip(2, 600f);
-
+            var fitting = Strip(2, 600f);
             Assert.Multiple(() =>
             {
-                Assert.That(tabs.LeftFade, Is.EqualTo(0f));
-                Assert.That(tabs.RightFade, Is.EqualTo(0f));
-                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, false)));
+                Assert.That(fitting.LeftFade, Is.EqualTo(0f), "Tabs that fit don't fade on the left");
+                Assert.That(fitting.RightFade, Is.EqualTo(0f), "Tabs that fit don't fade on the right");
+                Assert.That(fitting.ScrollButtonsShown, Is.EqualTo((false, false)), "Tabs that fit need no buttons");
             });
 
-            tabs.Parent!.Orphan();
+            fitting.Parent!.Orphan();
         });
     }
 
     [Test]
-    public async Task TheRightButtonScrollsByHalfTheWidthAndTheFadeFollows()
+    public async Task TheButtonsScrollByHalfTheWidthAndTheFadeFollows()
     {
         KsTguiTabs tabs = null!;
         await Client.WaitPost(() => tabs = Strip(10, 300f));
@@ -510,6 +502,16 @@ public sealed class KsTguiScrollTest : GameTest
             });
         });
 
+        await Client.WaitPost(() => Press(tabs.ScrollLeftButton));
+        await Settle(tabs);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(0f).Within(0.01f), "The left button goes back to the start");
+            Assert.That(tabs.LeftFade, Is.EqualTo(0f), "Back at the start nothing fades on the left");
+            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)), "Back at the start only the right button is left");
+        });
+
         // Far enough to reach the end: the right side loses its fade and button.
         for (var i = 0; i < 10; i++)
         {
@@ -525,27 +527,6 @@ public sealed class KsTguiScrollTest : GameTest
                 Assert.That(tabs.LeftFade, Is.EqualTo(KsTguiTabs.MaskWidth));
                 Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((true, false)));
             });
-
-            tabs.Parent!.Orphan();
-        });
-    }
-
-    [Test]
-    public async Task TheLeftButtonScrollsBackToTheStart()
-    {
-        KsTguiTabs tabs = null!;
-        await Client.WaitPost(() => tabs = Strip(10, 300f));
-
-        await Client.WaitPost(() => Press(tabs.ScrollRightButton));
-        await Settle(tabs);
-        await Client.WaitPost(() => Press(tabs.ScrollLeftButton));
-        await Settle(tabs);
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(tabs.ScrollOffset, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(tabs.LeftFade, Is.EqualTo(0f));
-            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)));
 
             tabs.Parent!.Orphan();
         });
