@@ -151,6 +151,8 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
         // Whatever placed it: a dungeon layer, a room template, the raid's own fixtures.
         var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
         tally.WallMountProblems.AddRange(KsRaidWallMountFacing.FindProblems(SEntMan, grid, out var wallMounts, out _).Select(problem => $"{label}: {problem}"));
+        TestContext.Out.WriteLine($"{label}: {wallMounts} wall mounts");
+        Assert.That(wallMounts, Is.GreaterThan(0), $"{label}: no wall mounts");
         tally.WallMounts += wallMounts;
     }
 
@@ -176,7 +178,6 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
         }
 
         TestContext.Out.WriteLine($"{tally.WallMounts} wall mounts over {raids} raids, {tally.WallMountProblems.Count} facing no floor");
-        Assert.That(tally.WallMounts, Is.GreaterThan(0), "no wall mounts on any raid");
         Assert.That(tally.WallMountProblems, Is.Empty, "wall mounts face no floor");
 
         CheckMarkedFixtures(tally.MarkedFixtures, raids);

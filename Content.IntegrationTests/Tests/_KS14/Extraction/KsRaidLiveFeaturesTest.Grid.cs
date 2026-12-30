@@ -143,7 +143,7 @@ public sealed partial class KsRaidLiveFeaturesTest
         // later. Its own switch, as the bus is slower than the doors to show it.
         var generatorUid = SComp<KsRaidPowerComponent>(mapUid).Generator!.Value;
         Assert.That(SComp<KsPowerSwitchComponent>(generatorUid).On, Is.True,
-            $"{label}: the plant was switched off within {ticks} ticks of the lead being cut, so dark doors say nothing about the lead");
+            $"{label}: the doors still had power when the raid's response switched the plant off, {ticks} ticks after their lead was cut");
         Assert.That(dark, Is.EqualTo(doors.Count),
             $"{label}: after the lead of the {KsRaidDistricts.GetName(strip.District)} was cut, {doors.Count - dark} of its {doors.Count} Plant doors kept power");
         TestContext.Out.WriteLine($"{label}: lead of the {KsRaidDistricts.GetName(strip.District)} cut, its {doors.Count} Plant doors dark after {ticks} ticks ({ticks / (float) Server.ResolveDependency<IGameTiming>().TickRate:0.0} s)");
