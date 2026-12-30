@@ -29,7 +29,7 @@ public sealed class KsExtractionHubMapTest : GameTest
     private readonly ProtoId<GameMapPrototype> _hubMap = "KsExtractionHub";
 
     [Test]
-    public async Task HubGridLoadsWhereItWasMappedAndUnrotated()
+    public async Task HubLoadsWhereItWasMappedWithItsMissionBoard()
     {
         if (!SProtoMan.HasIndex(_hubMap))
             Assert.Ignore("The extraction hub lives in the private module, and it is not there.");

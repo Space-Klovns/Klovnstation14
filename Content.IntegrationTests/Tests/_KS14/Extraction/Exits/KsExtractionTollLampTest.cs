@@ -169,8 +169,8 @@ public sealed class KsExtractionTollLampTest : GameTest
         return SEntMan.GetComponent<KsExtractionTollComponent>(_gateUid).Price;
     }
 
-    private float Near => _radius * 0.3f;
-    private float Far => _radius + 4f;
+    private float Near => _radius * 0.8f;
+    private float Far => _radius + 1f;
 
     /// <summary>
     ///     The lamp counts the living contractors in its radius: green when all of them can pay, blue when some can, amber
