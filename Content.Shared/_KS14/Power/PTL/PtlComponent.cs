@@ -48,11 +48,20 @@ public sealed partial class PtlComponent : Component
     [AutoPausedField]
     public TimeSpan NextShotAt = TimeSpan.Zero;
 
+    /// <summary>
+    ///     What a shot does per megajoule of charge, before <see cref="DamageMultiplier"/>.
+    /// </summary>
     [DataField]
     public DamageSpecifier BaseBeamDamage = new();
 
     [DataField]
     public float DamageMultiplier = 2.0f;
+
+    /// <summary>
+    ///     The most damage a shot does in total, whatever the charge.
+    /// </summary>
+    [DataField]
+    public float MaxBeamDamage = 300f;
 
     /// <summary>
     ///     Amount of power required to start emitting radiation and blinding people that come nearby

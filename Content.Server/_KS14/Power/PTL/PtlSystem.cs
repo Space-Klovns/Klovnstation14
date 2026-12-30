@@ -10,6 +10,7 @@ using Content.Shared.Stacks;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
+using Content.Shared.Weapons.Hitscan.Systems;
 using Content.Shared.Power.Components;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
@@ -120,8 +121,9 @@ public sealed partial class PtlSystem : EntitySystem
             maxCharge));
     }
 
-    [SubscribeLocalEvent]
-    private void OnHitscanTrace(EntityUid uid, HitscanBasicDamageComponent component, ref HitscanTraceEvent args)
+    // The raycast deals the damage in its handler of this same event, so it has to be set before.
+    [SubscribeLocalEvent(before: [typeof(HitscanBasicRaycastSystem)])]
+    private void OnHitscanTrace(Entity<HitscanBasicDamageComponent> entity, ref HitscanTraceEvent args)
     {
         if (!TryComp<PtlComponent>(args.Gun, out var ptl))
             return;
@@ -132,7 +134,12 @@ public sealed partial class PtlSystem : EntitySystem
         var megajoule = 1e6;
         var charge = _batterySystem.GetCharge((args.Gun, battery)) / megajoule;
 
-        component.Damage = ptl.BaseBeamDamage * (float)charge * ptl.DamageMultiplier;
+        var damage = ptl.BaseBeamDamage * (float)charge * ptl.DamageMultiplier;
+        var totalDamage = (float)damage.GetTotal();
+        if (totalDamage > ptl.MaxBeamDamage)
+            damage *= ptl.MaxBeamDamage / totalDamage;
+
+        entity.Comp.Damage = damage;
     }
 
     public override void Update(float frameTime)
