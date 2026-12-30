@@ -24,8 +24,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcLightDetectionAmbientTest : GameTest
 {
-    // Light levels need a server light tree, which the server only builds if told to at startup.
-    public override PoolSettings PoolSettings => new() { ServerLightTree = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -36,8 +35,8 @@ public sealed class KsNpcLightDetectionAmbientTest : GameTest
     private const string Target = "KsLightAmbientTestTarget";
 
     /// <summary>
-    ///     A map lit white by day: a target out in it is as lit as the client's day and night has it at the time. Two times
-    ///         half a day apart, so one is day and the other night, give each its own level.
+    ///     A map lit white by day: a target out in it is as lit as the client's day and night has it at the time. Midnight
+    ///         and noon, whatever time the server has got to, give each its own level.
     /// </summary>
     [Test]
     public async Task TestDayAndNightGoByTheLightCycle()
@@ -68,14 +67,15 @@ public sealed class KsNpcLightDetectionAmbientTest : GameTest
             var metaDataSystem = entManager.System<MetaDataSystem>();
             var levels = new float[2];
 
+            // The server may have run other tests first, for long enough to be anywhere in the cycle.
+            var elapsed = timing.CurTime
+                .Subtract(gameTicker.RoundStartTimeSpan)
+                .Subtract(metaDataSystem.GetPauseTime(map.MapUid));
+
             for (var i = 0; i < 2; i++)
             {
-                cycleComponent.Offset = cycleComponent.Duration * (i * 0.5);
-                var time = (float) timing.CurTime
-                    .Add(cycleComponent.Offset)
-                    .Subtract(gameTicker.RoundStartTimeSpan)
-                    .Subtract(metaDataSystem.GetPauseTime(map.MapUid))
-                    .TotalSeconds;
+                cycleComponent.Offset = cycleComponent.Duration * (i * 0.5) - elapsed;
+                var time = (float) elapsed.Add(cycleComponent.Offset).TotalSeconds;
                 var expected = lightLevelSystem.ColorToLevel(
                     SharedLightCycleSystem.GetColor((map.MapUid, cycleComponent), Color.White, time));
 
@@ -85,7 +85,7 @@ public sealed class KsNpcLightDetectionAmbientTest : GameTest
                 Assert.That(levels[i], Is.EqualTo(expected).Within(0.02f), $"at offset {cycleComponent.Offset}, as lit as the cycle has it");
             }
 
-            Assert.That(System.MathF.Abs(levels[0] - levels[1]), Is.GreaterThan(0.2f), "half a day apart, day and night should differ");
+            Assert.That(levels[1] - levels[0], Is.GreaterThan(0.2f), "noon should be lighter than midnight");
         });
     }
 

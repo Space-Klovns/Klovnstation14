@@ -43,7 +43,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestFixture]
 public sealed class KsRaidDarkNpcTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, ServerLightTree = true, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     [TestPrototypes]
     private const string Prototypes = @"
