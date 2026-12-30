@@ -95,6 +95,12 @@ public sealed partial class KsRaidPowerGridTest
             {
                 var expected = gridComponent.Strips.Keys.OrderBy(district => district).Select(district => (district, on, KsRaidPowerChangeCause.Remote)).ToList();
                 Assert.That(Seen(probe), Is.EqualTo(expected), $"switching {(on ? "on" : "off")} from afar should be every district's remote change");
+                foreach (var other in gridComponent.Strips.Values)
+                {
+                    var name = KsRaidDistricts.GetName(other.District);
+                    Assert.That(SComp<KsPowerSwitchComponent>(other.Relay).On, Is.True, $"switched {(on ? "on" : "off")} from afar: the {name} relay should stay closed, off is the generator's switch alone");
+                    Assert.That(SComp<ApcComponent>(other.Apc).MainBreakerEnabled, Is.True, $"switched {(on ? "on" : "off")} from afar: the {name} breaker should stay closed");
+                }
             });
         }
     }
@@ -127,24 +133,6 @@ public sealed partial class KsRaidPowerGridTest
     }
 
     [Test]
-    public async Task SwitchingOffFromAfarLeavesTheStripsAlone()
-    {
-        var raidMapUid = await MakeRaid(1);
-        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-
-        await Server.WaitPost(() => Assert.That(Server.System<KsRaidPowerSystem>().TrySwitchPower(raidMapUid, false), Is.True));
-        await WaitUntil(() => gridComponent.Strips.Values.All(strip => !IsDistrictLive(raidMapUid, strip)));
-        await Server.WaitAssertion(() =>
-        {
-            foreach (var strip in gridComponent.Strips.Values)
-            {
-                Assert.That(SComp<KsPowerSwitchComponent>(strip.Relay).On, Is.True, "off from afar is the generator's switch alone");
-                Assert.That(SComp<ApcComponent>(strip.Apc).MainBreakerEnabled, Is.True);
-            }
-        });
-    }
-
-    [Test]
     public async Task ACutLeadStaysDeadAfterARemoteRestore()
     {
         var raidMapUid = await MakeRaid(1);
@@ -153,20 +141,7 @@ public sealed partial class KsRaidPowerGridTest
         var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
         var strip = gridComponent.Strips.Values.OrderBy(candidate => candidate.District).First(candidate => candidate.LeadTile != null);
 
-        EntityUid leadUid = default;
-        await Server.WaitPost(() =>
-        {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
-            var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, grid, strip.LeadTile!.Value);
-            while (anchored.MoveNext(out var uid))
-            {
-                if (SEntMan.GetComponent<MetaDataComponent>(uid.Value).EntityPrototype?.ID == LeadCable.Id)
-                    leadUid = uid.Value;
-            }
-
-            SEntMan.DeleteEntity(leadUid);
-        });
+        await CutLead(raidMapUid, strip);
         await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
 
         // The relay and the breaker opened too, as a saboteur would: those come back, the cable does not.
