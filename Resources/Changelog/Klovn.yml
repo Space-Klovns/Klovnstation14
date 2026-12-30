@@ -4543,3 +4543,11 @@ Entries:
         little to one side.
   id: 371
   time: '2026-12-30T09:56:33.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The nuke calibration event now also arms the nuke when the nuclear
+        authentication disk is in it, ejecting the disk first.
+  id: 372
+  time: '2026-12-30T11:16:23.0000000+00:00'
