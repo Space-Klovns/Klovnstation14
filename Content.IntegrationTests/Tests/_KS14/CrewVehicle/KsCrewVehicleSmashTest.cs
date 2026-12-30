@@ -165,52 +165,24 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         Assert.That(clientSideSparks, Is.Zero, "the driver's client never spawns sparks of its own");
     }
 
-    [Test]
-    public async Task FastHullSmashesThroughAWhitelistedObstacle()
-    {
-        var run = await SetUpAsync(BlockPrototype);
-        var hull = run.Scene.Hull;
-        var smashed = false;
-        var speedAtImpact = 0f;
-        var slowest = float.MaxValue;
-        await HoldAsync(hull, DirectionFlag.North, TickRate * 3, () =>
-        {
-            // The tick it breaks is the tick it was hit: the speed then is already the one it kept.
-            var speed = HullVelocity(hull).Length();
-            smashed |= SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle);
-            if (smashed)
-                slowest = MathF.Min(slowest, speed);
-            else
-                speedAtImpact = MathF.Max(speedAtImpact, speed);
-
-            return false;
-        });
-
-        await Server.WaitAssertion(() =>
-        {
-            var smash = SComp<KsCrewVehicleSmashComponent>(hull);
-            Assert.That(speedAtImpact, Is.GreaterThanOrEqualTo(smash.MinSpeed), "precondition: going fast enough");
-            Assert.That(smashed, Is.True, "a whitelisted obstacle hit fast enough should break");
-            Assert.That(slowest, Is.LessThanOrEqualTo(speedAtImpact * smash.SmashSpeedRetained + 0.05f), "the hull losing speed");
-            Assert.That(Damage(hull), Is.GreaterThan(FixedPoint2.Zero), "and taking damage");
-            Assert.That(Vector2.Dot(HullPosition(hull), run.Facing), Is.GreaterThan(4f), "and driving on through");
-        });
-    }
-
     /// <summary>
     ///     On the driver's own client, the hull drives straight on through what it smashes: it never steps backward,
-    ///         though that client hears the window broke only a round trip later.
+    ///         though that client hears the window broke only a round trip later. With latency, it replays the smash from
+    ///         older states as they come in.
     /// </summary>
-    [Test]
-    public async Task SmashingNeverStepsBackOnTheDriversClient()
+    [TestCase(0)]
+    [TestCase(3)]
+    [TestCase(6)]
+    public async Task SmashingNeverStepsBackOnTheDriversClient(int latencyTicks)
     {
         var run = await SetUpAsync(BlockPrototype);
+        if (latencyTicks > 0)
+            await SimulateLatencyAsync(latencyTicks);
+
         var clientHull = ToClient(run.Scene.Hull);
         float ClientAlong() => Vector2.Dot(CEntMan.GetComponent<TransformComponent>(clientHull).LocalPosition, run.Facing);
 
-        // Up to speed first: the smash is what this watches.
         await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Down);
-        await RunTicks(TickRate / 2);
         var previous = 0f;
         await Client.WaitPost(() => previous = ClientAlong());
         var worstStepBack = 0f;
@@ -229,52 +201,21 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
 
         await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Up);
         var topStep = 0f;
-        await Server.WaitPost(() => topStep = TopSpeed(run.Scene.Hull) / TickRate);
-        TestContext.Out.WriteLine($"worst client step back {worstStepBack}, longest step {longestStep} of {topStep} a tick");
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle), Is.True, "precondition: smashed");
+            topStep = TopSpeed(run.Scene.Hull) / TickRate;
+            Assert.That(IsGone(run.Obstacle), Is.True, "precondition: smashed");
             Assert.That(Vector2.Dot(HullPosition(run.Scene.Hull), run.Facing), Is.GreaterThan(4f), "precondition: and through");
         });
+        TestContext.Out.WriteLine($"worst client step back {worstStepBack}, longest step {longestStep} of {topStep} a tick");
+
         // Stopped at the window until the server's word, the hull steps back out of it, then jumps on to catch up.
         Assert.Multiple(() =>
         {
             Assert.That(worstStepBack, Is.LessThan(0.001f), "the driver's client shouldn't see the hull step backward");
-            Assert.That(longestStep, Is.LessThan(topStep * 1.05f), "nor jump forward to catch up");
+            if (latencyTicks == 0)
+                Assert.That(longestStep, Is.LessThan(topStep * 1.05f), "nor jump forward to catch up");
         });
-    }
-
-    /// <summary>
-    ///     The same, a round trip away: the driver's client replays the smash from older states as they come in.
-    /// </summary>
-    [TestCase(3)]
-    [TestCase(6)]
-    public async Task SmashingNeverStepsBackOnALaggingDriversClient(int latencyTicks)
-    {
-        var run = await SetUpAsync(BlockPrototype);
-        await SimulateLatencyAsync(latencyTicks);
-        var clientHull = ToClient(run.Scene.Hull);
-        float ClientAlong() => Vector2.Dot(CEntMan.GetComponent<TransformComponent>(clientHull).LocalPosition, run.Facing);
-
-        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Down);
-        var previous = 0f;
-        await Client.WaitPost(() => previous = ClientAlong());
-        var worstStepBack = 0f;
-        for (var tick = 0; tick < TickRate * 3; tick++)
-        {
-            await RunTicks(1);
-            await Client.WaitPost(() =>
-            {
-                var along = ClientAlong();
-                worstStepBack = MathF.Max(worstStepBack, previous - along);
-                previous = along;
-            });
-        }
-
-        await SetMovementKey(DirectionFlag.North, Robust.Shared.Input.BoundKeyState.Up);
-        await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle), Is.True, "precondition: smashed"));
-        Assert.That(worstStepBack, Is.LessThan(0.001f), "a lagging driver's client shouldn't see the hull step backward");
     }
 
     /// <summary>
@@ -358,19 +299,32 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         });
     }
 
-    [Test]
-    public async Task GentleHullBreaksNothing()
+    /// <summary>
+    ///     Too slow to smash or crash, a hull nudging a weak obstacle or a wall harms neither and isn't stalled.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task GentleHullBreaksNothing(bool wall)
     {
-        var run = await SetUpAsync(BlockPrototype, GentleHullPrototype);
-        await HoldAsync(run.Scene.Hull, DirectionFlag.North, TickRate * 3);
+        var run = await SetUpAsync(wall ? TestWallPrototype : BlockPrototype, GentleHullPrototype);
+        var hull = run.Scene.Hull;
+        var everStalled = false;
+        var reached = false;
+        await HoldAsync(hull, DirectionFlag.North, TickRate * 3, () =>
+        {
+            everStalled |= !CanMove(hull);
+            reached |= !IsGone(run.Obstacle) && HardBox(hull).Enlarged(0.1f).Intersects(HardBox(run.Obstacle));
+            return false;
+        });
         await Server.WaitAssertion(() =>
         {
-            Assert.That(TopSpeed(run.Scene.Hull), Is.LessThan(SComp<KsCrewVehicleSmashComponent>(run.Scene.Hull).MinSpeed),
+            Assert.That(TopSpeed(hull), Is.LessThan(SComp<KsCrewVehicleSmashComponent>(hull).MinSpeed),
                 "precondition: this hull can't go fast enough");
+            Assert.That(reached, Is.True, "precondition: the hull drove up against the obstacle");
             Assert.That(SEntMan.Deleted(run.Obstacle), Is.False, "too slow, nothing breaks");
             Assert.That(Damage(run.Obstacle), Is.EqualTo(FixedPoint2.Zero), "nor is damaged");
-            Assert.That(Damage(run.Scene.Hull), Is.EqualTo(FixedPoint2.Zero), "nor the hull");
-            Assert.That(CanMove(run.Scene.Hull), Is.True, "and a bump doesn't stall it");
+            Assert.That(Damage(hull), Is.EqualTo(FixedPoint2.Zero), "nor the hull");
+            Assert.That(everStalled, Is.False, "and a gentle bump doesn't stall it");
         });
     }
 
@@ -392,7 +346,7 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         {
             var speed = HullVelocity(hull).Length();
             everStalled |= !CanMove(hull);
-            smashed |= SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle);
+            smashed |= IsGone(run.Obstacle);
             if (smashed)
                 slowest = MathF.Min(slowest, speed);
             else
@@ -442,14 +396,14 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
             {
                 if (hit < hits)
                 {
-                    Assert.That(SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle), Is.False, $"hit {hit}: it stands");
+                    Assert.That(IsGone(run.Obstacle), Is.False, $"hit {hit}: it stands");
                     Assert.That(Damage(run.Obstacle), Is.GreaterThan(FixedPoint2.Zero), $"hit {hit}: damaged");
                     Assert.That(CanMove(hull), Is.False, $"hit {hit}: the hull is stalled");
                     Assert.That(Damage(hull), Is.GreaterThan(FixedPoint2.Zero), $"hit {hit}: and damaged");
                 }
                 else
                 {
-                    Assert.That(SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle), Is.True, $"hit {hit}: it breaks");
+                    Assert.That(IsGone(run.Obstacle), Is.True, $"hit {hit}: it breaks");
                 }
             });
 
@@ -511,11 +465,11 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         var hull = run.Scene.Hull;
         await StartEngineAsync(hull);
         await HoldAsync(hull, DirectionFlag.North, TickRate * 6, () =>
-            SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle) || !CanMove(hull));
+            IsGone(run.Obstacle) || !CanMove(hull));
 
         await Server.WaitAssertion(() =>
         {
-            var gone = SEntMan.Deleted(run.Obstacle) || EntityManagerQueued(run.Obstacle);
+            var gone = IsGone(run.Obstacle);
             Assert.That(gone || Damage(run.Obstacle) > FixedPoint2.Zero, Is.True, "the chair feels the hit");
             Assert.That(gone || !CanMove(hull) || Damage(hull) > FixedPoint2.Zero, Is.True, "and a chair that stands stops the hull with a crash");
             Assert.That(!gone || HullVelocity(hull).Length() > 0f, Is.True, "a chair that breaks lets it drive on");
@@ -611,24 +565,6 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         Assert.That(lateTicks, Is.Zero, "past the stall's end, the driver's client should let the hull drive at once");
     }
 
-    [Test]
-    public async Task GentleBumpIntoAWallDoesNotStall()
-    {
-        var run = await SetUpAsync(TestWallPrototype, GentleHullPrototype);
-        var everStalled = false;
-        await HoldAsync(run.Scene.Hull, DirectionFlag.North, TickRate * 3, () =>
-        {
-            everStalled |= !CanMove(run.Scene.Hull);
-            return false;
-        });
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(everStalled, Is.False, "a gentle bump shouldn't stall the hull");
-            Assert.That(Damage(run.Obstacle), Is.EqualTo(FixedPoint2.Zero), "nor damage the wall");
-        });
-    }
-
     /// <summary>
     ///     The shipped hulls tell walls apart and nothing else: walls are crashed into at once, windows, grilles, tables,
     ///         chairs and doors are not, and go by the damage they take.
@@ -652,5 +588,6 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         });
     }
 
-    private bool EntityManagerQueued(EntityUid uid) => SEntMan is EntityManager entityManager && entityManager.IsQueuedForDeletion(uid);
+    private bool IsGone(EntityUid uid) =>
+        SEntMan.Deleted(uid) || SEntMan is EntityManager entityManager && entityManager.IsQueuedForDeletion(uid);
 }

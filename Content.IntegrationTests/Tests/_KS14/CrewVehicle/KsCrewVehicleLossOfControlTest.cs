@@ -88,30 +88,42 @@ public sealed class KsCrewVehicleLossOfControlTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     Out of control the steering wanders, and never drives the hull past the top speed the driver could reach: a turn
+    ///         mixed into the held throttle doesn't add to it.
+    /// </summary>
     [Test]
     public async Task OutOfControlSteeringWanders()
     {
         var (scene, _) = await StunAtSpeedAsync(_wanders, new Vector2(0f, 8f));
         var start = Angle.Zero;
         var cap = 0;
+        var topSpeed = 0f;
         await Server.WaitPost(() =>
         {
             start = HullRotation(scene.Hull);
+            topSpeed = TopSpeed(scene.Hull);
             // Each interval picks left, right or straight on, a third each: plenty of intervals to see a turn, whichever
             //      tick this starts on, and turns that cancel out don't count against it (the furthest it turned does).
             var component = SComp<KsCrewVehicleLossOfControlComponent>(scene.Hull);
             cap = (int)(component.WanderInterval.TotalSeconds * TickRate * 30 / Math.Max(component.WanderStrength, 0.05f));
         });
 
+        // On past the first turn: turns are when it might go too fast.
         var furthest = 0.0;
-        for (var tick = 0; tick < cap && furthest <= 1; tick++)
+        var fastest = 0f;
+        for (var tick = 0; tick < TickRate * 3 || (tick < cap && furthest <= 1); tick++)
         {
             await RunTicks(1);
             await Server.WaitPost(() =>
-                furthest = Math.Max(furthest, Math.Abs(Angle.ShortestDistance(start, HullRotation(scene.Hull)).Degrees)));
+            {
+                furthest = Math.Max(furthest, Math.Abs(Angle.ShortestDistance(start, HullRotation(scene.Hull)).Degrees));
+                fastest = MathF.Max(fastest, HullVelocity(scene.Hull).Length());
+            });
         }
 
         Assert.That(furthest, Is.GreaterThan(1), "out of control, the steering wanders");
+        Assert.That(fastest, Is.LessThanOrEqualTo(topSpeed * 1.02f), "out of control, it runs no faster than it could be driven");
     }
 
     /// <summary>
@@ -159,25 +171,5 @@ public sealed class KsCrewVehicleLossOfControlTest : KsCrewVehicleDriveTestBase
         await Server.WaitAssertion(() =>
             Assert.That(SComp<KsCrewVehicleLossOfControlComponent>(scene.Hull).OutOfControl, Is.True,
                 "the next incapacitation rolls again"));
-    }
-
-    /// <summary>
-    ///     Wandering at full throttle never drives the hull past the top speed the driver could reach: a turn mixed into
-    ///         the held throttle doesn't add to it.
-    /// </summary>
-    [Test]
-    public async Task WanderingNeverExceedsTopSpeed()
-    {
-        var (scene, _) = await StunAtSpeedAsync(_wanders, new Vector2(0f, 8f));
-        var topSpeed = 0f;
-        await Server.WaitPost(() => topSpeed = TopSpeed(scene.Hull));
-        var fastest = 0f;
-        for (var tick = 0; tick < TickRate * 3; tick++)
-        {
-            await RunTicks(1);
-            await Server.WaitPost(() => fastest = MathF.Max(fastest, HullVelocity(scene.Hull).Length()));
-        }
-
-        Assert.That(fastest, Is.LessThanOrEqualTo(topSpeed * 1.02f), "out of control, it runs no faster than it could be driven");
     }
 }
