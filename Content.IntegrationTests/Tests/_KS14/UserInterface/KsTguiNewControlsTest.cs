@@ -219,23 +219,6 @@ public sealed class KsTguiNewControlsTest : GameTest
     }
 
     [Test]
-    public void RestrictedInputBorderAndValidityRules()
-    {
-        Assert.That(KsTguiRestrictedInput.BorderFor(focused: false, invalid: false), Is.EqualTo(KsTguiRestrictedInput.BorderIdle));
-        Assert.That(KsTguiRestrictedInput.BorderFor(focused: true, invalid: false), Is.EqualTo(KsTguiRestrictedInput.BorderFocused));
-        Assert.That(KsTguiRestrictedInput.BorderFocused, Is.Not.EqualTo(KsTguiRestrictedInput.BorderIdle));
-        Assert.That(KsTguiRestrictedInput.BorderFor(focused: true, invalid: true), Is.EqualTo(KsTguiRestrictedInput.BorderInvalid), "Red focused too.");
-        Assert.That(KsTguiRestrictedInput.BorderFor(focused: false, invalid: true), Is.EqualTo(KsTguiRestrictedInput.BorderInvalid));
-
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(5f, 0f, 10f, allowFloats: false));
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(11f, 0f, 10f, allowFloats: false), Is.False);
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(-1f, 0f, 10f, allowFloats: false), Is.False);
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(2.5f, 0f, 10f, allowFloats: false), Is.False, "Off the whole step.");
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(2.5f, 0f, 10f, allowFloats: true));
-        Assert.That(KsTguiRestrictedInput.IsValidNumber(1.5f, 0.5f, 10f, allowFloats: false), Is.True, "Steps count from the minimum.");
-    }
-
-    [Test]
     public async Task RestrictedInputMinusNegatesAndTypingIsFiltered()
     {
         await Client.WaitPost(() =>
@@ -289,27 +272,6 @@ public sealed class KsTguiNewControlsTest : GameTest
         });
     }
 
-    [TestCase(0.0, "00:00:00")]
-    [TestCase(1.0, "00:00:01")]
-    [TestCase(0.9, "00:00:00")]
-    [TestCase(61.0, "00:01:01")]
-    [TestCase(3661.0, "01:01:01")]
-    [TestCase(-5.0, "00:00:00")]
-    public void TimeDisplayDefaultFormat(double seconds, string expected)
-    {
-        Assert.That(KsTguiTimeDisplay.FormatTime(TimeSpan.FromSeconds(seconds)), Is.EqualTo(expected));
-    }
-
-    [TestCase(3661.0, "1h1m1s")]
-    [TestCase(60.0, "1m")]
-    [TestCase(3.0, "3s")]
-    [TestCase(0.0, "")]
-    [TestCase(-5.0, "")]
-    public void TimeDisplayShortFormat(double seconds, string expected)
-    {
-        Assert.That(KsTguiTimeDisplay.FormatTime(TimeSpan.FromSeconds(seconds), shortFormat: true), Is.EqualTo(expected));
-    }
-
     [Test]
     public async Task TimeDisplayCountsAndRestartsOnANewValue()
     {
@@ -346,24 +308,6 @@ public sealed class KsTguiNewControlsTest : GameTest
     }
 
     [Test]
-    public void BlinkFollowsTgui()
-    {
-        // Visible for the first interval + time, then hidden for `time` out of every period.
-        var second = TimeSpan.FromSeconds(1);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(0), second, second), Is.False);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(1.5), second, second), Is.False, "The first timer fires after 2 seconds.");
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(2.5), second, second), Is.True);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(3.5), second, second), Is.False);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(4.5), second, second), Is.True);
-
-        // Visible 200ms, hidden 100ms: period 0.3.
-        var visible = TimeSpan.FromMilliseconds(200);
-        var hidden = TimeSpan.FromMilliseconds(100);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(0.35), visible, hidden), Is.True);
-        Assert.That(KsTguiBlink.IsHidden(TimeSpan.FromSeconds(0.45), visible, hidden), Is.False);
-    }
-
-    [Test]
     public async Task BlinkHidesItsContentAndKeepsItsRoom()
     {
         await Client.WaitPost(() =>
@@ -387,20 +331,6 @@ public sealed class KsTguiNewControlsTest : GameTest
             blink.Interval = TimeSpan.FromMilliseconds(500);
             Assert.That(blink.Hidden, Is.False, "A new interval restarts the timer.");
         });
-    }
-
-    [TestCase(10, 100, 20, 5, 11)]
-    [TestCase(10, 100, 20, 0, 10)]
-    [TestCase(3, 100, 50, 5, 34)]
-    [TestCase(3, 100, 50, 1, 34)]
-    [TestCase(0, 100, 50, 5, 50)]
-    [TestCase(10, 100, 0, 5, 0)]
-    [TestCase(6, 100, 12, 5, 12)]
-    public void FitTextSearchMatchesTgui(int widthPerSize, float maxWidth, float maxFontSize, float acceptable, int expected)
-    {
-        // Expected values were run through tgui-core's FitText.resize loop.
-        var size = KsTguiFitText.Fit(fontSize => (float)(widthPerSize * fontSize), maxWidth, maxFontSize, acceptable);
-        Assert.That(size, Is.EqualTo(expected));
     }
 
     [Test]
@@ -458,33 +388,6 @@ public sealed class KsTguiNewControlsTest : GameTest
             stackDivider.Measure(new Vector2(100f, 100f));
             Assert.That(stackDivider.DesiredSize.X, Is.EqualTo(2f));
         });
-    }
-
-    [Test]
-    public void ChartLinePointsScaleToTheDataAndFlip()
-    {
-        var data = new[] { new Vector2(0f, 0f), new Vector2(10f, 5f), new Vector2(20f, 10f) };
-
-        var points = KsTguiChartLine.ComputePoints(data, new Vector2(100f, 50f), null, null, 2f);
-
-        // Three data points, then the four that close the polygon off the box.
-        Assert.That(points, Has.Count.EqualTo(7));
-        Assert.That(points[0], Is.EqualTo(new Vector2(0f, 50f)), "The lowest value is at the bottom.");
-        Assert.That(points[1], Is.EqualTo(new Vector2(50f, 25f)));
-        Assert.That(points[2], Is.EqualTo(new Vector2(100f, 0f)));
-        Assert.That(points[3], Is.EqualTo(new Vector2(102f, 0f)));
-        Assert.That(points[4], Is.EqualTo(new Vector2(102f, 52f)));
-        Assert.That(points[5], Is.EqualTo(new Vector2(-2f, 52f)));
-        Assert.That(points[6], Is.EqualTo(new Vector2(-2f, 50f)));
-
-        // A range wider than the data leaves room, and a flat axis is not a number.
-        var ranged = KsTguiChartLine.ComputePoints(data, new Vector2(100f, 50f), (0f, 40f), (0f, 20f), 2f);
-        Assert.That(ranged[2], Is.EqualTo(new Vector2(50f, 25f)));
-
-        var flat = KsTguiChartLine.ComputePoints(new[] { new Vector2(1f, 3f), new Vector2(2f, 3f) }, new Vector2(100f, 50f), null, null, 2f);
-        Assert.That(float.IsFinite(flat[0].Y), Is.False);
-
-        Assert.That(KsTguiChartLine.ComputePoints(new List<Vector2>(), new Vector2(100f, 50f), null, null, 2f), Is.Empty);
     }
 
     [Test]

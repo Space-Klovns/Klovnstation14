@@ -36,29 +36,29 @@ public sealed class KsContractorFactionTest : GameTest
             Assert.Ignore("The contractors' faction is module data and the module is not here.");
     }
 
+    /// <summary>
+    ///     Whom the contractors fight and whom they don't. The upstream factions got their half of the hostility from a
+    ///         partial, which adds to what they had rather than replacing it.
+    /// </summary>
     [Test]
-    public async Task ContractorsAndTheFightingFactionsAreHostileToEachOther()
+    public async Task ContractorsFightTheFightingFactionsAndNoOneElse()
     {
         RequireModule();
         await Server.WaitAssertion(() =>
         {
             var factions = Server.System<NpcFactionSystem>();
-            foreach (var enemy in _enemies)
+            Assert.Multiple(() =>
             {
-                Assert.That(factions.IsFactionHostile(_contractor, enemy), Is.True, $"{enemy} and the contractors should fight on sight");
-            }
-        });
-    }
+                foreach (var enemy in _enemies)
+                {
+                    Assert.That(factions.IsFactionHostile(_contractor, enemy), Is.True, $"{enemy} and the contractors should fight on sight");
+                }
 
-    [Test]
-    public async Task ContractorsAreNotHostileToTheirOwnOrToNanoTrasen()
-    {
-        RequireModule();
-        await Server.WaitAssertion(() =>
-        {
-            var factions = Server.System<NpcFactionSystem>();
-            Assert.That(factions.IsFactionHostile(_contractor, _contractor), Is.False, "contractors may fight each other, but not by faction");
-            Assert.That(factions.IsFactionHostile(_contractor, _nanoTrasen), Is.False, "the station's crew is not their quarrel");
+                Assert.That(factions.IsFactionHostile(_contractor, _contractor), Is.False, "contractors may fight each other, but not by faction");
+                Assert.That(factions.IsFactionHostile(_contractor, _nanoTrasen), Is.False, "the station's crew is not their quarrel");
+                Assert.That(factions.IsFactionHostile(_syndicate, _nanoTrasen), Is.True, "Syndicate should still fight NanoTrasen");
+                Assert.That(factions.IsFactionHostile(_redacted, _nanoTrasen), Is.True, "the Redacted should still fight NanoTrasen");
+            });
         });
     }
 
@@ -70,21 +70,6 @@ public sealed class KsContractorFactionTest : GameTest
             var factions = Server.System<NpcFactionSystem>();
             Assert.That(factions.IsFactionHostile(_nanoTrasenOperative, _redacted), Is.False);
             Assert.That(factions.IsFactionHostile(_redacted, _nanoTrasenOperative), Is.False);
-        });
-    }
-
-    /// <summary>
-    ///     The upstream factions got their half of the hostility from a partial: it adds to what they had, not replaces.
-    /// </summary>
-    [Test]
-    public async Task TheFactionsKeepTheirOtherHostility()
-    {
-        RequireModule();
-        await Server.WaitAssertion(() =>
-        {
-            var factions = Server.System<NpcFactionSystem>();
-            Assert.That(factions.IsFactionHostile(_syndicate, _nanoTrasen), Is.True, "Syndicate should still fight NanoTrasen");
-            Assert.That(factions.IsFactionHostile(_redacted, _nanoTrasen), Is.True, "the Redacted should still fight NanoTrasen");
         });
     }
 }

@@ -4,16 +4,15 @@ using System.Threading.Tasks;
 using Content.Client._KS14.Voice;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Voice;
 using Content.Server._KS14.CrewVehicle.Interior;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.CrewVehicle.Interior;
-using Content.Shared._KS14.Voice;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -114,9 +113,7 @@ public sealed class KsCrewVehicleVoiceRelayTest : GameTest
         await Server.WaitPost(() =>
         {
             speakerNetEntity = SEntMan.GetNetEntity(_speakerUid);
-            var samples = new short[KsVoiceConstants.MaxChunkSamples];
-            var payload = KsVoiceEncoder.Create(KsVoiceCodec.Adpcm, opusBitrate: 32000, opusComplexity: 2).Encode(samples);
-            Server.System<KsVoiceSystem>().HandleChunk(new KsVoiceInboundChunk(_speaker.UserId, KsVoiceCodec.Adpcm, payload, StreamStart: false, AbuseTriggered: false));
+            KsVoiceTestChunk.Send(Server.System<KsVoiceSystem>(), _speaker.UserId);
         });
         await Pair.RunTicksSync(5);
 
@@ -204,22 +201,8 @@ public sealed class KsCrewVehicleVoiceRelayTest : GameTest
     }
 
     /// <summary>
-    ///     Two maps with no vehicle between them are as far apart as ever: nothing is heard across them.
-    /// </summary>
-    [Test]
-    public async Task VoiceIsNotHeardAcrossMapsWithNoVehicle()
-    {
-        _outsideMapId = (await Pair.CreateTestMap()).MapId;
-        var otherMapId = (await Pair.CreateTestMap()).MapId;
-        await PlaceAsync(new MapCoordinates(Vector2.Zero, _outsideMapId), new MapCoordinates(Vector2.Zero, otherMapId));
-
-        var talk = await TalkAsync();
-
-        Assert.That(talk.Frames, Is.Zero);
-    }
-
-    /// <summary>
     ///     Voice on the same map is relayed as ever, with no position: the talker is heard from their own entity.
+    ///         With no vehicle between them, two maps stay apart: nothing is heard across them.
     /// </summary>
     [Test]
     public async Task VoiceOnTheSameMapIsHeardFromTheTalker()
@@ -234,6 +217,21 @@ public sealed class KsCrewVehicleVoiceRelayTest : GameTest
         {
             Assert.That(talk.Frames, Is.EqualTo(1), "heard inside the same vehicle");
             Assert.That(talk.Position, Is.Null, "from the talker themself");
+        });
+
+        // The same two people with no vehicle about, first together, then on two maps as far apart as ever.
+        var emptyMapId = (await Pair.CreateTestMap()).MapId;
+        var otherMapId = (await Pair.CreateTestMap()).MapId;
+        await MoveAsync(_speakerUid, new MapCoordinates(Vector2.Zero, emptyMapId));
+        await MoveAsync(_listenerUid, new MapCoordinates(Vector2.Zero, emptyMapId));
+        var together = await TalkAsync();
+        await MoveAsync(_listenerUid, new MapCoordinates(Vector2.Zero, otherMapId));
+        var apart = await TalkAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(together.Frames, Is.EqualTo(1), "control: heard on the same map, with no vehicle on it");
+            Assert.That(apart.Frames, Is.Zero, "not heard on another map, with no vehicle between them");
         });
     }
 }

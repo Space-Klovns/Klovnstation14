@@ -273,8 +273,11 @@ public sealed class KsTripwireTest : GameTest
         return false;
     }
 
+    /// <summary>
+    ///     A mob of an exempt faction crosses freely; an intruder at the same spot sets the post off.
+    /// </summary>
     [Test]
-    public async Task IntruderTrips()
+    public async Task IntruderTripsAndGarrisonDoesNot()
     {
         var (nearColor, nearEnergy) = (Color.Black, 0f);
         var (farColor, farEnergy) = (Color.Black, 0f);
@@ -284,8 +287,19 @@ public sealed class KsTripwireTest : GameTest
             (farColor, farEnergy) = Original(_rig.FarLight);
         });
 
+        var garrisonMobUid = await SpawnAt(_garrisonMobPrototype, ClearOfBeams);
+        await MoveTo(garrisonMobUid, InBeam);
+        await RunSeconds(1f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsAlarming(_rig.Post), Is.False, "a mob of an exempt faction should cross freely");
+            Assert.That(Heard(), Is.False, "a mob of an exempt faction in the beam should disturb nobody");
+        });
+
+        await MoveTo(garrisonMobUid, ClearOfBeams);
+
         var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
-        Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: the post is quiet before anyone crosses");
+        Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: the post is quiet before the intruder crosses");
         await MoveTo(mobUid, InBeam);
 
         await Server.WaitAssertion(() =>
@@ -303,34 +317,6 @@ public sealed class KsTripwireTest : GameTest
                 Assert.That(ColorOf(_rig.NearLight), Is.Not.EqualTo(nearColor), "precondition: the light was not red already");
             });
         });
-    }
-
-    [Test]
-    public async Task GarrisonDoesNotTrip()
-    {
-        var mobUid = await SpawnAt(_garrisonMobPrototype, ClearOfBeams);
-        await MoveTo(mobUid, InBeam);
-        await RunSeconds(1f);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsAlarming(_rig.Post), Is.False, "a mob of an exempt faction should cross freely");
-            Assert.That(Heard(), Is.False);
-        });
-    }
-
-    [Test]
-    public async Task CrawlingUnderTheBeamDoesNotTrip()
-    {
-        var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
-        await Server.WaitPost(() => SEntMan.System<StandingStateSystem>().Down(mobUid, playSound: false, dropHeldItems: false, force: true));
-        await Pair.RunTicksSync(2);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.System<StandingStateSystem>().IsDown(mobUid), Is.True, "precondition: the mob lies down"));
-
-        await MoveTo(mobUid, InBeam);
-        await RunSeconds(1f);
-
-        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "a mob lying down should pass under the beam"));
     }
 
     [Test]
@@ -405,30 +391,36 @@ public sealed class KsTripwireTest : GameTest
         var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
         await Server.WaitPost(() => SEntMan.System<StandingStateSystem>().Down(mobUid, playSound: false, dropHeldItems: false, force: true));
         await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.System<StandingStateSystem>().IsDown(mobUid), Is.True, "precondition: the mob lies down"));
 
         await MoveTo(mobUid, InBeam);
         await RunSeconds(1f);
-        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: crawling under the beam does not set it off"));
+        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "a mob lying down should pass under the beam"));
 
-        await Server.WaitPost(() => Assert.That(SEntMan.System<StandingStateSystem>().Stand(mobUid, force: true), Is.True, "precondition: the mob stands up"));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.System<StandingStateSystem>().Stand(mobUid, force: true), Is.True, "precondition: the mob stands up"));
         await Pair.RunTicksSync(2);
 
         await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.True, "standing up in the beam should set it off"));
     }
 
     /// <summary>
-    ///     A dark post lit again with someone already standing in its beam goes off.
+    ///     A post with no power does not trip, and lit again with someone already standing in its beam it goes off.
     /// </summary>
     [Test]
-    public async Task PoweredUpWithSomeoneInTheBeamTrips()
+    public async Task DarkPostIsInertAndTripsOnceLitWithSomeoneInTheBeam()
     {
         await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, false));
         await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitAssertion(() => Assert.That(SComp<KsLaserSightComponent>(_rig.Post).Enabled, Is.False, "the beam should go dark with the bus"));
 
         var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
         await MoveTo(mobUid, InBeam);
         await RunSeconds(1f);
-        await Server.WaitAssertion(() => Assert.That(IsAlarming(_rig.Post), Is.False, "precondition: the dark post does not trip"));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsAlarming(_rig.Post), Is.False, "a post with no power should not trip");
+            Assert.That(Heard(), Is.False, "a post with no power should disturb nobody");
+        });
 
         await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, true));
         await Pair.RunTicksSync(SettleTicks);
@@ -476,24 +468,6 @@ public sealed class KsTripwireTest : GameTest
         });
     }
 
-    [Test]
-    public async Task DarkTripwireIsInert()
-    {
-        await Server.WaitPost(() => SEntMan.System<KsPowerSwitchSystem>().SetOn(_rig.Generator, false));
-        await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitAssertion(() => Assert.That(SComp<KsLaserSightComponent>(_rig.Post).Enabled, Is.False, "the beam should go dark with the bus"));
-
-        var mobUid = await SpawnAt(_mobPrototype, ClearOfBeams);
-        await MoveTo(mobUid, InBeam);
-        await RunSeconds(1f);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsAlarming(_rig.Post), Is.False, "a post with no power should not trip");
-            Assert.That(Heard(), Is.False);
-        });
-    }
-
     /// <summary>
     ///     A post with no power does nothing, whatever sets it off: smashed dark, it does not disturb the NPCs either.
     /// </summary>
@@ -530,7 +504,7 @@ public sealed class KsTripwireTest : GameTest
         });
 
         await Pair.RunTicksSync(2);
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(userUid, cutterUid), Is.True, "precondition: the user holds the cutters");
             Assert.That(SEntMan.System<SharedInteractionSystem>().InteractUsing(userUid, cutterUid, _rig.Post, At(PostTile)), Is.True, "cutters should start cutting the post");

@@ -123,30 +123,9 @@ public sealed class KsTguiNumberInputTest : GameTest
     }
 
     /// <summary>
-    ///     What pressing Escape raises on the focused box, which is where the player reaches <see cref="KsTguiNumberInput.Cancel"/>.
+    ///     Escape as the key event the focused box gets, which is where the player reaches
+    ///         <see cref="KsTguiNumberInput.Cancel"/>, and as the call itself; then Enter.
     /// </summary>
-    [Test]
-    public async Task EscapeKeyInTheBoxRevertsIt()
-    {
-        var commits = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var input = Make(commits);
-            input.BeginDrag(200f);
-            input.EndDrag();
-            input.Edit.Text = "80";
-
-            var escape = new GUIBoundKeyEventArgs(EngineKeyFunctions.TextReleaseFocus, BoundKeyState.Down, default, false, default, default);
-            var field = typeof(Control).GetField(nameof(Control.OnKeyBindDown), BindingFlags.Instance | BindingFlags.NonPublic);
-            ((Action<GUIBoundKeyEventArgs>)field.GetValue(input.Edit)).Invoke(escape);
-
-            Assert.That(escape.Handled, Is.True);
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(50f));
-            Assert.That(commits, Is.Empty);
-        });
-    }
-
     [Test]
     public async Task EscapeRevertsAndEnterCommits()
     {
@@ -157,20 +136,33 @@ public sealed class KsTguiNumberInputTest : GameTest
 
             input.BeginDrag(200f);
             input.EndDrag();
+            Assert.That(input.IsEditing, "A press without a drag should open the box.");
+            input.Edit.Text = "80";
+            var escape = new GUIBoundKeyEventArgs(EngineKeyFunctions.TextReleaseFocus, BoundKeyState.Down, default, false, default, default);
+            var field = typeof(Control).GetField(nameof(Control.OnKeyBindDown), BindingFlags.Instance | BindingFlags.NonPublic);
+            ((Action<GUIBoundKeyEventArgs>)field.GetValue(input.Edit)).Invoke(escape);
+            Assert.That(escape.Handled, Is.True, "The box should take the Escape key.");
+            Assert.That(input.IsEditing, Is.False, "The Escape key should close the box.");
+            Assert.That(input.Value, Is.EqualTo(50f), "The Escape key should keep the old value.");
+            Assert.That(commits, Is.Empty, "The Escape key should commit nothing.");
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            Assert.That(input.IsEditing, "A press after an Escape should open the box again.");
             input.Edit.Text = "80";
             input.Cancel();
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(50f));
-            Assert.That(input.Edit.Text, Is.EqualTo("50"));
-            Assert.That(commits, Is.Empty);
+            Assert.That(input.IsEditing, Is.False, "Cancel should close the box.");
+            Assert.That(input.Value, Is.EqualTo(50f), "Cancel should keep the old value.");
+            Assert.That(input.Edit.Text, Is.EqualTo("50"), "Cancel should put the old text back.");
+            Assert.That(commits, Is.Empty, "Cancel should commit nothing.");
 
             input.BeginDrag(200f);
             input.EndDrag();
             input.Edit.Text = "80";
             input.Edit.ForceSubmitText();
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(80f));
-            Assert.That(commits, Is.EqualTo(new[] { 80f }));
+            Assert.That(input.IsEditing, Is.False, "Enter should close the box.");
+            Assert.That(input.Value, Is.EqualTo(80f), "Enter should take the typed value.");
+            Assert.That(commits, Is.EqualTo(new[] { 80f }), "Enter should commit once.");
         });
     }
 

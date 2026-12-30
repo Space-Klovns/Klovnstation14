@@ -158,7 +158,7 @@ public abstract class KsExtractionCratePadFixture : GameTest
 
     protected async Task Activate()
     {
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<SharedInteractionSystem>().InteractionActivate(MobUid, PadUid), Is.True, "the pad should handle the use");
         });
