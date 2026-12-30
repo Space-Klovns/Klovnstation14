@@ -83,32 +83,25 @@ public sealed class KsNpcFlashlightTest : KsNpcFlashlightTestBase
     }
 
     /// <summary>
-    ///     An NPC in the dark switches on the light it put in its pocket.
+    ///     An NPC in the dark switches on the light it put in its pocket. Its own light, lighting the floor around it, does
+    ///         not count as the place being lit: it stays on, until a lamp comes on beside it.
     /// </summary>
     [Test]
-    public async Task TestSwitchesOnInTheDark()
+    public async Task TestLightIsOnInTheDarkUntilLit()
     {
         var scene = await SetUp();
-
         await WaitForLightOn(scene);
         await Pair.Server.WaitAssertion(() =>
             Assert.That(scene.Flashlight.LightUid, Is.EqualTo(scene.LightUid), "the pocketed light should be the one it uses"));
-    }
-
-    /// <summary>
-    ///     Its own light, lighting the floor around it, does not count as the place being lit: it stays on.
-    /// </summary>
-    [Test]
-    public async Task TestStaysOnInTheDarkWithItsOwnLight()
-    {
-        var scene = await SetUp();
-        await WaitForLightOn(scene);
 
         var flashlightComponent = scene.Flashlight;
         await AssertStays(scene,
             () => scene.LightOn,
             flashlightComponent.MinOnTime + flashlightComponent.CheckInterval * 4,
             "its own light should not switch it off again");
+
+        await Pair.Server.WaitPost(() => SpawnNear(scene, TestLamp, 0, 0));
+        await RunUntil(scene, () => !scene.LightOn, SettleTime(flashlightComponent) * 2, "a lamp beside it should switch its light off");
     }
 
     /// <summary>
@@ -122,19 +115,6 @@ public sealed class KsNpcFlashlightTest : KsNpcFlashlightTestBase
         await Equip(scene, scene.LightUid, PocketSlot);
 
         await AssertStays(scene, () => !scene.LightOn, SettleTime(scene.Flashlight), "a lit NPC should leave its light off");
-    }
-
-    /// <summary>
-    ///     Lit up in the dark, then a lamp comes on beside it: its light goes off.
-    /// </summary>
-    [Test]
-    public async Task TestSwitchesOffWhenLit()
-    {
-        var scene = await SetUp();
-        await WaitForLightOn(scene);
-        await Pair.Server.WaitPost(() => SpawnNear(scene, TestLamp, 0, 0));
-
-        await RunUntil(scene, () => !scene.LightOn, SettleTime(scene.Flashlight) * 2, "a lamp beside it should switch its light off");
     }
 
     /// <summary>
