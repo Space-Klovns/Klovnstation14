@@ -187,8 +187,8 @@ public sealed class KsNpcInternalsTest : GameTest
     }
 
     /// <summary>
-    ///     Smoke carrying something puts them on before any of it gets in. One that does not opt in gets a lungful, which
-    ///         shows the smoke would have got in.
+    ///     Smoke carrying something puts them on before any of it gets in, and smoke carrying nothing is no reason to. One
+    ///         that does not opt in gets a lungful, which shows the smoke would have got in.
     /// </summary>
     [TestCase(Mob, false)]
     [TestCase(MobWithout, true)]
@@ -201,12 +201,19 @@ public sealed class KsNpcInternalsTest : GameTest
             if (mob == MobWithout)
                 SEntMan.RemoveComponent<NpcInternalsUserComponent>(mobUid);
 
-            var smokeUid = SEntMan.SpawnEntity("KsNpcInternalsTestSmoke", SEntMan.GetComponent<TransformComponent>(mobUid).Coordinates);
-            var smokeSystem = Server.System<SmokeSystem>();
-            smokeSystem.StartSmoke(smokeUid, new Solution(Reagent, 20), 10f, 0);
-            smokeSystem.SmokeReact(mobUid, smokeUid);
+            void Smoke(Solution contents)
+            {
+                var smokeUid = SEntMan.SpawnEntity("KsNpcInternalsTestSmoke", SEntMan.GetComponent<TransformComponent>(mobUid).Coordinates);
+                var smokeSystem = Server.System<SmokeSystem>();
+                smokeSystem.StartSmoke(smokeUid, contents, 10f, 0);
+                smokeSystem.SmokeReact(mobUid, smokeUid);
+            }
 
-            Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.Not.EqualTo(breathedIn));
+            Smoke(new Solution());
+            Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.False, "smoke that carries nothing should leave them off");
+
+            Smoke(new Solution(Reagent, 20));
+            Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.Not.EqualTo(breathedIn), $"internals on in smoke carrying {Reagent}");
             Assert.That(GetInBlood(mobUid) > 0, Is.EqualTo(breathedIn), $"{Reagent} in the blood");
         });
     }
@@ -230,25 +237,6 @@ public sealed class KsNpcInternalsTest : GameTest
             var inhaleEvent = new InhaleLocationEvent(air, SEntMan.GetComponent<RespiratorComponent>(mobUid));
             SEntMan.EventBus.RaiseLocalEvent(mobUid, ref inhaleEvent);
             Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.EqualTo(enough));
-        });
-    }
-
-    /// <summary>
-    ///     Smoke that carries nothing is no reason to put them on.
-    /// </summary>
-    [Test]
-    public async Task TestPlainSmokeLeavesThemOff()
-    {
-        var (mobUid, _, _) = await SetUp(breathable: true);
-
-        await Server.WaitAssertion(() =>
-        {
-            var smokeUid = SEntMan.SpawnEntity("KsNpcInternalsTestSmoke", SEntMan.GetComponent<TransformComponent>(mobUid).Coordinates);
-            var smokeSystem = Server.System<SmokeSystem>();
-            smokeSystem.StartSmoke(smokeUid, new Solution(), 10f, 0);
-            smokeSystem.SmokeReact(mobUid, smokeUid);
-
-            Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.False);
         });
     }
 
