@@ -443,7 +443,8 @@ public sealed class KsNpcFriendlyFireTest : GameTest
     /// <summary>
     ///     Where round a shooter a friend is hit by a round fired east from it, by distance and bearing, against where
     ///         <see cref="NpcSquadFireLaneSystem.IsShotClear"/> has it: every friend hit was held for, and a friend just beside,
-    ///         or a little way behind, was not. This is what <see cref="NpcSquadFireLaneSystem.ShotBackReach"/> was measured by.
+    ///         or a little way behind, was not. 0.66 tiles off and a third of the way round from straight
+    ///         behind, only the corner of the round's back end gets to it.
     /// </summary>
     [Test]
     public async Task TestMapWhereAShotStarts()
@@ -489,9 +490,9 @@ public sealed class KsNpcFriendlyFireTest : GameTest
         log.AppendLine();
         var origin = new Vector2(0.5f, 0.5f);
 
-        foreach (var distance in new[] { 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 1.2f })
+        foreach (var distance in new[] { 0.3f, 0.4f, 0.5f, 0.6f, 0.662f, 0.7f, 0.8f, 0.9f, 1.0f, 1.2f })
         {
-            log.Append($"{distance,7:0.0}:");
+            log.Append($"{distance,7:0.00}:");
 
             for (var bearing = 0; bearing < 360; bearing += 30)
             {

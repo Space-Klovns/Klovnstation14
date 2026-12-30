@@ -316,8 +316,9 @@ the target:
   be, moving at its velocity minus the shooter's, when the round (or the last of a burst) gets there, plus
   `FriendManeuverSpeed` (2.5 tiles/s) for course changes. A strafing shooter's rounds drift, and its friends drift
   the other way relative to it.
-- **The muzzle.** A round reaches `ShotBackReach` (0.2) behind the shooter's middle as it spawns. A friend just behind
-  is hit by rounds going roughly away from it; one beside is not. Measured by
+- **The muzzle.** A round spawns at the shooter's middle and reaches behind it (`NpcShotCone.BackReach`, read from its
+  fixture), square at the end. A friend just behind is hit by rounds going roughly away from it, one behind and off to a
+  side by the corner; one beside is not. Measured by
   `KsNpcFriendlyFireTest.TestMapWhereAShotStarts`, which asserts the model against real rounds on a ring of offsets.
   Re-run it if bullet fixtures or spawn positions change.
 - **Choosing a shot.** Each friend blocks an interval of directions; `TryGetClearShot` takes the aim if it is clear,
