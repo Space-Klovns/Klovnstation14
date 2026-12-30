@@ -32,9 +32,10 @@ namespace Content.Server._KS14.NPC.LineOfFire;
 /// <param name="Projectiles">How many projectiles each round throws into it: more than one for buckshot.</param>
 /// <param name="Speed">How fast they fly, in tiles a second. Infinite for a beam.</param>
 /// <param name="HalfWidth">How far either side of its line a round hits things, in tiles.</param>
+/// <param name="BackReach">How far behind where it is spawned, the shooter's middle, a round reaches, in tiles.</param>
 /// <param name="Rounds">How many rounds the trigger pull fires: the rest of a burst, or one.</param>
 /// <param name="RoundInterval">The time between those rounds, in seconds.</param>
-public readonly record struct NpcShotCone(Angle Spread, int Projectiles, float Speed, float HalfWidth, int Rounds, float RoundInterval)
+public readonly record struct NpcShotCone(Angle Spread, int Projectiles, float Speed, float HalfWidth, float BackReach, int Rounds, float RoundInterval)
 {
     /// <summary>
     ///     How far to either side of the aim a round may go, in radians.
@@ -97,12 +98,17 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     private const float DefaultHalfWidth = 0.1f;
 
     /// <summary>
-    ///     What a round fires, as far as a shot goes: what it collides with, whether it is a beam, how wide it is, and the
-    ///         pellet spread, if it splits into several.
+    ///     How far behind its middle a round reaches, for one whose fixture tells nothing: a bullet's.
     /// </summary>
-    private readonly record struct NpcShotInfo(CollisionGroup Mask, bool Hitscan, float HalfWidth, Angle? PelletSpread, int PelletCount);
+    private const float DefaultBackReach = 0.3f;
 
-    private static readonly NpcShotInfo UnknownShot = new(UnknownShotMask, false, DefaultHalfWidth, null, 1);
+    /// <summary>
+    ///     What a round fires, as far as a shot goes: what it collides with, whether it is a beam, how wide and long it is, and
+    ///         the pellet spread, if it splits into several.
+    /// </summary>
+    private readonly record struct NpcShotInfo(CollisionGroup Mask, bool Hitscan, float HalfWidth, float BackReach, Angle? PelletSpread, int PelletCount);
+
+    private static readonly NpcShotInfo UnknownShot = new(UnknownShotMask, false, DefaultHalfWidth, DefaultBackReach, null, 1);
 
     /// <summary>
     ///     What each round fires, by the round's prototype. Fixtures are not cheap to read off a prototype, and this is asked
@@ -296,6 +302,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
             projectiles,
             shot.Hitscan ? float.PositiveInfinity : gun.Comp.ProjectileSpeedModified,
             shot.Hitscan ? 0f : shot.HalfWidth,
+            shot.Hitscan ? 0f : shot.BackReach,
             rounds,
             roundInterval);
     }
@@ -728,7 +735,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         for (var i = 0; i < MaxRoundsToFollow && ProtoMan.TryIndex(prototypeId, out var prototype); i++)
         {
             if (prototype.TryComp<HitscanBasicRaycastComponent>(out var raycastComponent, Factory))
-                return new NpcShotInfo(raycastComponent.CollisionMask, true, 0f, pelletSpread, pelletCount);
+                return new NpcShotInfo(raycastComponent.CollisionMask, true, 0f, 0f, pelletSpread, pelletCount);
 
             var spreads = prototype.TryComp<ProjectileSpreadComponent>(out var spreadComponent, Factory);
             if (spreads)
@@ -745,7 +752,8 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
                 if (prototype.TryComp<KsPassesTransparentComponent>(out var passesTransparent, Factory))
                     mask &= passesTransparent.OpaqueLayers;
 
-                return new NpcShotInfo(mask, false, GetHalfWidth(fixture.Shape), pelletSpread, pelletCount);
+                var angle = prototype.TryComp<ProjectileComponent>(out var projectileComponent, Factory) ? projectileComponent.Angle : Angle.Zero;
+                return new NpcShotInfo(mask, false, GetHalfWidth(fixture.Shape), GetBackReach(fixture.Shape, angle), pelletSpread, pelletCount);
             }
 
             if (prototype.TryComp<CartridgeAmmoComponent>(out var cartridgeComponent, Factory))
@@ -771,5 +779,16 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         var bounds = shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
         var halfWidth = MathF.Min(bounds.Width, bounds.Height) / 2f;
         return halfWidth > 0f ? halfWidth : DefaultHalfWidth;
+    }
+
+    /// <summary>
+    ///     How far a projectile's shape reaches behind its middle, turned <paramref name="angle"/> off the way it flies
+    ///         (<see cref="ProjectileComponent.Angle"/>). Unturned, it flies towards its own -Y. Without the skin the engine
+    ///         puts on a shape: whoever asks leaves more than that to spare.
+    /// </summary>
+    private static float GetBackReach(IPhysShape shape, Angle angle)
+    {
+        var bounds = shape.ComputeAABB(new Robust.Shared.Physics.Transform(Vector2.Zero, angle), 0);
+        return MathF.Max(0f, shape is PhysShapeCircle ? bounds.Top : bounds.Top - shape.Radius);
     }
 }

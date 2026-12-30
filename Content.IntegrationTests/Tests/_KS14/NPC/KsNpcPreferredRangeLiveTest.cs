@@ -52,6 +52,9 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
     private const float RangedRange = 8f;
     private const float CrowdedDistance = 2f;
 
+    // How near its spot it stops: a spot just beyond the hard minimum may leave it this much inside.
+    private const float CampingRange = 0.75f;
+
     private const string MinKey = "PreferredRangeMin";
     private const string MaxKey = "PreferredRangeMax";
     private const string HardMinKey = "PreferredRangeHardMin";
@@ -145,7 +148,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
         var log = new StringBuilder();
         var samples = await Sample(scene, ticks: 300, fromTick: 270, log);
         Assert.That(scene.Fired, $"the premise: it should be shooting at the hostile:\n{log}");
-        Assert.That(samples.Last(), Is.GreaterThanOrEqualTo(BandHardMin), $"the premise: it should be fighting from beyond the hard minimum:\n{log}");
+        Assert.That(samples.Last(), Is.GreaterThanOrEqualTo(BandHardMin - CampingRange), $"the premise: it should be fighting from a spot beyond the hard minimum:\n{log}");
 
         var transformSystem = scene.EntManager.System<SharedTransformSystem>();
         var lineOfFireSystem = scene.EntManager.System<NpcLineOfFireSystem>();
@@ -200,7 +203,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
 
     /// <summary>
     ///     A corridor 3 tiles wide with no corners, and the hostile 14 tiles down it: whatever the band rules out, the
-    ///         operative still closes in and shoots at it, and from no nearer than the hard minimum.
+    ///         operative still closes in and shoots at it, and from a spot no nearer than the hard minimum.
     /// </summary>
     [Test]
     public async Task TestACorridorFightStillEngages()
@@ -257,7 +260,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(hit, $"it should close in and shoot at the hostile down the corridor:\n{log}");
-            Assert.That(distance, Is.InRange(BandHardMin, RangedRange + 1f), $"it should end up between {BandHardMin} and {RangedRange} tiles off, where it closes in to:\n{log}");
+            Assert.That(distance, Is.InRange(BandHardMin - CampingRange, RangedRange + 1f), $"it should end up at a spot between {BandHardMin} and {RangedRange} tiles off, where it closes in to:\n{log}");
         });
     }
 
@@ -330,7 +333,7 @@ public sealed class KsNpcPreferredRangeLiveTest : GameTest
             blackboard.SetValue("AggroVisionRadius", 25f);
             blackboard.SetValue("RangedRange", RangedRange);
             blackboard.SetValue(MaxFiringDistanceKey, BandMax);
-            blackboard.SetValue("CampingRange", 0.75f);
+            blackboard.SetValue("CampingRange", CampingRange);
             blackboard.SetValue("RetreatClaimDuration", 10f);
             blackboard.SetValue("HoldTime", 6f);
             blackboard.SetValue("IdleActTime", 1f);

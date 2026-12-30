@@ -443,11 +443,15 @@ public sealed class KsNpcFriendlyFireTest : GameTest
     /// <summary>
     ///     Where round a shooter a friend is hit by a round fired east from it, by distance and bearing, against where
     ///         <see cref="NpcSquadFireLaneSystem.IsShotClear"/> has it: every friend hit was held for, and a friend just beside,
-    ///         or a little way behind, was not. This is what <see cref="NpcSquadFireLaneSystem.ShotBackReach"/> was measured by.
+    ///         or a little way behind, was not. At <c>CornerDistance</c>, behind and 30 degrees to a side, only the
+    ///         corner of the round's back end gets to it.
     /// </summary>
     [Test]
     public async Task TestMapWhereAShotStarts()
     {
+        // Past where the round's back end would reach were it round, and its spread added.
+        const float CornerDistance = 0.662f;
+
         if (!Server.ProtoMan.HasIndex(_operativeRoot))
             Assert.Ignore("the operative spawners are in the private _KsModule submodule, which is not present");
 
@@ -489,9 +493,9 @@ public sealed class KsNpcFriendlyFireTest : GameTest
         log.AppendLine();
         var origin = new Vector2(0.5f, 0.5f);
 
-        foreach (var distance in new[] { 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 1.2f })
+        foreach (var distance in new[] { 0.3f, 0.4f, 0.5f, 0.6f, CornerDistance, 0.7f, 0.8f, 0.9f, 1.0f, 1.2f })
         {
-            log.Append($"{distance,7:0.0}:");
+            log.Append($"{distance,7:0.00}:");
 
             for (var bearing = 0; bearing < 360; bearing += 30)
             {
@@ -529,6 +533,9 @@ public sealed class KsNpcFriendlyFireTest : GameTest
 
                 // Just beside it, or a little way behind: never hit, and should not be held for.
                 var safe = distance >= 0.5f && bearing is 90 or 270 || distance >= 0.7f && bearing is >= 150 and <= 210;
+
+                if (!hit && distance == CornerDistance && bearing is (150 or 210))
+                    wrong.Add($"not hit at {distance} tiles, {bearing} degrees, where the corner should reach: this no longer tests that");
 
                 if (hit && clear)
                     wrong.Add($"hit at {distance} tiles, {bearing} degrees, and not held for");
