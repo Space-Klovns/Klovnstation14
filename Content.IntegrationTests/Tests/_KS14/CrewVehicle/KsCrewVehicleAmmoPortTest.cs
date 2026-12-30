@@ -127,14 +127,20 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
     }
 
     /// <summary>
-    ///     The client's own examine text, before the server answers, already has the count.
+    ///     Examining the port tells how many rounds its weapon has, of how many: the server's text, and the client's own,
+    ///         which has the count before the server answers.
     /// </summary>
     [Test]
-    public async Task ClientExamineHasTheCount()
+    public async Task ExamineShowsTheCountOnBothSides()
     {
         var portScene = await SpawnPortAsync(rounds: 3);
         var expected = string.Empty;
-        await Server.WaitPost(() => expected = $"{RoundsLeft(portScene.Weapon)}[/color] of {Capacity(portScene.Weapon)}");
+        await Server.WaitAssertion(() =>
+        {
+            expected = $"{RoundsLeft(portScene.Weapon)}[/color] of {Capacity(portScene.Weapon)}";
+            var text = SEntMan.System<ExamineSystemShared>().GetExamineText(portScene.Port, SPlayer).ToMarkup();
+            Assert.That(text, Does.Contain(expected), $"the server's examine text should show the count: {text}");
+        });
         await Client.WaitAssertion(() =>
         {
             var text = CEntMan.System<ExamineSystemShared>().GetExamineText(ToClient(portScene.Port), CPlayer).ToMarkup();
@@ -260,7 +266,7 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
     }
 
     /// <summary>
-    ///     A box loads as many of its rounds as fit and keeps the rest.
+    ///     A box loads as many of its rounds as fit and keeps the rest; used again, the full weapon takes nothing.
     /// </summary>
     [Test]
     public async Task LoadsWhatFitsFromABox()
@@ -287,35 +293,22 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
             Assert.That(CartridgeEntities(), Is.EqualTo(cartridges), "by moving counts: no round is made");
             Assert.That(RoundsLeft(box), Is.EqualTo(inBox - room), "and the box keeps what didn't fit");
         });
-    }
-
-    /// <summary>
-    ///     A full weapon takes nothing.
-    /// </summary>
-    [Test]
-    public async Task FullWeaponRefuses()
-    {
-        var portScene = await SpawnPortAsync(rounds: 0);
-        await Server.WaitPost(() =>
-            SEntMan.System<SharedGunSystem>().SetBallisticUnspawned(SEntity<BallisticAmmoProviderComponent>(portScene.Weapon), Capacity(portScene.Weapon)));
-        var box = await HoldAsync(_ammoBox);
-        var inBox = 0;
-        await Server.WaitPost(() => inBox = RoundsLeft(box));
 
         await UseOnPortAsync(portScene, box);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(RoundsLeft(portScene.Weapon), Is.EqualTo(Capacity(portScene.Weapon)));
-            Assert.That(RoundsLeft(box), Is.EqualTo(inBox), "a full weapon takes nothing from the box");
+            Assert.That(RoundsLeft(portScene.Weapon), Is.EqualTo(Capacity(portScene.Weapon)), "a full weapon stays as it is");
+            Assert.That(RoundsLeft(box), Is.EqualTo(inBox - room), "a full weapon takes nothing from the box");
         });
     }
 
     /// <summary>
-    ///     Unloading with both hands full puts the round down by the one inside, not where the weapon is, outside.
+    ///     Unloading puts the round in a free hand; with both hands full, down by the one inside, not where the weapon is,
+    ///         outside.
     /// </summary>
     [TestCase(false)]
     [TestCase(true)]
-    public async Task UnloadWithFullHandsDropsTheRoundByTheLoader(bool handsFull)
+    public async Task UnloadGivesTheLoaderTheRoundOrDropsItByThem(bool handsFull)
     {
         var portScene = await SpawnPortAsync(rounds: 2, _unloadingAmmoPort);
         var roundsBefore = 0;
@@ -353,26 +346,16 @@ public sealed class KsCrewVehicleAmmoPortTest : KsCrewVehicleGunnerTestBase
         {
             Assert.That(RoundsLeft(portScene.Weapon), Is.EqualTo(roundsBefore - 1), "precondition: a round came out");
             var round = SEntMan.AllEntities<CartridgeAmmoComponent>().Select(entity => entity.Owner).Single(uid => !cartridges.Contains(uid));
-            var playerParent = SComp<TransformComponent>(SPlayer).ParentUid;
-            if (SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, round))
+            var held = SEntMan.System<SharedHandsSystem>().IsHolding(SPlayer, round);
+            if (!handsFull)
+            {
+                Assert.That(held, Is.True, "with a hand free, the loader holds the round");
                 return;
+            }
 
-            Assert.That(SComp<TransformComponent>(round).ParentUid, Is.EqualTo(playerParent), "the round is put down where the loader is");
-        });
-    }
-
-    /// <summary>
-    ///     Examining the port tells how many rounds its weapon has, of how many.
-    /// </summary>
-    [Test]
-    public async Task ExamineShowsTheCount()
-    {
-        var portScene = await SpawnPortAsync(rounds: 3);
-        await Server.WaitAssertion(() =>
-        {
-            var text = SEntMan.System<ExamineSystemShared>().GetExamineText(portScene.Port, SPlayer).ToMarkup();
-            Assert.That(text, Does.Contain($"{RoundsLeft(portScene.Weapon)}[/color] of {Capacity(portScene.Weapon)}"),
-                $"the examine text should show the count: {text}");
+            Assert.That(held, Is.False, "precondition: no hand was free for it");
+            Assert.That(SComp<TransformComponent>(round).ParentUid, Is.EqualTo(SComp<TransformComponent>(SPlayer).ParentUid),
+                "the round is put down where the loader is");
         });
     }
 }

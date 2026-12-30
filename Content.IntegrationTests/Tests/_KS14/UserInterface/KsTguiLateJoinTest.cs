@@ -34,31 +34,6 @@ public sealed class KsTguiLateJoinTest : GameTest
     private static readonly ProtoId<JobPrototype> JanitorJob = "Janitor";
     private static readonly ProtoId<JobPrototype> ClownJob = "Clown";
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task FactoryFollowsTheTheme(bool tgui)
-    {
-        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
-        await Pair.RunTicksSync(2);
-
-        await Client.WaitPost(() =>
-        {
-            // The stock window warns that no stations exist, and a warning fails a test.
-            Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel").Level = LogLevel.Error;
-
-            var window = KsLateJoinWindowFactory.Create();
-            try
-            {
-                // Both themes get the ported window.
-                Assert.That(window, Is.TypeOf<KsTguiLateJoinWindow>());
-            }
-            finally
-            {
-                window.Dispose();
-            }
-        });
-    }
-
     [Test]
     public async Task EveryJobRowAndRandomSelect()
     {
@@ -120,8 +95,8 @@ public sealed class KsTguiLateJoinTest : GameTest
     }
 
     /// <summary>
-    ///     tgui fills the cards and rows with the department's colour; Baron keeps its dark panels and uses the colour only
-    ///         as an accent.
+    ///     Both themes get the ported window. tgui fills the cards and rows with the department's colour; Baron keeps its dark
+    ///         panels and uses the colour only as an accent.
     /// </summary>
     [TestCase(true)]
     [TestCase(false)]
@@ -131,11 +106,18 @@ public sealed class KsTguiLateJoinTest : GameTest
         await Pair.RunTicksSync(2);
 
         var station = new NetEntity(901);
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            var window = new KsTguiLateJoinWindow((_, _) => { });
+            // The stock window warns that no stations exist, which would fail the test before it says which window it got.
+            var sawmill = Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel");
+            var sawmillLevel = sawmill.Level;
+            sawmill.Level = LogLevel.Error;
+
+            var created = KsLateJoinWindowFactory.Create();
             try
             {
+                Assert.That(created, Is.TypeOf<KsTguiLateJoinWindow>(), "The lobby should get the ported window under both themes.");
+                var window = (KsTguiLateJoinWindow)created;
                 window.Populate(
                     new Dictionary<NetEntity, string> { [station] = "First" },
                     new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>
@@ -178,7 +160,8 @@ public sealed class KsTguiLateJoinTest : GameTest
             }
             finally
             {
-                window.Dispose();
+                created.Dispose();
+                sawmill.Level = sawmillLevel;
             }
         });
     }

@@ -70,7 +70,8 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
 
     /// <summary>
     ///     Something that makes a driven hull Dynamic (a gorilla's shove, an admin's smite) must not leave it undriveable:
-    ///         the mover needs a kinematic controller. It is made one again, and drives on.
+    ///         the mover needs a kinematic controller. It is made one again, and drives on. Until then it doesn't run its
+    ///         mover, whose body-type assertion a Dynamic body would trip.
     /// </summary>
     [Test]
     public async Task DrivenHullDrivesOnWhenSomethingMakesItDynamic()
@@ -90,7 +91,12 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
         });
 
         // Directly, between ticks, as an admin command or a handler would.
-        await Server.WaitPost(() => physicsSystem.SetBodyType(hull, BodyType.Dynamic));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<InputMoverComponent>(hull).CanMove, Is.True, "precondition: a driven controller can move itself");
+            physicsSystem.SetBodyType(hull, BodyType.Dynamic);
+            Assert.That(SComp<InputMoverComponent>(hull).CanMove, Is.False, "for as long as it is a Dynamic body it can't move itself");
+        });
         await RunTicks(3);
 
         var before = Vector2.Zero;
@@ -112,21 +118,5 @@ public sealed class KsCrewVehicleDriveRobustnessTest : KsCrewVehicleDriveTestBas
         await StandAsync();
         await Server.WaitAssertion(() =>
             Assert.That(SComp<PhysicsComponent>(hull).BodyType, Is.EqualTo(BodyType.Dynamic), "parked again once its driver gets off"));
-    }
-
-    /// <summary>
-    ///     The gap before it is a controller again: for as long as it isn't, a driven hull doesn't run its mover, whose
-    ///         body-type assertion a Dynamic body would trip.
-    /// </summary>
-    [Test]
-    public async Task DrivenDynamicHullCannotMoveItself()
-    {
-        var scene = await SpawnHullAsync(Vector2.Zero);
-        await PutInsideAsync(scene);
-        await SitAsync(scene.DriverSeat);
-
-        await Server.WaitPost(() => Server.System<SharedPhysicsSystem>().SetBodyType(scene.Hull, BodyType.Dynamic));
-        await Server.WaitAssertion(() =>
-            Assert.That(SComp<InputMoverComponent>(scene.Hull).CanMove, Is.False, "as a Dynamic body it can't move itself"));
     }
 }

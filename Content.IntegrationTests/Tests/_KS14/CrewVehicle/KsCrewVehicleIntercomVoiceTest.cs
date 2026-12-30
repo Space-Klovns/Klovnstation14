@@ -4,17 +4,16 @@ using System.Threading.Tasks;
 using Content.Client._KS14.Voice;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Voice;
 using Content.Server._KS14.CrewVehicle.Interior;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.CrewVehicle.Intercom;
 using Content.Shared._KS14.CrewVehicle.Interior;
-using Content.Shared._KS14.Voice;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -86,9 +85,7 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await Server.WaitPost(() =>
         {
             speakerNetEntity = SEntMan.GetNetEntity(_speakerUid);
-            var samples = new short[KsVoiceConstants.MaxChunkSamples];
-            var payload = KsVoiceEncoder.Create(KsVoiceCodec.Adpcm, opusBitrate: 32000, opusComplexity: 2).Encode(samples);
-            Server.System<KsVoiceSystem>().HandleChunk(new KsVoiceInboundChunk(_speaker.UserId, KsVoiceCodec.Adpcm, payload, StreamStart: false, AbuseTriggered: false));
+            KsVoiceTestChunk.Send(Server.System<KsVoiceSystem>(), _speaker.UserId);
         });
         await Pair.RunTicksSync(5);
 
@@ -112,6 +109,9 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await Pair.RunTicksSync(2);
     }
 
+    /// <summary>
+    ///     Off, on, off again, and on with the listener past the intercom's own range.
+    /// </summary>
     [Test]
     public async Task VoiceIsHeardFarOutsideFromTheHullOnlyWithTheIntercomOn()
     {
@@ -126,6 +126,14 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
         await SetIntercomAsync(false);
         var offAgain = await TalkAsync();
 
+        await SetIntercomAsync(true);
+        var onAgain = await TalkAsync();
+        var intercomRange = SComp<KsCrewVehicleIntercomComponent>(_hull).VoiceRange;
+        await Server.WaitPost(() =>
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, new MapCoordinates(new Vector2(intercomRange + 5f, 0f), _outsideMapId)));
+        await Pair.RunTicksSync(5);
+        var beyond = await TalkAsync();
+
         Assert.Multiple(() =>
         {
             Assert.That(off.Frames, Is.Zero, "off: out of a voice's reach");
@@ -137,21 +145,8 @@ public sealed class KsCrewVehicleIntercomVoiceTest : GameTest
             Assert.That(on.Range, Is.GreaterThan(settingRange));
             Assert.That(distance, Is.GreaterThan(settingRange), "the control: it is heard where the setting alone would not carry it");
             Assert.That(offAgain.Frames, Is.Zero, "off again: as usual again");
+            Assert.That(onAgain.Frames, Is.EqualTo(1), "precondition: on again, and heard before the listener walks off");
+            Assert.That(beyond.Frames, Is.Zero, "on, but not heard past the intercom's own range");
         });
-    }
-
-    [Test]
-    public async Task VoiceIsNotHeardPastTheIntercomsRange()
-    {
-        await SetUpAsync();
-        await SetIntercomAsync(true);
-
-        var intercomRange = SComp<KsCrewVehicleIntercomComponent>(_hull).VoiceRange;
-        await Server.WaitPost(() =>
-            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, new MapCoordinates(new Vector2(intercomRange + 5f, 0f), _outsideMapId)));
-        await Pair.RunTicksSync(5);
-
-        var talk = await TalkAsync();
-        Assert.That(talk.Frames, Is.Zero, "not past the intercom's own range");
     }
 }

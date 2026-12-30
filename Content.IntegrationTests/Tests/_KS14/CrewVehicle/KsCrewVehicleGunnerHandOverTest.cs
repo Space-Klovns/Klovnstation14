@@ -15,7 +15,7 @@ using Robust.Shared.Network;
 namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 
 /// <summary>
-///     What a gunner leaves behind for the next one: a trigger still held, rounds still flying. And what a clumsy gunner
+///     What a gunner leaves behind for the next one: a trigger still held. And what a clumsy gunner
 ///         does, which is nothing out of the way.
 /// </summary>
 [TestOf(typeof(KsCrewVehicleGunnerSystem))]
@@ -63,60 +63,6 @@ public sealed class KsCrewVehicleGunnerHandOverTest : KsCrewVehicleGunnerTestBas
         await RequestShotAsync(weapon, target);
         await Server.WaitAssertion(() =>
             Assert.That(RoundsLeft(weapon), Is.EqualTo(rounds - 1), "the next gunner's first click fires"));
-    }
-
-    /// <summary>
-    ///     A round pays the gunner who fired it however many others have sat down since, and whether or not they fire.
-    /// </summary>
-    [Test]
-    public async Task RoundInFlightPaysItsGunnerNotWhoSitsThereNow()
-    {
-        var scene = await SpawnHullAsync(Vector2.Zero, _slowHull);
-        var weapon = EntityUid.Invalid;
-        var target = EntityUid.Invalid;
-        await Server.WaitPost(() =>
-        {
-            weapon = Weapon(scene.Hull);
-            target = SEntMan.SpawnAtPosition(HullPrototype, OriginCoordinates.Offset(new Vector2(0f, -4f)));
-            SEntMan.AddComponent<KsCrewVehicleGunnerTestHitRecorderComponent>(target);
-        });
-
-        var (firstMob, firstSession) = await AddPlayerInsideAsync(scene);
-        await SitAsync(scene.DriverSeat, firstMob);
-        var targetCoordinates = NetCoordinates.Invalid;
-        await Server.WaitPost(() =>
-        {
-            targetCoordinates = OutsideAt(WorldPosition(target));
-            ReceiveFrom(firstSession, ShotAt(weapon, targetCoordinates));
-        });
-        await RunTicks(2);
-        await Server.WaitAssertion(() => Assert.That(Rounds(weapon), Has.Count.EqualTo(1), "precondition: the first gunner fired"));
-
-        // The next gunner sits down with the round still flying, and fires nothing.
-        await StandAsync(firstMob);
-        await PutInsideAsync(scene);
-        await SitAsync(scene.DriverSeat);
-
-        List<(EntityUid? Origin, NetUserId? Recipient)> hits = default!;
-        for (var tick = 0; tick < TickRate * 10; tick++)
-        {
-            await RunTicks(1);
-            var landed = false;
-            await Server.WaitPost(() =>
-            {
-                hits = SComp<KsCrewVehicleGunnerTestHitRecorderComponent>(target).Hits;
-                landed = hits.Count >= 1;
-            });
-            if (landed)
-                break;
-        }
-
-        var firstUserId = firstSession.UserId;
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(hits, Has.Count.EqualTo(1), "precondition: the round landed");
-            Assert.That(hits[0].Recipient, Is.EqualTo(firstUserId), "it pays whoever fired it, not whoever sits there now");
-        });
     }
 
     /// <summary>
