@@ -68,6 +68,10 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         Assert.Fail($"the rule did not complete {raids} raids within {CapSeconds} s, it was in {KsRaidTestHelpers.GetPhase(Pair, ruleUid)}");
     }
 
+    /// <summary>
+    ///     More raids than the rule lists, one at a time and each cleaned up, with the round going on. Every raid has a
+    ///         stamp of its own, those of the next rule included, and an entry drawn again a new seed.
+    /// </summary>
     [Test]
     public async Task RunsSeveralRaidsBesideARoundWithoutEndingIt()
     {
@@ -77,12 +81,24 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
         var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
 
+        var seedOfRaid = new Dictionary<int, int>();
+        var stampOfRaidMap = new Dictionary<EntityUid, int>();
+        void RecordRaid()
+        {
+            if (rules.RaidMapUid is not { } raidMapUid)
+                return;
+
+            stampOfRaidMap[raidMapUid] = rules.RaidStamp;
+            if (SEntMan.TryGetComponent(raidMapUid, out KsRaidMapComponent? raidMap))
+                seedOfRaid[raidMap.RaidIndex] = raidMap.Seed;
+        }
+
         // The first raid loads the dungeon atlas's template map, which stays; the maps are counted from here.
-        await RunUntilCompleted(ruleUid, 1);
+        await RunUntilCompleted(ruleUid, 1, RecordRaid);
         var mapsAfterFirst = MapsNow();
 
         // More raids than the rule lists entries.
-        await RunUntilCompleted(ruleUid, rules.Raids.Count + 1);
+        await RunUntilCompleted(ruleUid, rules.Raids.Count + 1, RecordRaid);
 
         await Server.WaitAssertion(() =>
         {
@@ -93,55 +109,20 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
             var started = probe.Records.FindAll(record => record.Kind == KsRaidEventKind.Started).ConvertAll(record => record.RaidIndex);
             var ended = probe.Records.FindAll(record => record.Kind == KsRaidEventKind.Ended).ConvertAll(record => record.RaidIndex);
             Assert.That(started.GetRange(0, 3), Is.EqualTo(new[] { 0, 1, 2 }), "raids should start one after another, past the end of the list");
-            Assert.That(ended.GetRange(0, 3), Is.EqualTo(new[] { 0, 1, 2 }));
+            Assert.That(ended.GetRange(0, 3), Is.EqualTo(new[] { 0, 1, 2 }), "raids should end one after another");
             Assert.That(probe.MostMapsAtOnce, Is.EqualTo(1), "only one raid map should exist at a time");
 
             Assert.That(SEntMan.Count<KsRaidMapComponent>(), Is.Zero, "no raid map should stand between raids");
             Assert.That(MapsNow().Except(mapsAfterFirst).Select(uid => SEntMan.ToPrettyString(uid)), Is.Empty, "later raids should leave no map behind");
         });
-    }
 
-    [Test]
-    public async Task EachLapGetsANewSeed()
-    {
-        var seeds = new Dictionary<int, int>();
-        void Record()
-        {
-            var query = SEntMan.AllEntityQueryEnumerator<KsRaidMapComponent>();
-            while (query.MoveNext(out var raidMap))
-            {
-                seeds[raidMap.RaidIndex] = raidMap.Seed;
-            }
-        }
-
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
-        var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
-        var lapEnd = rules.Raids.Count + 1;
-
-        await RunUntilCompleted(ruleUid, lapEnd, () => Record());
-
-        Assert.That(seeds, Does.ContainKey(0).And.ContainKey(rules.Raids.Count), "both raids should have been seen");
-        Assert.That(seeds[rules.Raids.Count], Is.Not.EqualTo(seeds[0]), "the same entry a lap later should make a different map");
-    }
-
-    [Test]
-    public async Task RaidStampsNeverRepeatAcrossLapsOrRules()
-    {
-        var stampOfRaidMap = new Dictionary<EntityUid, int>();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
-        var rules = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
-        // Past the end of the list, so an entry is drawn a second time.
-        await RunUntilCompleted(ruleUid, rules.Raids.Count + 1, () =>
-        {
-            if (rules.RaidMapUid is { } raidMapUid)
-                stampOfRaidMap[raidMapUid] = rules.RaidStamp;
-        });
-
-        Assert.That(stampOfRaidMap.Count, Is.GreaterThanOrEqualTo(rules.Raids.Count), "every raid should have been seen");
+        Assert.That(seedOfRaid, Does.ContainKey(0).And.ContainKey(rules.Raids.Count), "the first raid and the same entry a lap later should have been seen");
+        Assert.That(seedOfRaid[rules.Raids.Count], Is.Not.EqualTo(seedOfRaid[0]), "the same entry a lap later should make a different map");
+        Assert.That(stampOfRaidMap, Has.Count.EqualTo(rules.Raids.Count + 1), "every raid should have been seen");
         Assert.That(stampOfRaidMap.Values, Is.All.GreaterThan(0), "a stamp is positive");
         Assert.That(stampOfRaidMap.Values, Is.Unique, "no two raids of a rule share a stamp");
 
-        await Server.WaitPost(() => Assert.That(Server.System<GameTicker>().EndGameRule(ruleUid), Is.True));
+        await Server.WaitAssertion(() => Assert.That(Server.System<GameTicker>().EndGameRule(ruleUid), Is.True, "precondition: the first rule ends"));
         await Pair.RunTicksSync(5);
 
         var nextRuleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
@@ -170,6 +151,10 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A rule started beside a running one is refused and leaves the running one alone. It leaves no ledger behind:
+    ///         none to be read once the running rule ends, and none to tally.
+    /// </summary>
     [Test]
     public async Task SecondExtractionRuleIsRefused()
     {
@@ -181,12 +166,20 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         var recordsBefore = probe.Records.Count;
 
         var secondUid = await KsRaidTestHelpers.StartRule(Pair, _roundEndingRule);
+        // Its prototype has a ledger, unlike the other's.
+        var ledgerRuleUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
         await Pair.RunTicksSync(5);
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(secondUid), Is.False, "the second rule should have ended itself");
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).RaidIndex, Is.Zero);
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).RaidIndex, Is.Zero, "the refused rule should be on no raid");
+
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ledgerRuleUid).Refused, Is.True, "precondition: the rule with a ledger is refused too");
+            Assert.That(SProtoMan.Index(_endlessRule).HasComp<KsRaidLedgerComponent>(SEntMan.ComponentFactory), Is.True, "precondition: the rule starts with a ledger");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(firstUid), Is.True, "the running rule keeps its ledger");
+            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(ledgerRuleUid), Is.False, "a refused rule should keep no ledger");
+
             Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(firstUid), Is.True, "the first rule should run on");
 
             var first = SEntMan.GetComponent<KsExtractionRuleComponent>(firstUid);
@@ -203,24 +196,6 @@ public sealed class KsExtractionEndlessRuleTest : GameTest
         var thirdUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
         await KsRaidTestHelpers.WaitForPhase(Pair, thirdUid, KsRaidPhase.Active, CapSeconds);
         await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<ActiveGameRuleComponent>(thirdUid), Is.True));
-    }
-
-    /// <summary>
-    ///     A refused rule leaves no ledger behind: none to be read once the running rule ends, and none to tally.
-    /// </summary>
-    [Test]
-    public async Task RefusedRuleLeavesNoLedger()
-    {
-        var firstUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
-        var secondUid = await KsRaidTestHelpers.StartRule(Pair, _endlessRule);
-        await Pair.RunTicksSync(5);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(secondUid).Refused, Is.True, "precondition: the second rule should be refused");
-            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(firstUid), Is.True, "the running rule keeps its ledger");
-            Assert.That(SEntMan.HasComponent<KsRaidLedgerComponent>(secondUid), Is.False, "the refused rule should keep no ledger");
-        });
     }
 
     /// <summary>

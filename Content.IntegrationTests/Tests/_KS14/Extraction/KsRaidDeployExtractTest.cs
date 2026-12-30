@@ -101,7 +101,8 @@ public sealed class KsRaidDeployExtractTest : GameTest
             Assert.That(extracted[0].MobUid, Is.EqualTo(mobUid));
             Assert.That(extracted[0].MobMapUid, Is.EqualTo(testMap.MapUid), "the mob should already be back when it is announced");
 
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Extractions, Is.EqualTo(1));
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Extractions, Is.EqualTo(1),
+                "the run should count for the rule that made the raid");
         });
     }
 

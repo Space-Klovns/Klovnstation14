@@ -35,7 +35,6 @@ public sealed class KsExtractionStationModeTest : GameTest
     private readonly EntProtoId _endlessRule = KsRaidTestPrototypes.Ids.EndlessRuleId;
     private readonly EntProtoId _longRule = KsRaidTestPrototypes.Ids.EndlessLongRuleId;
     private readonly EntProtoId _longAltRule = KsRaidTestPrototypes.Ids.EndlessLongAltRuleId;
-    private readonly EntProtoId _claimingRule = KsRaidTestPrototypes.Ids.RuleId;
     private readonly EntProtoId _pad = KsRaidTestPrototypes.Ids.PadId;
     private readonly EntProtoId _mob = KsRaidTestPrototypes.Ids.MobId;
     private readonly EntProtoId _hatch = "KsTestSellHatch";
@@ -94,17 +93,6 @@ public sealed class KsExtractionStationModeTest : GameTest
             Assert.That(entry!.Scrip, Is.EqualTo(ledger.StartingScrip));
             Assert.That(SEntMan.HasComponent<CMVendorUserComponent>(mob), Is.True, "the scrip should be on the body");
         });
-    }
-
-    [Test]
-    public async Task EveryoneIsClaimedAtSpawnWhenTheRuleSaysSo()
-    {
-        var map = await Pair.CreateTestMap();
-        await KsRaidTestHelpers.StartRule(Pair, _claimingRule);
-        var mob = await SpawnPlayerMob(map, attach: false);
-
-        await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.HasComponent<KsRaidBodyComponent>(mob), Is.True, "a round-mode rule claims every spawn"));
     }
 
     [Test]

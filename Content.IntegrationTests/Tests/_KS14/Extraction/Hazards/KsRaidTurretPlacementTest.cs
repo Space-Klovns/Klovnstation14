@@ -9,6 +9,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Hazards;
 using Content.Shared._KS14.Extraction.Themes;
+using Content.Shared._KS14.Extraction.Themes.Hazards;
 using Content.Shared._KS14.Procedural;
 using Content.Shared.Procedural;
 using NUnit.Framework;
@@ -432,8 +433,12 @@ public sealed class KsRaidTurretPlacementTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Over ten layouts: where the turrets stand, their one console, and the signs to it. A theme with no turret zone
+    ///         gets neither turrets nor console.
+    /// </summary>
     [Test]
-    public async Task TurretsKeepClear()
+    public async Task TurretsTheirConsoleAndItsSignsArePlaced()
     {
         var theme = Server.ProtoMan.Index(_theme);
         var settings = theme.Zones[1].Turrets!;
@@ -447,6 +452,8 @@ public sealed class KsRaidTurretPlacementTest : GameTest
             clearance = Math.Max(settings.Clearance, range + 4f);
         });
 
+        Assert.That(clearance, Is.GreaterThan(settings.Clearance), "precondition: the turret's range, not the data, sets the clearance here");
+
         for (var seed = 0; seed < 10; seed++)
         {
             var facility = await Build();
@@ -454,46 +461,157 @@ public sealed class KsRaidTurretPlacementTest : GameTest
 
             await Server.WaitAssertion(() =>
             {
-                var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
-                var turretTiles = hazard.Turrets.Select(turret => TileOf(facility, turret)).ToList();
-                var fixtures = Extractions.Append(Insertion).ToList();
-                var reachBefore = Walk(facility.Walkable, [Insertion]);
-
-                Assert.That(clearance, Is.GreaterThan(settings.Clearance), "precondition: the turret's range, not the data, sets the clearance here");
-                Assert.That(turretTiles, Has.Count.EqualTo(settings.MinPerGroup), $"seed {seed}: the zone's count, from its data");
-                Assert.That(turretTiles, Is.Unique, $"seed {seed}");
-
-                foreach (var tile in turretTiles)
-                {
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(tile.X, Is.GreaterThanOrEqualTo(SectorLeft), $"seed {seed}: turret {tile} outside the turret sector");
-                        Assert.That(facility.Doors, Does.Not.Contain(tile), $"seed {seed}: turret {tile} in a doorway");
-                        Assert.That(facility.Walkable, Does.Contain(tile), $"seed {seed}: turret {tile} off the floor");
-                        Assert.That(hazard.ReservedTiles, Does.Contain(tile), $"seed {seed}: turret {tile} not reserved");
-                        foreach (var fixture in fixtures)
-                        {
-                            Assert.That((new Vector2(tile.X, tile.Y) - new Vector2(fixture.X, fixture.Y)).Length(), Is.GreaterThan(clearance), $"seed {seed}: turret {tile} within {clearance} of {fixture}");
-                        }
-                    });
-                }
-
-                for (var first = 0; first < turretTiles.Count; first++)
-                {
-                    for (var second = first + 1; second < turretTiles.Count; second++)
-                    {
-                        var apart = Math.Max(Math.Abs(turretTiles[first].X - turretTiles[second].X), Math.Abs(turretTiles[first].Y - turretTiles[second].Y));
-                        Assert.That(apart, Is.GreaterThanOrEqualTo(settings.MinSpacing), $"seed {seed}: turrets {turretTiles[first]} and {turretTiles[second]} too close");
-                    }
-                }
-
-                var reachAfter = Walk(facility.Walkable, [Insertion], new HashSet<Vector2i>(turretTiles));
-                var missing = reachBefore.Keys.Where(tile => !turretTiles.Contains(tile) && !reachAfter.ContainsKey(tile)).ToList();
-                Assert.That(missing, Is.Empty, $"seed {seed}: turrets {string.Join(", ", turretTiles)} cut off tiles");
+                AssertTurretsKeepClear(facility, settings, clearance, seed);
+                AssertOneConsole(facility, settings.MinPerGroup, seed);
+                AssertSignsPointHome(facility, seed);
             });
 
             await Remove(facility);
         }
+
+        var plain = await Build();
+        await Place(plain, _themeWithoutTurrets, 1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.AllEntities<KsRaidTurretConsoleComponent>().ToList(), Is.Empty, "no turret zone, no console");
+            Assert.That(SEntMan.AllEntities<KsRaidTurretComponent>().ToList(), Is.Empty, "no turret zone, no turrets");
+            Assert.That(SComp<KsRaidHazardComponent>(plain.RaidMap.Owner).ControlRoom, Is.EqualTo(-1), "no turret zone, no control room");
+        });
+    }
+
+    /// <summary>
+    ///     Turrets stand in their sector on reserved floor, clear of doors, exits and each other, and cut nothing off.
+    /// </summary>
+    private void AssertTurretsKeepClear(Facility facility, KsRaidZoneTurrets settings, float clearance, int seed)
+    {
+        var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
+        var turretTiles = hazard.Turrets.Select(turret => TileOf(facility, turret)).ToList();
+        var fixtures = Extractions.Append(Insertion).ToList();
+        var reachBefore = Walk(facility.Walkable, [Insertion]);
+
+        Assert.That(turretTiles, Has.Count.EqualTo(settings.MinPerGroup), $"seed {seed}: the zone's count, from its data");
+        Assert.That(turretTiles, Is.Unique, $"seed {seed}: two turrets on one tile");
+
+        foreach (var tile in turretTiles)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(tile.X, Is.GreaterThanOrEqualTo(SectorLeft), $"seed {seed}: turret {tile} outside the turret sector");
+                Assert.That(facility.Doors, Does.Not.Contain(tile), $"seed {seed}: turret {tile} in a doorway");
+                Assert.That(facility.Walkable, Does.Contain(tile), $"seed {seed}: turret {tile} off the floor");
+                Assert.That(hazard.ReservedTiles, Does.Contain(tile), $"seed {seed}: turret {tile} not reserved");
+                foreach (var fixture in fixtures)
+                {
+                    Assert.That((new Vector2(tile.X, tile.Y) - new Vector2(fixture.X, fixture.Y)).Length(), Is.GreaterThan(clearance), $"seed {seed}: turret {tile} within {clearance} of {fixture}");
+                }
+            });
+        }
+
+        for (var first = 0; first < turretTiles.Count; first++)
+        {
+            for (var second = first + 1; second < turretTiles.Count; second++)
+            {
+                var apart = Math.Max(Math.Abs(turretTiles[first].X - turretTiles[second].X), Math.Abs(turretTiles[first].Y - turretTiles[second].Y));
+                Assert.That(apart, Is.GreaterThanOrEqualTo(settings.MinSpacing), $"seed {seed}: turrets {turretTiles[first]} and {turretTiles[second]} too close");
+            }
+        }
+
+        var reachAfter = Walk(facility.Walkable, [Insertion], new HashSet<Vector2i>(turretTiles));
+        var missing = reachBefore.Keys.Where(tile => !turretTiles.Contains(tile) && !reachAfter.ContainsKey(tile)).ToList();
+        Assert.That(missing, Is.Empty, $"seed {seed}: turrets {string.Join(", ", turretTiles)} cut off tiles");
+    }
+
+    /// <summary>
+    ///     One console, on a wall of a belt room reachable without crossing the turrets, linked both ways to every turret.
+    /// </summary>
+    private void AssertOneConsole(Facility facility, int turretCount, int seed)
+    {
+        var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
+        var consoles = SEntMan.AllEntities<KsRaidTurretConsoleComponent>().ToList();
+        Assert.That(consoles, Has.Count.EqualTo(1), $"seed {seed}: one console");
+        var console = consoles[0];
+        Assert.That(hazard.Console, Is.EqualTo(console.Owner), $"seed {seed}: the raid knows its console");
+        Assert.That(hazard.Turrets, Has.Count.EqualTo(turretCount), $"seed {seed}: the zone's count of turrets");
+
+        // In a belt room that is not reached only through the turret sector.
+        Assert.That(hazard.ControlRoom, Is.AnyOf(RoomA, RoomB), $"seed {seed}: the control room");
+        var room = facility.RaidMap.Comp.Rooms[hazard.ControlRoom];
+        Assert.That(room.Hazard & KsRaidRoomHazard.ControlRoom, Is.EqualTo(KsRaidRoomHazard.ControlRoom), $"seed {seed}: the room is marked as the control room");
+
+        var consoleTile = TileOf(facility, console.Owner);
+        var front = new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }
+            .Select(offset => consoleTile + offset)
+            .Where(tile => room.Tiles.Contains(tile))
+            .ToList();
+        Assert.That(front, Has.Count.EqualTo(1), $"seed {seed}: the console is on the wall of the control room");
+        Assert.That(Walk(facility.Walkable, [Insertion]), Does.ContainKey(front[0]), $"seed {seed}: reachable from the insertion");
+
+        // Every turret answers to it, and it to every turret.
+        Assert.That(console.Comp.Turrets, Is.EquivalentTo(hazard.Turrets), $"seed {seed}: the console names every turret");
+        foreach (var turret in hazard.Turrets)
+        {
+            Assert.That(SComp<KsRaidTurretComponent>(turret).Console, Is.EqualTo(console.Owner), $"seed {seed}: turret {turret} names the console");
+        }
+    }
+
+    /// <summary>
+    ///     An arrow at each belt gate one step nearer the console, a warning at the turret gate, and a sign at each of the
+    ///         control room's doors.
+    /// </summary>
+    private void AssertSignsPointHome(Facility facility, int seed)
+    {
+        var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
+        var controlRoom = facility.RaidMap.Comp.Rooms[hazard.ControlRoom];
+        var steps = Walk(facility.Walkable, controlRoom.Tiles);
+
+        var signs = new Dictionary<string, List<(Vector2i Tile, Angle Rotation)>>
+        {
+            [_warningSign] = new(),
+            [_directionSign] = new(),
+            [_roomSign] = new(),
+        };
+
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var metaData, out var transformComponent))
+        {
+            if (metaData.EntityPrototype is { } prototype && signs.TryGetValue(prototype.ID, out var list))
+                list.Add((TileOf(facility, uid), transformComponent.LocalRotation));
+        }
+
+        // Beside the door they stand for, and the walk they name takes one step nearer the console.
+        Vector2i? DoorBeside(Vector2i tile) => new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }
+            .Select(offset => tile + offset)
+            .Cast<Vector2i?>()
+            .FirstOrDefault(neighbour => facility.Doors.Contains(neighbour!.Value));
+
+        var arrows = signs[_directionSign];
+        Assert.That(arrows, Has.Count.EqualTo(2), $"seed {seed}: an arrow at each belt gate");
+        foreach (var doorTile in new[] { TurretGateDoorBelt, SafeGateDoorBelt })
+        {
+            var arrow = arrows.Where(candidate => DoorBeside(candidate.Tile) == doorTile).ToList();
+            Assert.That(arrow, Has.Count.EqualTo(1), $"seed {seed}: one arrow beside the belt door {doorTile}");
+
+            var vector = arrow[0].Rotation.ToVec();
+            var step = new Vector2i((int) MathF.Round(vector.X), (int) MathF.Round(vector.Y));
+            var next = doorTile + step;
+            Assert.That(steps, Does.ContainKey(next), $"seed {seed}: the arrow at {doorTile} points off the walk");
+            Assert.That(steps[next], Is.EqualTo(steps[doorTile] - 1), $"seed {seed}: the arrow at {doorTile} points {step}, away from the console");
+        }
+
+        // A laser warning at the door out of the belt into the turret sector, on the side it is entered from.
+        Assert.That(signs[_warningSign].Select(warning => DoorBeside(warning.Tile)), Does.Contain((Vector2i?) TurretGateDoorOuter), $"seed {seed}: warning at the turret gate");
+
+        // The control room's own doors are marked.
+        var roomDoors = facility.Doors
+            .Where(door => new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }.Any(offset => controlRoom.Tiles.Contains(door + offset)))
+            .ToList();
+        Assert.That(roomDoors, Is.Not.Empty, $"seed {seed}: precondition: the control room has doors");
+        foreach (var door in roomDoors)
+        {
+            Assert.That(signs[_roomSign].Select(sign => DoorBeside(sign.Tile)), Does.Contain((Vector2i?) door), $"seed {seed}: a sign beside the control room door {door}");
+        }
+
+        Assert.That(signs[_roomSign], Has.Count.EqualTo(roomDoors.Count), $"seed {seed}: no room sign elsewhere");
     }
 
     /// <summary>
@@ -527,129 +645,6 @@ public sealed class KsRaidTurretPlacementTest : GameTest
                 {
                     Assert.That(lightTiles, Does.Not.Contain(tile), $"seed {seed}: a turret stands on the corridor light at {tile}");
                 }
-            });
-
-            await Remove(facility);
-        }
-    }
-
-    [Test]
-    public async Task OneConsoleWhenTurrets()
-    {
-        var theme = Server.ProtoMan.Index(_theme);
-        var turretCount = theme.Zones[1].Turrets!.MinPerGroup;
-
-        for (var seed = 0; seed < 10; seed++)
-        {
-            var facility = await Build();
-            await Place(facility, _theme, seed);
-
-            await Server.WaitAssertion(() =>
-            {
-                var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
-                var consoles = SEntMan.AllEntities<KsRaidTurretConsoleComponent>().ToList();
-                Assert.That(consoles, Has.Count.EqualTo(1), $"seed {seed}: one console");
-                var console = consoles[0];
-                Assert.That(hazard.Console, Is.EqualTo(console.Owner), $"seed {seed}");
-                Assert.That(hazard.Turrets, Has.Count.EqualTo(turretCount), $"seed {seed}");
-
-                // In a belt room that is not reached only through the turret sector.
-                Assert.That(hazard.ControlRoom, Is.AnyOf(RoomA, RoomB), $"seed {seed}: the control room");
-                var room = facility.RaidMap.Comp.Rooms[hazard.ControlRoom];
-                Assert.That(room.Hazard & KsRaidRoomHazard.ControlRoom, Is.EqualTo(KsRaidRoomHazard.ControlRoom), $"seed {seed}");
-
-                var consoleTile = TileOf(facility, console.Owner);
-                var front = new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }
-                    .Select(offset => consoleTile + offset)
-                    .Where(tile => room.Tiles.Contains(tile))
-                    .ToList();
-                Assert.That(front, Has.Count.EqualTo(1), $"seed {seed}: the console is on the wall of the control room");
-                Assert.That(Walk(facility.Walkable, [Insertion]), Does.ContainKey(front[0]), $"seed {seed}: reachable from the insertion");
-
-                // Every turret answers to it, and it to every turret.
-                Assert.That(console.Comp.Turrets, Is.EquivalentTo(hazard.Turrets), $"seed {seed}");
-                foreach (var turret in hazard.Turrets)
-                {
-                    Assert.That(SComp<KsRaidTurretComponent>(turret).Console, Is.EqualTo(console.Owner), $"seed {seed}");
-                }
-            });
-
-            await Remove(facility);
-        }
-
-        // A theme with no turret zone has no turrets and no console.
-        var plain = await Build();
-        await Place(plain, _themeWithoutTurrets, 1);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.AllEntities<KsRaidTurretConsoleComponent>().ToList(), Is.Empty);
-            Assert.That(SEntMan.AllEntities<KsRaidTurretComponent>().ToList(), Is.Empty);
-            Assert.That(SComp<KsRaidHazardComponent>(plain.RaidMap.Owner).ControlRoom, Is.EqualTo(-1));
-        });
-    }
-
-    [Test]
-    public async Task SignsPointHome()
-    {
-        for (var seed = 0; seed < 10; seed++)
-        {
-            var facility = await Build();
-            await Place(facility, _theme, seed);
-
-            await Server.WaitAssertion(() =>
-            {
-                var hazard = SComp<KsRaidHazardComponent>(facility.RaidMap.Owner);
-                var controlRoom = facility.RaidMap.Comp.Rooms[hazard.ControlRoom];
-                var steps = Walk(facility.Walkable, controlRoom.Tiles);
-
-                var signs = new Dictionary<string, List<(Vector2i Tile, Angle Rotation)>>
-                {
-                    [_warningSign] = new(),
-                    [_directionSign] = new(),
-                    [_roomSign] = new(),
-                };
-
-                var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
-                while (query.MoveNext(out var uid, out var metaData, out var transformComponent))
-                {
-                    if (metaData.EntityPrototype is { } prototype && signs.TryGetValue(prototype.ID, out var list))
-                        list.Add((TileOf(facility, uid), transformComponent.LocalRotation));
-                }
-
-                // Beside the door they stand for, and the walk they name takes one step nearer the console.
-                Vector2i? DoorBeside(Vector2i tile) => new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }
-                    .Select(offset => tile + offset)
-                    .Cast<Vector2i?>()
-                    .FirstOrDefault(neighbour => facility.Doors.Contains(neighbour!.Value));
-
-                var arrows = signs[_directionSign];
-                Assert.That(arrows, Has.Count.EqualTo(2), $"seed {seed}: an arrow at each belt gate");
-                foreach (var doorTile in new[] { TurretGateDoorBelt, SafeGateDoorBelt })
-                {
-                    var arrow = arrows.Where(candidate => DoorBeside(candidate.Tile) == doorTile).ToList();
-                    Assert.That(arrow, Has.Count.EqualTo(1), $"seed {seed}: one arrow beside the belt door {doorTile}");
-
-                    var vector = arrow[0].Rotation.ToVec();
-                    var step = new Vector2i((int) MathF.Round(vector.X), (int) MathF.Round(vector.Y));
-                    var next = doorTile + step;
-                    Assert.That(steps, Does.ContainKey(next), $"seed {seed}: the arrow at {doorTile} points off the walk");
-                    Assert.That(steps[next], Is.EqualTo(steps[doorTile] - 1), $"seed {seed}: the arrow at {doorTile} points {step}, away from the console");
-                }
-
-                // A laser warning at the door out of the belt into the turret sector, on the side it is entered from.
-                Assert.That(signs[_warningSign].Select(warning => DoorBeside(warning.Tile)), Does.Contain((Vector2i?) TurretGateDoorOuter), $"seed {seed}: warning at the turret gate");
-
-                // The control room's own doors are marked.
-                var roomDoors = facility.Doors
-                    .Where(door => new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) }.Any(offset => controlRoom.Tiles.Contains(door + offset)))
-                    .ToList();
-                Assert.That(roomDoors, Is.Not.Empty);
-                foreach (var door in roomDoors)
-                {
-                    Assert.That(signs[_roomSign].Select(sign => DoorBeside(sign.Tile)), Does.Contain((Vector2i?) door), $"seed {seed}: a sign beside the control room door {door}");
-                }
-
-                Assert.That(signs[_roomSign], Has.Count.EqualTo(roomDoors.Count), $"seed {seed}: no room sign elsewhere");
             });
 
             await Remove(facility);

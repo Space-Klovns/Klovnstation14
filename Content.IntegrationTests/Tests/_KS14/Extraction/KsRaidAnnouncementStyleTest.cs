@@ -99,14 +99,14 @@ public sealed class KsRaidAnnouncementStyleTest : GameTest
         var before = new HashSet<EntityUid>();
         var file = string.Empty;
         var volume = 0f;
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             foreach (var audio in SEntMan.AllEntities<AudioComponent>())
                 before.Add(audio.Owner);
-            Assert.That(Server.System<KsRaidAnnouncementSystem>().Announce(_raidMapUid, KsPopupMessage.Create(messageId)), Is.True);
+            Assert.That(Server.System<KsRaidAnnouncementSystem>().Announce(_raidMapUid, KsPopupMessage.Create(messageId)), Is.True, $"{messageId} should be announced");
 
             var started = SEntMan.AllEntities<AudioComponent>().Where(audio => !before.Contains(audio.Owner)).ToList();
-            Assert.That(started, Has.Count.EqualTo(1), "one sound with the announcement");
+            Assert.That(started, Has.Count.EqualTo(1), $"one sound with {messageId}");
             file = started[0].Comp.FileName;
             volume = started[0].Comp.Params.Volume;
         });
@@ -118,32 +118,28 @@ public sealed class KsRaidAnnouncementStyleTest : GameTest
     }
 
     [Test]
-    public async Task EachAnnouncementHasItsOwnColourAndSound()
+    public async Task EachAnnouncementHasItsStyleAndTheAnnouncersOwnForWhatItLeavesOut()
     {
         var a = await AnnounceAndHear(FullStyleA);
-        Assert.That(a.Color, Is.EqualTo(Color.FromHex("#ff0000")));
-        Assert.That(a.File, Is.EqualTo(SoundA));
-        Assert.That(a.Volume, Is.EqualTo(4f).Within(0.01f), "its volume");
-
         var b = await AnnounceAndHear(FullStyleB);
-        Assert.That(b.Color, Is.EqualTo(Color.FromHex("#00ff00")));
-        Assert.That(b.File, Is.EqualTo(SoundB));
-        Assert.That(b.Volume, Is.Not.EqualTo(4f).Within(0.01f), "a style with no volume is at the default");
-    }
+        var colorOnly = await AnnounceAndHear(ColorOnlyStyle);
+        var unstyled = await AnnounceAndHear(NoStyle);
 
-    [Test]
-    public async Task AFieldItsStyleLeavesOutIsTheAnnouncersOwn()
-    {
-        var heard = await AnnounceAndHear(ColorOnlyStyle);
-        Assert.That(heard.Color, Is.EqualTo(Color.FromHex("#ffff00")), "the style's colour");
-        Assert.That(heard.File, Is.EqualTo(OwnSound), "the announcer's sound");
-    }
+        Assert.Multiple(() =>
+        {
+            Assert.That(a.Color, Is.EqualTo(Color.FromHex("#ff0000")), "the first style's colour");
+            Assert.That(a.File, Is.EqualTo(SoundA), "the first style's sound");
+            Assert.That(a.Volume, Is.EqualTo(4f).Within(0.01f), "the first style's volume");
 
-    [Test]
-    public async Task AnAnnouncementWithNoStyleIsTheAnnouncersOwn()
-    {
-        var heard = await AnnounceAndHear(NoStyle);
-        Assert.That(heard.Color, Is.EqualTo(Color.FromHex("#0000ff")));
-        Assert.That(heard.File, Is.EqualTo(OwnSound));
+            Assert.That(b.Color, Is.EqualTo(Color.FromHex("#00ff00")), "the second style's colour");
+            Assert.That(b.File, Is.EqualTo(SoundB), "the second style's sound");
+            Assert.That(b.Volume, Is.Not.EqualTo(4f).Within(0.01f), "a style with no volume is at the default");
+
+            Assert.That(colorOnly.Color, Is.EqualTo(Color.FromHex("#ffff00")), "the colour of a style with only a colour");
+            Assert.That(colorOnly.File, Is.EqualTo(OwnSound), "a style with no sound has the announcer's");
+
+            Assert.That(unstyled.Color, Is.EqualTo(Color.FromHex("#0000ff")), "an announcement with no style has the announcer's colour");
+            Assert.That(unstyled.File, Is.EqualTo(OwnSound), "an announcement with no style has the announcer's sound");
+        });
     }
 }

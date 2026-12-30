@@ -102,7 +102,7 @@ public sealed class KsEscapePodBayTest : GameTest
 
     private async Task Activate()
     {
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<SharedInteractionSystem>().InteractionActivate(_mobUid, _podBayUid), Is.True, "the bay should handle the use");
         });
@@ -114,16 +114,33 @@ public sealed class KsEscapePodBayTest : GameTest
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, seconds * factor + 1f));
     }
 
+    private string ExamineBay()
+    {
+        return Server.System<ExamineSystemShared>().GetExamineText(_podBayUid, _mobUid).ToMarkup();
+    }
+
     private EntityUid? MapOfMob()
     {
         return SEntMan.GetComponent<TransformComponent>(_mobUid).MapUid;
     }
 
+    /// <summary>
+    ///     A bay with no power says what it waits for and takes no one, asked directly or used; with power it says
+    ///         nothing of the kind and takes the mob home.
+    /// </summary>
     [Test]
     public async Task UnpoweredBayRefusesAndPoweredBayExtracts()
     {
         await SetUpPodBay();
         Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).Live, Is.True, "precondition: the raid is open");
+
+        var reason = Server.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(_podBayUid).NoPowerMessage);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ExamineBay(), Does.Contain(reason), "an unpowered bay should say what it waits for");
+            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(_mobUid, _podBayUid), Is.False, "the server's own check should refuse an unpowered bay");
+            Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "an unpowered bay asked directly should take no one");
+        });
 
         await Activate();
         await RunExtractionDelay();
@@ -134,6 +151,7 @@ public sealed class KsEscapePodBayTest : GameTest
         });
 
         await SetPowered(true);
+        await Server.WaitAssertion(() => Assert.That(ExamineBay(), Does.Not.Contain(reason), "a powered bay waits for nothing"));
         await Activate();
         await RunExtractionDelay();
         await Server.WaitAssertion(() => Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "a powered bay should take the mob home"));
@@ -141,14 +159,17 @@ public sealed class KsEscapePodBayTest : GameTest
 
     /// <summary>
     ///     The contractor boards a pod on the bay's tile, still in the raid and not yet counted while it climbs, and is
-    ///         home and counted once at the top of the climb, where the pod is gone instead of coming back down. The bay
-    ///         stays for the next one.
+    ///         home and counted once at the top of the climb, where the pod is gone instead of coming back down. A bay sends
+    ///         one pod: once it has launched the bay is spent, no longer a live extraction point, refuses everyone in its
+    ///         own words and shows its cradle empty.
     /// </summary>
     [Test]
     public async Task PassengerBoardsAndIsExtractedAtTheTopOfTheClimb()
     {
         await SetUpPodBay();
         await SetPowered(true);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.False, "precondition: a new bay is not spent"));
+
         var podUid = await BoardPod();
 
         await Server.WaitAssertion(() =>
@@ -159,6 +180,8 @@ public sealed class KsEscapePodBayTest : GameTest
             Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid).Ascending, Is.True, "the pod should be climbing away");
         });
 
+        await Server.WaitAssertion(AssertSpentBayRefuses);
+
         await RunClimb(podUid);
         await Server.WaitAssertion(() =>
         {
@@ -166,38 +189,23 @@ public sealed class KsEscapePodBayTest : GameTest
             Assert.That(Server.System<SharedContainerSystem>().IsEntityInContainer(_mobUid), Is.False, "the contractor should have left the pod");
             Assert.That(Extractions(), Is.EqualTo(1), "the run should count once");
             Assert.That(SEntMan.Deleted(podUid), Is.True, "the pod should be gone at the top of its climb, not come back down");
-            Assert.That(SEntMan.EntityExists(_podBayUid), Is.True, "the bay should stay for the next one");
+            Assert.That(SEntMan.EntityExists(_podBayUid), Is.True, "the bay itself should stay");
+            Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.True, "the bay stays spent after the climb");
         });
     }
 
-    /// <summary>
-    ///     A bay sends one pod: once it has launched the bay is spent, no longer a live extraction point, refuses
-    ///         everyone in its own words (powered or not) and shows its cradle empty.
-    /// </summary>
-    [Test]
-    public async Task PodLaunchesOnceAndTheBayIsSpentAndRefuses()
+    private void AssertSpentBayRefuses()
     {
-        await SetUpPodBay();
-        await SetPowered(true);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.False, "precondition: a new bay is not spent"));
+        var bayComponent = SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid);
+        Assert.That(bayComponent.Spent, Is.True, "the bay is spent once its pod has launched");
+        Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).Live, Is.False, "a spent bay is no live extraction point");
+        Assert.That(Server.System<SharedAppearanceSystem>().TryGetData<bool>(_podBayUid, KsEscapePodBayVisuals.Spent, out var spentLook), Is.True, "a spent bay should show whether it is spent");
+        Assert.That(spentLook, Is.True, "a spent bay should look empty");
 
-        var podUid = await BoardPod();
-        await Server.WaitAssertion(() =>
-        {
-            var bayComponent = SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid);
-            Assert.That(bayComponent.Spent, Is.True, "the bay is spent once its pod has launched");
-            Assert.That(SEntMan.GetComponent<KsExtractionPointComponent>(_podBayUid).Live, Is.False, "a spent bay is no live extraction point");
-            Assert.That(Server.System<SharedAppearanceSystem>().TryGetData<bool>(_podBayUid, KsEscapePodBayVisuals.Spent, out var spentLook), Is.True);
-            Assert.That(spentLook, Is.True, "a spent bay should look empty");
-
-            var anotherUid = SEntMan.SpawnAtPosition(_mob, SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates);
-            Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_podBayUid, anotherUid, out var answer), Is.False, "a spent bay refuses anyone");
-            Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(bayComponent.SpentMessage.Id), "and says it is spent");
-            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(anotherUid, _podBayUid), Is.False, "a spent bay takes no one even when asked directly");
-        });
-
-        await RunClimb(podUid);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsEscapePodBayComponent>(_podBayUid).Spent, Is.True, "the bay stays spent after the climb"));
+        var anotherUid = SEntMan.SpawnAtPosition(_mob, SEntMan.GetComponent<TransformComponent>(_podBayUid).Coordinates);
+        Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_podBayUid, anotherUid, out var answer), Is.False, "a spent bay refuses anyone");
+        Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(bayComponent.SpentMessage.Id), "and says it is spent");
+        Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(anotherUid, _podBayUid), Is.False, "a spent bay takes no one even when asked directly");
     }
 
     [Test]
@@ -318,38 +326,6 @@ public sealed class KsEscapePodBayTest : GameTest
         await SetPowered(false);
         await RunExtractionDelay();
         await Server.WaitAssertion(() => Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a bay whose power went out while it locked on should take no one"));
-    }
-
-    [Test]
-    public async Task ServerRefusesAnUnpoweredBayEvenWhenAskedDirectly()
-    {
-        await SetUpPodBay();
-
-        await Server.WaitPost(() =>
-        {
-            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(_mobUid, _podBayUid), Is.False, "the server's own check should refuse an unpowered bay");
-        });
-        await Server.WaitAssertion(() => Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid)));
-    }
-
-    [Test]
-    public async Task ExamineSaysWhatTheBayWaitsFor()
-    {
-        await SetUpPodBay();
-        var reason = Server.ResolveDependency<ILocalizationManager>().GetString(SComp<KsEscapePodBayComponent>(_podBayUid).NoPowerMessage);
-
-        await Server.WaitAssertion(() =>
-        {
-            var examineSystem = Server.System<ExamineSystemShared>();
-            Assert.That(examineSystem.GetExamineText(_podBayUid, _mobUid).ToMarkup(), Does.Contain(reason), "an unpowered bay should say what it waits for");
-        });
-
-        await SetPowered(true);
-        await Server.WaitAssertion(() =>
-        {
-            var examineSystem = Server.System<ExamineSystemShared>();
-            Assert.That(examineSystem.GetExamineText(_podBayUid, _mobUid).ToMarkup(), Does.Not.Contain(reason), "a powered bay waits for nothing");
-        });
     }
 
     /// <summary>
