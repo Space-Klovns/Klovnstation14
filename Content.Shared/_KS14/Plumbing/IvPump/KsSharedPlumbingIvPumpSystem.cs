@@ -82,12 +82,17 @@ public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
         if (args.CanDrop)
             return;
 
-        // not if dey are alr linked
-        if (HasComp<ChainEdgeComponent>(args.Target))
-            return;
+        args.CanDrop = CanLink(args.User, args.Target);
+    }
 
-        args.CanDrop |= BloodstreamQuery.HasComponent(args.Target) &&
-            _actionBlockerSystem.CanComplexInteract(args.User);
+    /// <summary>
+    ///     Whether the user can hook the target up to an IV pump: it needs blood, and not to be hooked up already.
+    /// </summary>
+    protected bool CanLink(EntityUid userUid, EntityUid targetUid)
+    {
+        return !HasComp<ChainEdgeComponent>(targetUid) &&
+            BloodstreamQuery.HasComponent(targetUid) &&
+            _actionBlockerSystem.CanComplexInteract(userUid);
     }
 
     [SubscribeLocalEvent]
