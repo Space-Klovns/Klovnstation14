@@ -72,8 +72,13 @@ public sealed class StationPowerTests : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(protoMan.TryIndex<GameMapPrototype>(mapProtoId, out var mapProto));
-            var opts = DeserializationOptions.Default with { InitializeMaps = true };
-            ticker.LoadGameMap(mapProto, out var mapId, opts);
+            // KS14 start: initialised once its station exists, as a round does. A planet map (Saltern) initialised without
+            //      one pauses itself, and the queries below find nothing on a paused map.
+            // var opts = DeserializationOptions.Default with { InitializeMaps = true };
+            // ticker.LoadGameMap(mapProto, out var mapId, opts);
+            ticker.LoadGameMap(mapProto, out var mapId);
+            entMan.System<MapSystem>().InitializeMap(mapId);
+            // KS14 end
         });
 
         // Let powernet set up
@@ -103,6 +108,11 @@ public sealed class StationPowerTests : GameTest
             totalAPCLoad += receiver.Load;
         }
 
+        // KS14 start
+        Assert.That(networks, Is.Not.Empty, $"precondition: {mapProtoId} has batteries on a power network");
+        Assert.That(totalAPCLoad, Is.GreaterThan(0f), $"precondition: {mapProtoId} has devices that use power");
+        // KS14 end
+
         var estimatedDuration = totalStartingCharge / totalAPCLoad;
         var requiredStoredPower = totalAPCLoad * MinimumPowerDurationSeconds;
         Assert.Multiple(() =>
@@ -127,11 +137,18 @@ public sealed class StationPowerTests : GameTest
         var xform = entMan.System<TransformSystem>();
 
         // Load the map
+        var loadedMapId = Robust.Shared.Map.MapId.Nullspace; // KS14
         await server.WaitAssertion(() =>
         {
             Assert.That(protoMan.TryIndex<GameMapPrototype>(mapProtoId, out var mapProto));
-            var opts = DeserializationOptions.Default with { InitializeMaps = true };
-            ticker.LoadGameMap(mapProto, out var mapId, opts);
+            // KS14 start: initialised once its station exists, as a round does. A planet map (Saltern) initialised without
+            //      one pauses itself, and the queries below find nothing on a paused map.
+            // var opts = DeserializationOptions.Default with { InitializeMaps = true };
+            // ticker.LoadGameMap(mapProto, out var mapId, opts);
+            ticker.LoadGameMap(mapProto, out var mapId);
+            entMan.System<MapSystem>().InitializeMap(mapId);
+            loadedMapId = mapId;
+            // KS14 end
         });
 
         // Wait long enough for power to ramp up, but before anything can trip
@@ -139,10 +156,18 @@ public sealed class StationPowerTests : GameTest
 
         // Check that no APCs start overloaded
         var apcQuery = entMan.EntityQueryEnumerator<ApcComponent, PowerNetworkBatteryComponent>();
+        // KS14 start: a map with no APCs passes, one that didn't load doesn't
+        Assert.That(entMan.System<MapSystem>().GetAllGrids(loadedMapId).Any(), Is.True, $"precondition: {mapProtoId} loaded with a grid");
+        var apcCount = 0;
+        // KS14 end
         Assert.Multiple(() =>
         {
             while (apcQuery.MoveNext(out var uid, out var apc, out var battery))
             {
+                // KS14 start
+                if (xform.GetMapId(uid) == loadedMapId)
+                    apcCount++;
+                // KS14 end
                 // Uncomment the following line to log starting APC load to the console
                 //Console.WriteLine($"ApcLoad:{mapProtoId}:{uid}:{battery.CurrentSupply}");
                 if (xform.TryGetMapOrGridCoordinates(uid, out var coord))
@@ -156,6 +181,17 @@ public sealed class StationPowerTests : GameTest
                             $"APC {uid} on {mapProtoId} is overloaded {battery.CurrentSupply} / {apc.MaxLoad}");
                 }
             }
+            // KS14 start: the query above skips a paused map, and this one doesn't. A few maps have no APC at all.
+            var mappedApcCount = 0;
+            var mappedApcQuery = entMan.AllEntityQueryEnumerator<ApcComponent>();
+            while (mappedApcQuery.MoveNext(out var uid, out _))
+            {
+                if (xform.GetMapId(uid) == loadedMapId)
+                    mappedApcCount++;
+            }
+
+            Assert.That(apcCount, Is.EqualTo(mappedApcCount), $"some APCs on {mapProtoId} were never checked");
+            // KS14 end
         });
     }
 }

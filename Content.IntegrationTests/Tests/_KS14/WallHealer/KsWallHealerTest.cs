@@ -107,6 +107,8 @@ public sealed class KsWallHealerTest : GameTest
     private static readonly EntProtoId HumanProto = "MobHuman";
     private static readonly EntProtoId IdCardProto = "PassengerIDCard";
     private static readonly EntProtoId GauzeProto = "Gauze";
+    private static readonly EntProtoId StandardHealerProto = "KsWallHealer";
+    private static readonly EntProtoId EmergencyHealerProto = "KsWallHealerEmergency";
     private static readonly ProtoId<DamageTypePrototype> Piercing = "Piercing";
     private static readonly ProtoId<DamageTypePrototype> Slash = "Slash";
     private static readonly ProtoId<DamageTypePrototype> Heat = "Heat";
@@ -434,10 +436,11 @@ public sealed class KsWallHealerTest : GameTest
     private const float RecoveryTolerance = 0.25f;
 
     /// <summary>
-    ///     The ID card's allowance caps treatment from every station drawing on it, and recovers with time.
+    ///     The ID card's allowance caps treatment from every station drawing on it, and recovers with time. A station
+    ///         drawing on a different one treats a patient who has used it up.
     /// </summary>
     [Test]
-    public async Task IdAllowanceLimitsTreatmentAcrossStationsAndRecovers()
+    public async Task IdAllowanceLimitsTreatmentAcrossItsStationsAndRecovers()
     {
         var server = Pair.Server;
         var damage = new DamageSpecifier { DamageDict = { [Piercing] = 30 } };
@@ -466,35 +469,24 @@ public sealed class KsWallHealerTest : GameTest
             Assert.That((float)spentDamage, Is.EqualTo(30f - limit).Within(RecoveryTolerance), "another station ignored the spent allowance");
         });
 
+        // A third station draws on a different one.
+        await server.WaitPost(() => server.EntMan.System<KsWallHealerSystem>().StopTreatment(Healer(otherHealerUid)));
+        var differentHealerUid = await SpawnSecondHealer(_otherLimitedHealerProto, healerUid);
+        await InsertOwnHand(differentHealerUid, patientUid);
+
+        await server.WaitAssertion(() =>
+            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - 2 * limit).Within(RecoveryTolerance), "the other allowance was spent too"));
+
+        // Back to one on the spent allowance.
+        await server.WaitPost(() => server.EntMan.System<KsWallHealerSystem>().StopTreatment(Healer(differentHealerUid)));
+        await InsertOwnHand(otherHealerUid, patientUid);
+        await server.WaitPost(() => spentDamage = DamageOf(Damage(patientUid), Piercing));
+
         // A tenth of the recovery time brings back a tenth of the limit.
         await Pair.RunTicksSync(SecondsToTicks((float)TestAllowance.RecoveryTime.TotalSeconds / 10f));
 
         await server.WaitAssertion(() =>
             Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.LessThan((float)spentDamage - limit / 20f), "the allowance never recovered"));
-    }
-
-    /// <summary>
-    ///     A station drawing on a different allowance treats a patient who has used up another one.
-    /// </summary>
-    [Test]
-    public async Task DifferentAllowancesAreSeparate()
-    {
-        var server = Pair.Server;
-        var damage = new DamageSpecifier { DamageDict = { [Piercing] = 30 } };
-        var (healerUid, patientUid) = await SpawnLimitedHealerAndCardHolder(damage);
-        var otherHealerUid = await SpawnSecondHealer(_otherLimitedHealerProto, healerUid);
-        var limit = TestAllowance.Limit;
-
-        await InsertOwnHand(healerUid, patientUid);
-        await server.WaitPost(() => server.EntMan.System<KsWallHealerSystem>().StopTreatment(Healer(healerUid)));
-
-        await server.WaitAssertion(() =>
-            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - limit).Within(RecoveryTolerance), "the allowance didn't cap the treatment"));
-
-        await InsertOwnHand(otherHealerUid, patientUid);
-
-        await server.WaitAssertion(() =>
-            Assert.That((float)DamageOf(Damage(patientUid), Piercing), Is.EqualTo(30f - 2 * limit).Within(RecoveryTolerance), "the other allowance was spent too"));
     }
 
     /// <summary>
@@ -551,12 +543,17 @@ public sealed class KsWallHealerTest : GameTest
     ///         without one keeps its sprite's own. Its <see cref="KsWallHealerComponent.CasingLightsState"/> shows both
     ///         halves of the casing lights, and a station without one shows neither.
     /// </summary>
-    [TestCase("KsWallHealerEmergency", "wall_healer_emergency", "wall_healer_emergency_emissive")]
-    [TestCase("KsWallHealer", "wall_healer", null)]
-    public async Task CasingFollowsTheVariant(string prototype, string expectedState, string? expectedLightsState)
+    [Test]
+    public async Task CasingFollowsTheVariant()
     {
         var testMap = await Pair.CreateTestMap();
 
+        await AssertCasingFollowsTheVariant(testMap, EmergencyHealerProto, isVariant: true);
+        await AssertCasingFollowsTheVariant(testMap, StandardHealerProto, isVariant: false);
+    }
+
+    private async Task AssertCasingFollowsTheVariant(TestMapData testMap, EntProtoId prototype, bool isVariant)
+    {
         EntityUid serverUid = default;
         await Pair.Server.WaitPost(() => serverUid = Pair.Server.EntMan.SpawnAtPosition(prototype, testMap.GridCoords));
         await Pair.RunTicksSync(5);
@@ -566,17 +563,37 @@ public sealed class KsWallHealerTest : GameTest
         await client.WaitAssertion(() =>
         {
             var spriteSystem = client.System<SpriteSystem>();
-            var entity = (clientUid, client.EntMan.GetComponent<SpriteComponent>(clientUid));
-            Assert.That(spriteSystem.LayerMapTryGet(entity, KsWallHealerVisualLayers.Casing, out var casingLayer, false), "no casing layer");
-            Assert.That(spriteSystem.LayerGetRsiState(entity, casingLayer).Name, Is.EqualTo(expectedState));
+
+            // The sprite's own casing: that of a station whose components haven't started, which is when the variant's is set.
+            var unstartedUid = client.EntMan.CreateEntityUninitialized(prototype);
+            client.EntMan.InitializeEntity(unstartedUid);
+            var ownState = LayerState(unstartedUid, KsWallHealerVisualLayers.Casing, out _);
+            client.EntMan.DeleteEntity(unstartedUid);
+
+            var healerComponent = client.EntMan.GetComponent<KsWallHealerComponent>(clientUid);
+            var lightsState = healerComponent.CasingLightsState;
+            Assert.That(healerComponent.CasingState, isVariant ? Is.Not.Null.And.Not.EqualTo(ownState) : Is.Null,
+                $"precondition: whether {prototype} has a casing state of its own, other than its sprite's {ownState}");
+            Assert.That(lightsState, isVariant ? Is.Not.Null : Is.Null, $"precondition: whether {prototype} has casing lights");
+
+            Assert.That(LayerState(clientUid, KsWallHealerVisualLayers.Casing, out _), Is.EqualTo(healerComponent.CasingState ?? ownState),
+                $"{prototype} shows the wrong casing");
 
             foreach (var key in new[] { KsWallHealerVisualLayers.CasingLights, KsWallHealerVisualLayers.CasingLightsUnshaded })
             {
-                Assert.That(spriteSystem.LayerMapTryGet(entity, key, out var lightsLayer, false), $"no {key} layer");
-                Assert.That(spriteSystem.TryGetLayer(entity, lightsLayer, out var layer, false));
-                Assert.That(layer!.Visible, Is.EqualTo(expectedLightsState != null), $"{key} visibility");
-                if (expectedLightsState != null)
-                    Assert.That(spriteSystem.LayerGetRsiState(entity, lightsLayer).Name, Is.EqualTo(expectedLightsState));
+                var state = LayerState(clientUid, key, out var visible);
+                Assert.That(visible, Is.EqualTo(lightsState != null), $"{prototype}: {key} visibility");
+                if (lightsState != null)
+                    Assert.That(state, Is.EqualTo(lightsState), $"{prototype}: {key} state");
+            }
+
+            string? LayerState(EntityUid uid, KsWallHealerVisualLayers key, out bool visible)
+            {
+                var entity = (uid, client.EntMan.GetComponent<SpriteComponent>(uid));
+                Assert.That(spriteSystem.LayerMapTryGet(entity, key, out var layerIndex, false), $"{prototype} has no {key} layer");
+                Assert.That(spriteSystem.TryGetLayer(entity, layerIndex, out var layer, false), $"{prototype} has no {key} layer");
+                visible = layer!.Visible;
+                return spriteSystem.LayerGetRsiState(entity, layerIndex).Name;
             }
         });
     }

@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.Voice;
 [TestOf(typeof(KsVoiceUplinkConnection))]
 public sealed class KsVoiceUplinkTests : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true }; // not Dirty: these touch links and loopback sockets, never the world
 
     /// <summary>
     ///     Host that resolves tokens through the real <see cref="KsVoiceLinkManager"/> and records what it's handed.
@@ -66,6 +66,53 @@ public sealed class KsVoiceUplinkTests : GameTest
         {
         }
     }
+
+    /// <summary>
+    ///     One microphone page: both ends of its socket, and the server's connection running on its end.
+    /// </summary>
+    private sealed class Page(SocketPair pair, KsVoiceUplinkConnection connection, Task run) : IAsyncDisposable
+    {
+        public readonly KsVoiceUplinkConnection Connection = connection;
+        public readonly WebSocket Client = pair.Client;
+        public readonly Task Run = run;
+
+        /// <summary>
+        ///     The server's answer to a valid token.
+        /// </summary>
+        public string Hello = string.Empty;
+
+        /// <summary>
+        ///     Reads until the server hangs up, and returns the reason it gave.
+        /// </summary>
+        public async Task<string> CloseReason()
+        {
+            var (_, close) = await ReadUntilClosed(Client);
+            await Run.WaitAsync(SocketTimeout);
+            return close;
+        }
+
+        public ValueTask DisposeAsync() => pair.DisposeAsync();
+    }
+
+    /// <summary>
+    ///     Connects a page to <paramref name="host"/>, and authenticates it if given a <paramref name="token"/>.
+    /// </summary>
+    private static async Task<Page> OpenPage(RecordingHost host, string token = null, bool transmitting = false)
+    {
+        var pair = await CreateSocketPair();
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host) { Transmitting = transmitting };
+        var page = new Page(pair, connection, connection.RunAsync(CancellationToken.None));
+
+        if (token != null)
+        {
+            await SendText(page.Client, JsonSerializer.Serialize(new { type = "auth", token }));
+            page.Hello = await ReadText(page.Client);
+        }
+
+        return page;
+    }
+
+    private RecordingHost CreateHost() => new(Server.ResolveDependency<KsVoiceLinkManager>());
 
     private async Task<string> IssueToken(bool reset = false)
     {
@@ -119,50 +166,23 @@ public sealed class KsVoiceUplinkTests : GameTest
         });
     }
 
-    [Test]
-    public async Task WrongTokenIsRejected()
-    {
-        await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token = "not-the-token" }));
-        var (_, close) = await ReadUntilClosed(pair.Client);
-        await run.WaitAsync(SocketTimeout);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(close, Is.EqualTo("auth-failed"));
-            Assert.That(connection.Authenticated, Is.False);
-            Assert.That(host.AuthFailures, Is.EqualTo(1));
-        });
-    }
-
     /// <summary>
     ///     An escaped lone surrogate is valid JSON, but no string can be read from it.
     /// </summary>
     [Test]
     public async Task ATokenThatIsNoTextIsAFailedAuthentication()
     {
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
+        var host = CreateHost();
+        await using var page = await OpenPage(host);
 
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, """{"type":"auth","token":"\ud800"}""");
-        var (_, close) = await ReadUntilClosed(pair.Client);
+        await SendText(page.Client, """{"type":"auth","token":"\ud800"}""");
+        var close = await page.CloseReason();
 
         Assert.Multiple(() =>
         {
             Assert.That(close, Is.EqualTo("auth-failed"));
             Assert.That(host.AuthFailures, Is.EqualTo(1), "it must count towards the address being throttled");
         });
-
-        await run.WaitAsync(SocketTimeout);
     }
 
     /// <summary>
@@ -171,11 +191,8 @@ public sealed class KsVoiceUplinkTests : GameTest
     [Test]
     public async Task APageThatNeverAuthenticatesIsToldWhy()
     {
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
+        var host = CreateHost();
+        await using var page = await OpenPage(host);
 
         // Longer than the server waits for the page to authenticate.
         var buffer = new byte[64];
@@ -183,7 +200,7 @@ public sealed class KsVoiceUplinkTests : GameTest
         string close = null;
         try
         {
-            close = (await pair.Client.ReceiveAsync(buffer, timeout.Token)).CloseStatusDescription;
+            close = (await page.Client.ReceiveAsync(buffer, timeout.Token)).CloseStatusDescription;
         }
         catch (WebSocketException)
         {
@@ -197,8 +214,8 @@ public sealed class KsVoiceUplinkTests : GameTest
         });
 
         // It never answers the close, which must not hold the connection open.
-        await run.WaitAsync(SocketTimeout);
-        Assert.That(connection.Authenticated, Is.False);
+        await page.Run.WaitAsync(SocketTimeout);
+        Assert.That(page.Connection.Authenticated, Is.False);
     }
 
     /// <summary>
@@ -207,7 +224,7 @@ public sealed class KsVoiceUplinkTests : GameTest
     [Test]
     public async Task AFloodThatNeverMakesAMessageStillTimesOut()
     {
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        var host = CreateHost();
         using var socket = new KsFloodingWebSocket();
         using var shutdown = new CancellationTokenSource(); // stops the flood if nothing else does
 
@@ -228,39 +245,35 @@ public sealed class KsVoiceUplinkTests : GameTest
     public async Task AMessageThatIsNoTextClosesTheSocket()
     {
         var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
+        await using var page = await OpenPage(CreateHost(), token);
+        await SendText(page.Client, """{"type":"\ud800"}""");
 
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        await ReadText(pair.Client);
-        await SendText(pair.Client, """{"type":"\ud800"}""");
-        var (_, close) = await ReadUntilClosed(pair.Client);
-
-        Assert.That(close, Is.EqualTo("bad-message"));
-        await run.WaitAsync(SocketTimeout);
+        Assert.That(await page.CloseReason(), Is.EqualTo("bad-message"));
     }
 
     [Test]
-    public async Task AudioBeforeAuthenticationIsRejected()
+    public async Task OnlyAValidTokenAuthenticates()
     {
-        await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
+        await IssueToken(); // so there is a link, and these pages don't have it
 
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
+        var wrongTokenHost = CreateHost();
+        await using var wrongTokenPage = await OpenPage(wrongTokenHost);
+        await SendText(wrongTokenPage.Client, JsonSerializer.Serialize(new { type = "auth", token = "not-the-token" }));
+        var wrongTokenClose = await wrongTokenPage.CloseReason();
 
-        await SendAudio(pair.Client, frames: 1);
-        var (_, close) = await ReadUntilClosed(pair.Client);
-        await run.WaitAsync(SocketTimeout);
+        var noTokenHost = CreateHost();
+        await using var noTokenPage = await OpenPage(noTokenHost);
+        await SendAudio(noTokenPage.Client, frames: 1);
+        var noTokenClose = await noTokenPage.CloseReason();
 
         Assert.Multiple(() =>
         {
-            Assert.That(close, Is.EqualTo("auth-failed"));
-            Assert.That(host.Chunks, Is.Empty);
+            Assert.That(wrongTokenClose, Is.EqualTo("auth-failed"), "a wrong token must be refused");
+            Assert.That(wrongTokenPage.Connection.Authenticated, Is.False, "a wrong token must not authenticate");
+            Assert.That(wrongTokenHost.AuthFailures, Is.EqualTo(1), "a wrong token must count towards the address being throttled");
+
+            Assert.That(noTokenClose, Is.EqualTo("auth-failed"), "audio before any token must be refused");
+            Assert.That(noTokenHost.Chunks, Is.Empty, "audio before any token must not be heard");
         });
     }
 
@@ -268,26 +281,22 @@ public sealed class KsVoiceUplinkTests : GameTest
     public async Task ValidTokenAttributesAudioToItsOwner()
     {
         var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
+        var host = CreateHost();
 
         // As if the main thread were relaying this page, so its audio is encoded.
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host) { Transmitting = true };
-        var run = connection.RunAsync(CancellationToken.None);
+        await using var page = await OpenPage(host, token, transmitting: true);
+        var hello = JsonDocument.Parse(page.Hello).RootElement;
 
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        var hello = JsonDocument.Parse(await ReadText(pair.Client)).RootElement;
-
-        await SendAudio(pair.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage);
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "ping" }));
-        await SendAudio(pair.Client, frames: 1, sequence: 1);
+        await SendAudio(page.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage);
+        await SendText(page.Client, JsonSerializer.Serialize(new { type = "ping" }));
+        await SendAudio(page.Client, frames: 1, sequence: 1);
 
         using var timeout = new CancellationTokenSource(SocketTimeout);
         while (host.Chunks.Count < 2)
             await Task.Delay(10, timeout.Token);
 
-        await pair.Client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
-        await run.WaitAsync(SocketTimeout);
+        await page.Client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
+        await page.Run.WaitAsync(SocketTimeout);
 
         var chunks = host.Chunks.ToArray();
         Assert.Multiple(() =>
@@ -306,20 +315,15 @@ public sealed class KsVoiceUplinkTests : GameTest
     public async Task AudioIsEncodedWithTheConfiguredCodec()
     {
         var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>()) { Codec = KsVoiceCodec.Opus };
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host) { Transmitting = true };
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        await ReadText(pair.Client);
+        var host = CreateHost();
+        host.Codec = KsVoiceCodec.Opus;
+        await using var page = await OpenPage(host, token, transmitting: true);
 
         var sequence = (ushort)0;
         async Task<KsVoiceInboundChunk> Next()
         {
             var before = host.Chunks.Count;
-            await SendAudio(pair.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage, sequence: sequence++);
+            await SendAudio(page.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage, sequence: sequence++);
             using var timeout = new CancellationTokenSource(SocketTimeout);
             while (host.Chunks.Count <= before)
                 await Task.Delay(10, timeout.Token);
@@ -333,13 +337,13 @@ public sealed class KsVoiceUplinkTests : GameTest
         host.Codec = KsVoiceCodec.Adpcm; // the server's klovn.voice.codec changes mid-stream
         var adpcm = await Next();
 
-        connection.Transmitting = false; // push-to-talk released, say
+        page.Connection.Transmitting = false; // push-to-talk released, say
         var idle = await Next();
-        connection.Transmitting = true;
+        page.Connection.Transmitting = true;
         var resumed = await Next();
 
-        await pair.Client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
-        await run.WaitAsync(SocketTimeout);
+        await page.Client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
+        await page.Run.WaitAsync(SocketTimeout);
 
         var scratch = new short[KsVoiceOpus.MaxConcealSamples];
         Assert.Multiple(() =>
@@ -379,54 +383,29 @@ public sealed class KsVoiceUplinkTests : GameTest
     }
 
     [Test]
-    public async Task MalformedAudioClosesTheSocket()
+    public async Task MalformedOrOversizedAudioClosesTheSocket()
     {
         var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        await ReadText(pair.Client);
 
         // Half a frame: not a whole number of 20 ms frames.
         var bad = new byte[KsVoiceConstants.UplinkHeaderBytes + KsVoiceConstants.FrameSamples];
         bad[0] = KsVoiceConstants.UplinkProtocolVersion;
-        await pair.Client.SendAsync(bad, WebSocketMessageType.Binary, endOfMessage: true, CancellationToken.None);
+        var malformedHost = CreateHost();
+        await using var malformedPage = await OpenPage(malformedHost, token);
+        await malformedPage.Client.SendAsync(bad, WebSocketMessageType.Binary, endOfMessage: true, CancellationToken.None);
+        var malformedClose = await malformedPage.CloseReason();
 
-        var (_, close) = await ReadUntilClosed(pair.Client);
-        await run.WaitAsync(SocketTimeout);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(close, Is.EqualTo("bad-audio"));
-            Assert.That(host.Chunks, Is.Empty);
-        });
-    }
-
-    [Test]
-    public async Task OversizedMessageClosesTheSocket()
-    {
-        var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        await ReadText(pair.Client);
-
-        await SendAudio(pair.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage + 1);
-        var (_, close) = await ReadUntilClosed(pair.Client);
-        await run.WaitAsync(SocketTimeout);
+        var oversizedHost = CreateHost();
+        await using var oversizedPage = await OpenPage(oversizedHost, token);
+        await SendAudio(oversizedPage.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage + 1);
+        var oversizedClose = await oversizedPage.CloseReason();
 
         Assert.Multiple(() =>
         {
-            Assert.That(close, Is.EqualTo("too-big"));
-            Assert.That(host.Chunks, Is.Empty);
+            Assert.That(malformedClose, Is.EqualTo("bad-audio"), "half a frame of audio");
+            Assert.That(malformedHost.Chunks, Is.Empty, "half a frame of audio must not be heard");
+            Assert.That(oversizedClose, Is.EqualTo("too-big"), "a message of more frames than allowed");
+            Assert.That(oversizedHost.Chunks, Is.Empty, "a message of more frames than allowed must not be heard");
         });
     }
 
@@ -434,31 +413,21 @@ public sealed class KsVoiceUplinkTests : GameTest
     public async Task FasterThanRealTimeIsCutOff()
     {
         var token = await IssueToken();
-        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
-        await using var pair = await CreateSocketPair();
-
-        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
-        var run = connection.RunAsync(CancellationToken.None);
-
-        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
-        await ReadText(pair.Client);
+        await using var page = await OpenPage(CreateHost(), token);
 
         // Two seconds of audio as fast as possible, against a burst allowance of well under one.
-        var closed = ReadUntilClosed(pair.Client);
+        var closed = page.CloseReason();
         try
         {
             for (var i = 0; i < 34; i++)
-                await SendAudio(pair.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage, sequence: (ushort)i);
+                await SendAudio(page.Client, frames: KsVoiceConstants.MaxFramesPerUplinkMessage, sequence: (ushort)i);
         }
         catch (WebSocketException)
         {
             // The server may hang up mid-flood.
         }
 
-        var (_, close) = await closed;
-        await run.WaitAsync(SocketTimeout);
-
-        Assert.That(close, Is.EqualTo("rate"));
+        Assert.That(await closed, Is.EqualTo("rate"));
     }
 
     [Test]

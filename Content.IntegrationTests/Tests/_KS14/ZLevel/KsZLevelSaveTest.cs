@@ -86,10 +86,11 @@ public sealed class KsZLevelSaveTest : KsZLevelTestBase
 
     /// <summary>
     ///     A whole stack, saved together, comes back as one stack: the same members, in the same order, with the same
-    ///         depths, every one pointing at one shared list as the system requires.
+    ///         depths, every one pointing at one shared list as the system requires. Part of one comes back as what was
+    ///         saved of it, linked, with nothing of the rest and nothing logged for the links left out.
     /// </summary>
     [Test]
-    public async Task ASavedStackLoadsBackLinked()
+    public async Task ASavedStackLoadsBackLinkedAndPartOfOneWithoutTheRest()
     {
         var (lower, upper, top) = await CreateTallStack();
         var server = Pair.Server;
@@ -123,46 +124,24 @@ public sealed class KsZLevelSaveTest : KsZLevelTestBase
             Assert.That(loadedMaps.Select(map => map.Owner), Does.Not.Contain(lower).And.Not.Contain(upper).And.Not.Contain(top),
                 "and is not what was loaded");
         });
-    }
 
-    /// <summary>
-    ///     One z-level of a stack saved on its own is saved without the others, which are not in the file: it comes back
-    ///         as a stack of one, with its own depth, and nothing is logged for the links left out.
-    /// </summary>
-    [Test]
-    public async Task OneSavedAloneLoadsBackWithoutTheOthers()
-    {
-        var (_, upper, _) = await CreateTallStack();
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-
-        var loadedMaps = await SaveAndLoad(upper);
-
+        // One of it, on its own.
+        var loadedAlone = await SaveAndLoad(upper);
         await server.WaitAssertion(() =>
         {
-            Assert.That(loadedMaps, Has.Count.EqualTo(1));
-            var loaded = loadedMaps.Single().Owner;
-            Assert.That(StackDepths(loaded), Is.EqualTo(new[] { UpperDepth }), "on its own, with the depth it had");
+            Assert.That(loadedAlone, Has.Count.EqualTo(1), "only the one z-level was saved");
+            var loaded = loadedAlone.Single().Owner;
+            Assert.That(StackDepths(loaded), Is.EqualTo(new[] { UpperDepth }), "saved alone, it is on its own, with the depth it had");
             Assert.That(entManager.GetComponent<KsZLevelComponent>(loaded).Node.List,
-                Is.SameAs(entManager.GetComponent<KsZLevelComponent>(loaded).AssociatedStack));
+                Is.SameAs(entManager.GetComponent<KsZLevelComponent>(loaded).AssociatedStack), "saved alone, its node is in its own list");
         });
-    }
 
-    /// <summary>
-    ///     Part of a stack saved together: the pair come back linked, and nothing of the rest.
-    /// </summary>
-    [Test]
-    public async Task APairSavedFromAStackLoadsBackAsAPair()
-    {
-        var (lower, _, top) = await CreateTallStack();
-        var server = Pair.Server;
-
-        var loadedMaps = await SaveAndLoad(lower, top);
-
+        // Two of it, with the one between them left out.
+        var loadedPair = await SaveAndLoad(lower, top);
         await server.WaitAssertion(() =>
         {
-            Assert.That(loadedMaps, Has.Count.EqualTo(2));
-            Assert.That(StackDepths(loadedMaps.First().Owner), Is.EqualTo(new[] { LowerDepth, TopDepth }),
+            Assert.That(loadedPair, Has.Count.EqualTo(2), "only the pair was saved");
+            Assert.That(StackDepths(loadedPair.First().Owner), Is.EqualTo(new[] { LowerDepth, TopDepth }),
                 "the two that were saved, in order, with the middle one left out");
         });
     }
