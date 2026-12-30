@@ -208,21 +208,21 @@ public sealed class KsCrewVehicleGunnerTest : KsCrewVehicleGunnerTestBase
     {
         var (_, weapon) = await SeatGunnerAsync();
         await Server.WaitPost(() => SEntMan.AddComponent<KsCrewVehicleGunnerTestShotRecorderComponent>(weapon));
-        await AssertAimedAtAsync(weapon, "half its reach", range => range * 0.5f, inReach: true);
-        await AssertAimedAtAsync(weapon, "four times its reach", range => range * 4f, inReach: false);
+        await AssertAimedAtAsync(weapon, "half its reach", new Vector2(1f, -2f), range => range * 0.5f, inReach: true);
+        await AssertAimedAtAsync(weapon, "four times its reach", new Vector2(1f, -2f), range => range * 4f, inReach: false);
 
         // Finite, and valid as a point, but squaring it overflows.
         const float tooFar = 1e25f;
         Assert.That(float.IsFinite(new Vector2(tooFar, 0f).Length()), Is.False, "precondition: the aim's length overflows");
-        await AssertAimedAtAsync(weapon, "too far to measure", _ => tooFar, inReach: false);
+        await AssertAimedAtAsync(weapon, "too far to measure", new Vector2(-1f, -2f), _ => tooFar, inReach: false);
     }
 
     /// <summary>
-    ///     Fires one shot at a point <paramref name="distance"/> from the muzzle, and checks where the weapon aimed it.
+    ///     Fires one shot at a point <paramref name="distance"/> from the muzzle along <paramref name="bearing"/>, and checks where the weapon aimed it.
     /// </summary>
-    private async Task AssertAimedAtAsync(EntityUid weapon, string where, Func<float, float> distance, bool inReach)
+    private async Task AssertAimedAtAsync(EntityUid weapon, string where, Vector2 bearing, Func<float, float> distance, bool inReach)
     {
-        var direction = Vector2.Normalize(new Vector2(1f, -2f));
+        var direction = Vector2.Normalize(bearing);
         var muzzle = Vector2.Zero;
         var range = 0f;
         HashSet<EntityUid> roundsBefore = [];

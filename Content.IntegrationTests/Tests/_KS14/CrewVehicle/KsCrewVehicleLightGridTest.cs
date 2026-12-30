@@ -142,7 +142,7 @@ public sealed class KsCrewVehicleLightGridTest : KsCrewVehicleDriveTestBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(moved, Is.LessThan(StillDistance), $"a {what} shouldn't move the grid it is on");
+            Assert.That(moved, Is.LessThan(StillDistance), $"a {what} shouldn't move the grid it is on (spacing thrust is off, so the traded air shouldn't either)");
             Assert.That(turned, Is.LessThan(StillDegrees), "nor turn it");
         });
     }
