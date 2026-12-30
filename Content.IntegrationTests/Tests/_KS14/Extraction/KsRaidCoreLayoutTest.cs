@@ -47,17 +47,26 @@ public sealed class KsRaidCoreLayoutTest : GameTest
     private static readonly Vector2i DeadEndOuterDoor = new(1, -1);
     private static readonly Vector2i DeadEndInnerDoor = new(1, -5);
 
+    /// <summary>
+    ///     A joined core: its rooms are the deepest zone, its connector the zone before, and nobody is put in at or
+    ///         taken out of either.
+    /// </summary>
     [Test]
     public async Task CoreRoomsAreTheDeepestZone()
     {
         var theme = SProtoMan.Index(_coredTheme);
+        var core = MakeCore(joined: true);
 
-        await LayOut(theme, core: MakeCore(joined: true), bypass: false, (built, failure, raidMap) =>
+        // Insertions are spread out, so a second one would go to the far end of the row, in the core, if it could.
+        Assert.That(theme.InsertionCount, Is.AtLeast(2), "the test theme must ask for several insertions");
+        Assert.That(theme.AllowCoreExtraction, Is.False, "the test theme must keep extraction points out of the core");
+
+        await LayOut(theme, core, bypass: false, (built, failure, raidMap) =>
         {
             Assert.That(built, Is.True, $"the layout failed: {failure}");
 
             var deepest = theme.Zones.Count - 1;
-            Assert.That(raidMap.DeepestZone, Is.EqualTo(deepest));
+            Assert.That(raidMap.DeepestZone, Is.EqualTo(deepest), "the deepest zone of the map should be the theme's last");
 
             foreach (var room in raidMap.Rooms)
             {
@@ -67,140 +76,93 @@ public sealed class KsRaidCoreLayoutTest : GameTest
                     Assert.That(room.Zone, Is.LessThan(deepest), $"{room.Role} room at {room.Bounds} is in the core's zone");
             }
 
-            Assert.That(raidMap.Rooms.Count(room => room.Role == KsRaidRoomRole.Core), Is.EqualTo(CoreRoomCount));
+            Assert.That(raidMap.Rooms.Count(room => room.Role == KsRaidRoomRole.Core), Is.EqualTo(CoreRoomCount), "core rooms");
+            Assert.That(raidMap.CoreBounds, Is.EqualTo(core.Bounds), "the bounds of the core");
             Assert.That(raidMap.GeneratorRoom, Is.Not.Null, "the generator room should be recorded");
-            Assert.That(raidMap.Rooms[raidMap.GeneratorRoom!.Value].IsGenerator, Is.True);
-            Assert.That(raidMap.Rooms[raidMap.GeneratorRoom.Value].Role, Is.EqualTo(KsRaidRoomRole.Core));
+            Assert.That(raidMap.Rooms[raidMap.GeneratorRoom!.Value].IsGenerator, Is.True, "the recorded generator room should be marked as one");
+            Assert.That(raidMap.Rooms[raidMap.GeneratorRoom.Value].Role, Is.EqualTo(KsRaidRoomRole.Core), "the generator room should be a core room");
+
+            AssertConnectorIsTheZoneBefore(raidMap, deepest);
+            AssertNoPointInTheCore(raidMap);
         });
     }
 
-    [Test]
-    public async Task ConnectorsAreTheZoneBefore()
+    private static void AssertConnectorIsTheZoneBefore(KsRaidMapComponent raidMap, int deepest)
     {
-        var theme = SProtoMan.Index(_coredTheme);
-        var core = MakeCore(joined: true);
+        var connectors = raidMap.Rooms.FindAll(room => room.Role == KsRaidRoomRole.Connector);
+        Assert.That(connectors, Has.Count.EqualTo(1), "connector rooms");
+        Assert.That(connectors[0].Zone, Is.EqualTo(deepest - 1), "the connector should be in the zone before the core's");
 
-        await LayOut(theme, core, bypass: false, (built, failure, raidMap) =>
-        {
-            Assert.That(built, Is.True, $"the layout failed: {failure}");
-
-            var connectors = raidMap.Rooms.FindAll(room => room.Role == KsRaidRoomRole.Connector);
-            Assert.That(connectors, Has.Count.EqualTo(1));
-            Assert.That(connectors[0].Zone, Is.EqualTo(theme.Zones.Count - 2), "the connector should be in the zone before the core's");
-
-            Assert.That(raidMap.Connectors, Has.Count.EqualTo(1));
-            Assert.That(raidMap.Rooms[raidMap.Connectors[0].Room].Role, Is.EqualTo(KsRaidRoomRole.Connector));
-            Assert.That(raidMap.Connectors[0].OuterDoor, Is.EqualTo(OuterDoor));
-            Assert.That(raidMap.Connectors[0].InnerDoor, Is.EqualTo(InnerDoor));
-            Assert.That(raidMap.CoreBounds, Is.EqualTo(core.Bounds));
-        });
+        Assert.That(raidMap.Connectors, Has.Count.EqualTo(1), "recorded connectors");
+        Assert.That(raidMap.Rooms[raidMap.Connectors[0].Room].Role, Is.EqualTo(KsRaidRoomRole.Connector), "the recorded connector should name the connector room");
+        Assert.That(raidMap.Connectors[0].OuterDoor, Is.EqualTo(OuterDoor), "the connector's outer door");
+        Assert.That(raidMap.Connectors[0].InnerDoor, Is.EqualTo(InnerDoor), "the connector's inner door");
     }
 
-    [Test]
-    public async Task InsertionsAreNeverInTheCore()
+    private static void AssertNoPointInTheCore(KsRaidMapComponent raidMap)
     {
-        var theme = SProtoMan.Index(_coredTheme);
+        var inside = raidMap.Rooms
+            .Where(room => room.Role != KsRaidRoomRole.Outer)
+            .SelectMany(room => room.Tiles)
+            .ToHashSet();
 
-        // Insertions are spread out, so a second one would go to the far end of the row, in the core, if it could.
-        Assert.That(theme.InsertionCount, Is.AtLeast(2), "the test theme must ask for several insertions");
-        Assert.That(theme.AllowCoreExtraction, Is.False, "the test theme must keep extraction points out of the core");
-
-        await LayOut(theme, MakeCore(joined: true), bypass: false, (built, failure, raidMap) =>
+        Assert.That(raidMap.InsertionTiles, Is.Not.Empty, "there are no insertions to check");
+        foreach (var tile in raidMap.InsertionTiles)
         {
-            Assert.That(built, Is.True, $"the layout failed: {failure}");
+            Assert.That(inside, Does.Not.Contain(tile), $"insertion {tile} is in the core or a connector");
+        }
 
-            var inside = raidMap.Rooms
-                .Where(room => room.Role != KsRaidRoomRole.Outer)
-                .SelectMany(room => room.Tiles)
-                .ToHashSet();
-
-            foreach (var tile in raidMap.InsertionTiles)
-            {
-                Assert.That(inside, Does.Not.Contain(tile), $"insertion {tile} is in the core or a connector");
-            }
-
-            foreach (var tile in raidMap.ExtractionTiles)
-            {
-                Assert.That(inside, Does.Not.Contain(tile), $"extraction {tile} is in the core or a connector");
-            }
-        });
+        Assert.That(raidMap.ExtractionTiles, Is.Not.Empty, "there are no extraction points to check");
+        foreach (var tile in raidMap.ExtractionTiles)
+        {
+            Assert.That(inside, Does.Not.Contain(tile), $"extraction {tile} is in the core or a connector");
+        }
     }
 
     /// <summary>
-    ///     A strip of floor alongside the row leads from the outer rooms straight into the core, past the connector:
-    ///         the map is no good.
+    ///     Every core that makes the map no good, each refused for its own reason.
     /// </summary>
     [Test]
-    public async Task BypassedCoreFailsTheLayout()
-    {
-        var theme = SProtoMan.Index(_coredTheme);
-
-        await LayOut(theme, MakeCore(joined: true), bypass: true, (built, failure, _) =>
-        {
-            Assert.That(built, Is.False, "a core that can be walked into around its connector should fail the layout");
-            Assert.That(failure, Does.Contain("around the connectors"));
-        });
-    }
-
-    [Test]
-    public async Task UnjoinedConnectorsFailTheLayout()
-    {
-        var theme = SProtoMan.Index(_coredTheme);
-
-        await LayOut(theme, MakeCore(joined: false), bypass: false, (built, failure, _) =>
-        {
-            Assert.That(built, Is.False, "a core whose only connector no corridor reached should fail the layout");
-            Assert.That(failure, Does.Contain($"connector room {ConnectorRoom} "));
-        });
-    }
-
-    /// <summary>
-    ///     Seen in a raid: the core was entered through one connector, and the other, which no corridor reached on the
-    ///         inside, was left as a dead end with a walled door. Every connector must join both sides.
-    /// </summary>
-    [Test]
-    public async Task AnUnjoinedConnectorBesideAJoinedOneFailsTheLayout()
-    {
-        var theme = SProtoMan.Index(_coredTheme);
-        var core = MakeCore(joined: true);
-        core.Connectors.Add(new KsDungeonConnector(DeadEndConnectorRoom, default, DeadEndOuterDoor, DeadEndInnerDoor, Direction.South, Joined: false));
-
-        await LayOut(theme, core, bypass: false, (built, failure, raidMap) =>
-        {
-            Assert.That(built, Is.False,
-                $"a core with a connector no corridor reached inside should fail the layout, not keep it as a dead end ({raidMap.Connectors.Count} connectors kept)");
-            Assert.That(failure, Does.Contain($"connector room {DeadEndConnectorRoom} "));
-        }, deadEndRoom: true);
-    }
-
-    /// <summary>
-    ///     Fewer connectors join the core than its layer asks for: the map is no good.
-    /// </summary>
-    [Test]
-    public async Task FewerConnectorsThanTheLayerAsksForFailTheLayout()
-    {
-        var theme = SProtoMan.Index(_coredTheme);
-        var core = MakeCore(joined: true);
-        core.MinConnectors = core.Connectors.Count + 1;
-
-        await LayOut(theme, core, bypass: false, (built, failure, _) =>
-        {
-            Assert.That(built, Is.False, "a core with fewer connectors than its layer's minimum should fail the layout");
-            Assert.That(failure, Does.Contain($"at least {core.MinConnectors}"));
-        });
-    }
-
-    [Test]
-    public async Task MissingCoreFailsWhenRequired()
+    public async Task UnplayableCoresFailTheLayout()
     {
         var theme = SProtoMan.Index(_coredTheme);
         Assert.That(theme.RequireCore, Is.True, "the test theme must require a core");
 
-        await LayOut(theme, core: null, bypass: false, (built, failure, _) =>
+        await AssertRefused(theme, core: null, "structural core", "a theme that requires a core should refuse a map without one");
+
+        // A strip of floor alongside the row leads from the outer rooms straight into the core, past the connector.
+        await AssertRefused(theme, MakeCore(joined: true), "around the connectors",
+            "a core that can be walked into around its connector should fail the layout", bypass: true);
+
+        await AssertRefused(theme, MakeCore(joined: false), $"connector room {ConnectorRoom} ",
+            "a core whose only connector no corridor reached should fail the layout");
+
+        // Seen in a raid: the core was entered through one connector, and the other, which no corridor reached on the
+        //      inside, was left as a dead end with a walled door. Every connector must join both sides.
+        var deadEndCore = MakeCore(joined: true);
+        deadEndCore.Connectors.Add(new KsDungeonConnector(DeadEndConnectorRoom, default, DeadEndOuterDoor, DeadEndInnerDoor, Direction.South, Joined: false));
+        await AssertRefused(theme, deadEndCore, $"connector room {DeadEndConnectorRoom} ",
+            "a core with a connector no corridor reached inside should fail the layout, not keep it as a dead end", deadEndRoom: true);
+
+        var shortCore = MakeCore(joined: true);
+        shortCore.MinConnectors = shortCore.Connectors.Count + 1;
+        await AssertRefused(theme, shortCore, $"at least {shortCore.MinConnectors}",
+            "a core with fewer connectors than its layer's minimum should fail the layout");
+    }
+
+    private Task AssertRefused(
+        KsRaidThemePrototype theme,
+        KsDungeonCore? core,
+        string reason,
+        string message,
+        bool bypass = false,
+        bool deadEndRoom = false)
+    {
+        return LayOut(theme, core, bypass, (built, failure, raidMap) =>
         {
-            Assert.That(built, Is.False, "a theme that requires a core should refuse a map without one");
-            Assert.That(failure, Does.Contain("structural core"));
-        });
+            Assert.That(built, Is.False, $"{message} ({raidMap.Connectors.Count} connectors kept)");
+            Assert.That(failure, Does.Contain(reason), $"{message}, and for that reason");
+        }, deadEndRoom);
     }
 
     /// <summary>
