@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Actions;
@@ -26,6 +27,11 @@ public sealed class KsNpcCombatTuningTest : GameTest
     private const string Diver = "KsCombatTuningTestDiver";
     private const string DiveAction = "KsCombatTuningTestDiveAction";
     private const string Shooter = "KsCombatTuningTestShooter";
+    private const string AccurateGun = "KsCombatTuningTestGun";
+
+    private const string MaxFiringDistanceKey = "MaxFiringDistance";
+    private const float MaxFiringDistance = 6f;
+    private const int TargetDistance = 10;
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -58,31 +64,61 @@ public sealed class KsNpcCombatTuningTest : GameTest
   - type: MovementSpeedModifier
   - type: Hands
   - type: CombatMode
+
+# Accurate enough to suit a distance of dozens of tiles.
+- type: entity
+  id: KsCombatTuningTestGun
+  components:
+  - type: Item
+  - type: Gun
+    fireRate: 4
+    minAngle: 0
+    maxAngle: 2
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+  - type: BasicEntityAmmoProvider
+    proto: KsNpcTestCartridge
 ";
 
     /// <summary>
-    ///     A juke given a cap on its firing distance hands it to the steering that keeps the NPC at range; one
-    ///         without leaves the NPC to keep whatever distance its gun suits.
+    ///     An NPC with an accurate gun and a target ten tiles off closes in to the cap on its firing distance, given one;
+    ///         without one it backs off towards the far longer distance its gun suits.
     /// </summary>
     [TestCase(true)]
     [TestCase(false)]
     public async Task TestJukeCapsFiringDistance(bool capped)
     {
-        var (entManager, gridUid) = await SetUpOpenGrid();
-        var jukeOperator = new JukeOperator { MaxFiringDistanceKey = capped ? "MaxFiringDistance" : null };
-
-        await Pair.Server.WaitAssertion(() =>
+        var (entManager, shooterUid, targetUid) = await SetUpShooter(new JukeOperator
         {
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(jukeOperator, oneOff: true);
-            var npcUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
-
-            var blackboard = new NPCBlackboard();
-            blackboard.SetValue(NPCBlackboard.Owner, npcUid);
-            blackboard.SetValue("MaxFiringDistance", 6f);
-            jukeOperator.Startup(blackboard);
-
-            Assert.That(entManager.GetComponent<NPCJukeComponent>(npcUid).KsMaxFiringDistance, Is.EqualTo(capped ? 6f : null));
+            JukeType = JukeType.Away,
+            MaxFiringDistanceKey = capped ? MaxFiringDistanceKey : null,
         });
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var nearest = float.MaxValue;
+        var furthest = 0f;
+
+        // Until it has clearly gone one way or the other, whichever it should have been.
+        for (var i = 0; i < 100 && nearest > MaxFiringDistance + 0.5f && furthest < TargetDistance + 2f; i++)
+        {
+            await Pair.RunTicksSync(5);
+            await Pair.Server.WaitPost(() =>
+            {
+                var distance = (transformSystem.GetWorldPosition(shooterUid) - transformSystem.GetWorldPosition(targetUid)).Length();
+                nearest = MathF.Min(nearest, distance);
+                furthest = MathF.Max(furthest, distance);
+            });
+        }
+
+        if (capped)
+        {
+            Assert.That(nearest, Is.LessThanOrEqualTo(MaxFiringDistance + 0.5f), "an NPC with a cap on its firing distance should have closed in to it");
+        }
+        else
+        {
+            Assert.That(furthest, Is.GreaterThanOrEqualTo(TargetDistance + 2f), "an NPC without a cap should have backed off, as its gun is good for much further");
+            Assert.That(nearest, Is.GreaterThan(TargetDistance - 1f), "an NPC without a cap should not have come closer first");
+        }
     }
 
     /// <summary>
@@ -93,39 +129,12 @@ public sealed class KsNpcCombatTuningTest : GameTest
     [TestCase(false)]
     public async Task TestStrafesAcrossLineOfFire(bool strafe)
     {
-        var (entManager, gridUid) = await SetUpOpenGrid();
-        var jukeOperator = new JukeOperator
+        // Ten tiles off, past the six it would back off to: nothing to back away from.
+        var (entManager, shooterUid, _) = await SetUpShooter(new JukeOperator
         {
             JukeType = JukeType.Away,
-            MaxFiringDistanceKey = "MaxFiringDistance",
+            MaxFiringDistanceKey = MaxFiringDistanceKey,
             StrafeDuration = strafe ? 0.6f : null,
-        };
-        EntityUid shooterUid = default;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(jukeOperator, oneOff: true);
-
-            shooterUid = SpawnAt(entManager, Shooter, gridUid, 0, 0);
-            var targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 10, 0);
-            entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(targetUid);
-
-            var handsSystem = entManager.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
-            handsSystem.AddHand(shooterUid, "right", Content.Shared.Hands.Components.HandLocation.Right);
-            var gunUid = entManager.SpawnEntity("WeaponPistolMk58", entManager.GetComponent<TransformComponent>(shooterUid).Coordinates);
-            Assert.That(handsSystem.TryPickup(shooterUid, gunUid, "right"));
-
-            // Ten tiles off, past the six it would back off to: nothing to back away from.
-            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
-
-            var blackboard = new NPCBlackboard();
-            blackboard.SetValue(NPCBlackboard.Owner, shooterUid);
-            blackboard.SetValue("MaxFiringDistance", 6f);
-            jukeOperator.Startup(blackboard);
-
-            // Steering to where it already stands, as when it has closed in and is shooting.
-            entManager.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Register(shooterUid, entManager.GetComponent<TransformComponent>(shooterUid).Coordinates).Range = 0.75f;
-            entManager.System<Content.Server.NPC.Systems.NPCSystem>().WakeNPC(shooterUid);
         });
 
         var furthestAcross = 0f;
@@ -135,7 +144,7 @@ public sealed class KsNpcCombatTuningTest : GameTest
             await Pair.Server.WaitPost(() =>
             {
                 var position = entManager.GetComponent<TransformComponent>(shooterUid).LocalPosition;
-                furthestAcross = System.MathF.Max(furthestAcross, System.MathF.Abs(position.Y - 0.5f));
+                furthestAcross = MathF.Max(furthestAcross, MathF.Abs(position.Y - 0.5f));
             });
         }
 
@@ -143,6 +152,42 @@ public sealed class KsNpcCombatTuningTest : GameTest
             Assert.That(furthestAcross, Is.GreaterThan(0.3f), "a strafing NPC should have stepped across its line of fire");
         else
             Assert.That(furthestAcross, Is.LessThan(0.1f), "an NPC told not to strafe should stand and shoot");
+    }
+
+    /// <summary>
+    ///     An NPC with an accurate gun in hand, shooting at a target that cannot die <see cref="TargetDistance"/> tiles off,
+    ///         steering to where it already stands, as when it has closed in and is shooting, and juking as
+    ///         <paramref name="jukeOperator"/> has it. Its cap on the firing distance is on its blackboard.
+    /// </summary>
+    private async Task<(IEntityManager EntManager, EntityUid ShooterUid, EntityUid TargetUid)> SetUpShooter(JukeOperator jukeOperator)
+    {
+        var (entManager, gridUid) = await SetUpOpenGrid();
+        EntityUid shooterUid = default, targetUid = default;
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(jukeOperator, oneOff: true);
+
+            shooterUid = SpawnAt(entManager, Shooter, gridUid, 0, 0);
+            targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, TargetDistance, 0);
+            entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(targetUid);
+
+            var shooterCoordinates = entManager.GetComponent<TransformComponent>(shooterUid).Coordinates;
+            var handsSystem = entManager.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>();
+            handsSystem.AddHand(shooterUid, "right", Content.Shared.Hands.Components.HandLocation.Right);
+            Assert.That(handsSystem.TryPickup(shooterUid, entManager.SpawnEntity(AccurateGun, shooterCoordinates), "right"), "it should take the gun");
+            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
+
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, shooterUid);
+            blackboard.SetValue(MaxFiringDistanceKey, MaxFiringDistance);
+            jukeOperator.Startup(blackboard);
+
+            entManager.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Register(shooterUid, shooterCoordinates).Range = 0.75f;
+            entManager.System<Content.Server.NPC.Systems.NPCSystem>().WakeNPC(shooterUid);
+        });
+
+        return (entManager, shooterUid, targetUid);
     }
 
     /// <summary>

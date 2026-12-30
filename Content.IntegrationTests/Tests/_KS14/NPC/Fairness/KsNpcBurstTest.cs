@@ -95,17 +95,18 @@ public sealed class KsNpcBurstTest : GameTest
 
     /// <summary>
     ///     Far away, the shots come in bursts of exactly the drawn size with the pause between; the control without settings
-    ///         fires on without a break.
+    ///         fires on without a break, and so does one with them inside their minimum range.
     /// </summary>
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TestBurstsAtRange(bool withBurst)
+    [TestCase(true, MinRange * 2, true)]
+    [TestCase(true, MinRange / 2, false)]
+    [TestCase(false, MinRange * 2, false)]
+    public async Task TestBurstsAtRange(bool withBurst, int distance, bool expectPauses)
     {
-        var shots = await Fire(withBurst ? _burstShooter : _plainShooter, MinRange * 2);
+        var shots = await Fire(withBurst ? _burstShooter : _plainShooter, distance);
         Assert.That(shots.Count, Is.GreaterThanOrEqualTo(8), "it should be firing");
 
         var bursts = GroupBursts(shots);
-        if (withBurst)
+        if (expectPauses)
         {
             Assert.That(bursts.Count, Is.GreaterThanOrEqualTo(2), "it should have paused at least once");
             for (var i = 0; i < bursts.Count - 1; i++)
@@ -113,19 +114,8 @@ public sealed class KsNpcBurstTest : GameTest
         }
         else
         {
-            Assert.That(bursts, Has.Count.EqualTo(1), $"control fires without a pause: {string.Join(",", bursts)}");
+            Assert.That(bursts, Has.Count.EqualTo(1), $"it should fire without a pause: {string.Join(",", bursts)}");
         }
-    }
-
-    /// <summary>
-    ///     Inside the minimum range the settings do nothing: it fires without a pause.
-    /// </summary>
-    [Test]
-    public async Task TestNoBurstsUpClose()
-    {
-        var shots = await Fire(_burstShooter, MinRange / 2);
-        Assert.That(shots.Count, Is.GreaterThanOrEqualTo(8), "it should be firing");
-        Assert.That(GroupBursts(shots), Has.Count.EqualTo(1), "no pause inside the minimum range");
     }
 
     /// <summary>
@@ -226,7 +216,7 @@ public sealed class KsNpcBurstTest : GameTest
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default;
 
-        await server.WaitPost(() =>
+        await server.WaitAssertion(() =>
         {
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-5, -5), new Vector2i(25, 5)).Owner;
             var shooterUid = SpawnAt(entManager, shooterPrototype, gridUid, 0, 0);
@@ -235,7 +225,7 @@ public sealed class KsNpcBurstTest : GameTest
             var handsSystem = entManager.System<SharedHandsSystem>();
             handsSystem.AddHand(shooterUid, "right", HandLocation.Right);
             var gunUid = entManager.SpawnAtPosition(_gun, entManager.GetComponent<TransformComponent>(shooterUid).Coordinates);
-            Assert.That(handsSystem.TryPickup(shooterUid, gunUid, "right"));
+            Assert.That(handsSystem.TryPickup(shooterUid, gunUid, "right"), "it should take the gun");
             entManager.System<SharedTransformSystem>().SetWorldRotation(shooterUid, Angle.Zero);
             entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
         });
