@@ -357,6 +357,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         var scene = await SetUp(lockedFirelock: true, airlockFirst: true);
         var entManager = scene.EntManager;
         var doorSystem = entManager.System<NpcDoorSystem>();
+        var doAfterSystem = entManager.System<SharedDoAfterSystem>();
         var retryDelay = TimeSpan.Zero;
 
         await Pair.Server.WaitAssertion(() =>
@@ -369,8 +370,9 @@ public sealed class KsNpcDoorFirelockTest : GameTest
             Assert.That(doorSystem.IsBreachRetryPending(scene.WalkerUid, scene.FirelockUid), Is.False, "a breach steering did not ask for should not hold it off the door");
 
             // The refused one also ended the pry it was a duplicate of. Steering's does too, so its second try is up against nothing but the wait.
-            StartPry();
+            var steeringPryId = StartPry();
             Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "steering's start should fail while the other pry runs");
+            Assert.That(doAfterSystem.GetStatus(steeringPryId), Is.Not.EqualTo(DoAfterStatus.Running), "precondition: no pry is left to refuse the next as a duplicate");
             Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "and steering should not try again straight away");
             retryDelay = entManager.GetComponent<NpcDoorUserComponent>(scene.WalkerUid).BreachRetryDelay;
         });
@@ -380,10 +382,11 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         await Pair.Server.WaitAssertion(() =>
             Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), "a while later steering should force the door"));
 
-        void StartPry()
+        DoAfterId? StartPry()
         {
             Assert.That(entManager.System<PryingSystem>().TryPry(scene.FirelockUid, scene.WalkerUid, out var pryId, scene.JawsUid) && pryId != null,
                 "the pry that is already under way should start");
+            return pryId;
         }
     }
 

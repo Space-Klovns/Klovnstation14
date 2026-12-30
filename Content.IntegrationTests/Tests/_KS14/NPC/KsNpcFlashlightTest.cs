@@ -105,10 +105,19 @@ public sealed class KsNpcFlashlightTest : KsNpcFlashlightTestBase
     }
 
     /// <summary>
-    ///     Beside a lamp, it never lights up: the control for the dark tests.
+    ///     When an NPC never lights up: beside a lamp (the control for the dark test), with its light in a bag, where the
+    ///         server would count it lit and players would not see it, and with goggles that see in the dark. One test, a
+    ///         map each: every test here starts a server of its own.
     /// </summary>
     [Test]
-    public async Task TestStaysOffBesideALamp()
+    public async Task TestLeavesItsLightOff()
+    {
+        await StaysOffBesideALamp();
+        await IgnoresLightInStorage();
+        await NoLightWithDarkVision();
+    }
+
+    private async Task StaysOffBesideALamp()
     {
         var scene = await SetUp(equip: false);
         await Pair.Server.WaitPost(() => SpawnNear(scene, TestLamp, 0, 0));
@@ -152,11 +161,7 @@ public sealed class KsNpcFlashlightTest : KsNpcFlashlightTestBase
         await AssertStays(scene, () => scene.LightOn, SettleTime(scene.Flashlight), "starting on, it should stay on");
     }
 
-    /// <summary>
-    ///     A light in its backpack is never used: the server would count it lit, players would not see it.
-    /// </summary>
-    [Test]
-    public async Task TestIgnoresLightInStorage()
+    private async Task IgnoresLightInStorage()
     {
         var scene = await SetUp(equip: false);
         var backpackUid = EntityUid.Invalid;
@@ -172,11 +177,7 @@ public sealed class KsNpcFlashlightTest : KsNpcFlashlightTestBase
         await Pair.Server.WaitAssertion(() => Assert.That(scene.Flashlight.LightUid, Is.Null, "a light in a bag should not be its light"));
     }
 
-    /// <summary>
-    ///     An NPC that sees in the dark never needs its light.
-    /// </summary>
-    [Test]
-    public async Task TestNoLightWithDarkVision()
+    private async Task NoLightWithDarkVision()
     {
         var scene = await SetUp(equip: false);
         var gogglesUid = EntityUid.Invalid;

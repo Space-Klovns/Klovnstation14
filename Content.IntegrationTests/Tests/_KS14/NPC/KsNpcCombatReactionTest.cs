@@ -423,13 +423,17 @@ public sealed class KsNpcCombatReactionTest : GameTest
 
         await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Robust.Shared.CVars.LookupEnableServerLightTree, true);
 
+        // On the map there was, and on one made since. Not the same target: its level is worked out once a tick and kept.
+        var (_, _, laterTargetUid) = await SetUpPair();
         await Pair.Server.WaitAssertion(() =>
         {
-            AssertNoLightTree(entManager, targetUid);
-
-            // Another mob: a target's level is worked out once a tick and kept.
+            AssertNoLightTree(entManager, npcUid);
             Assert.That(lightDetectionSystem.GetLightLevel(npcUid), Is.EqualTo(1f),
                 "with the light tree cvar turned on and still no tree, a target should count as lit");
+
+            AssertNoLightTree(entManager, laterTargetUid);
+            Assert.That(lightDetectionSystem.GetLightLevel(laterTargetUid), Is.EqualTo(1f),
+                "nor should a target on a map made with the cvar on be in the dark");
         });
     }
 

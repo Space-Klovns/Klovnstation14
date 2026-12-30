@@ -67,7 +67,10 @@ public sealed class KsDodgennPhaseTest : GameTest
         {
             var handsSystem = entManager.System<SharedHandsSystem>();
             var mobUid = entManager.SpawnEntity(_phaseMob, testMap.GridCoords);
+            // Two hands, as the boss has: the item belongs in the active one.
+            handsSystem.AddHand(mobUid, "left", HandLocation.Left);
             handsSystem.AddHand(mobUid, "right", HandLocation.Right);
+            Assert.That(handsSystem.TrySetActiveHand(mobUid, "right"), "precondition: the right hand is active");
             var blackboard = new NPCBlackboard();
             blackboard.SetValue(NPCBlackboard.Owner, mobUid);
 
@@ -104,7 +107,7 @@ public sealed class KsDodgennPhaseTest : GameTest
 
     /// <summary>
     ///     The phase two variant spawns with the phase two marker on its blackboard (NpcInitialVirtualMarkers), and the
-    ///         ordinary boss without it.
+    ///         ordinary boss without it, dodging more: phase one is built round shots that hardly ever hit.
     /// </summary>
     [Test]
     public async Task TestPhaseTwoVariantStartsInPhaseTwo()
@@ -127,6 +130,8 @@ public sealed class KsDodgennPhaseTest : GameTest
                     "the ordinary boss should not");
                 Assert.That(entManager.System<SharedHandsSystem>().CountFreeHands(phaseOneUid), Is.GreaterThan(0),
                     "the ordinary boss needs a free hand to draw its pistol into");
+                Assert.That(entManager.GetComponent<GunDodgerComponent>(phaseOneUid).DodgeChance, Is.GreaterThan(entManager.GetComponent<GunDodgerComponent>(phaseTwoUid).DodgeChance),
+                    "the ordinary boss should dodge more than it does in phase two");
             });
         });
     }
