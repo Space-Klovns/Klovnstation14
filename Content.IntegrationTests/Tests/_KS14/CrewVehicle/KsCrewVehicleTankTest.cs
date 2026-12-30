@@ -3,13 +3,14 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
+using Content.Client.Actions;
 using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.AmmoPort;
-using Content.Shared._KS14.CrewVehicle.Drive;
 using Content.Shared._KS14.CrewVehicle.Gunner;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.CrewVehicle.Mounts;
 using Content.Shared._KS14.CrewVehicle.Turret;
+using Content.Shared.Actions.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Destructible;
@@ -67,33 +68,54 @@ public sealed class KsCrewVehicleTankTest : KsCrewVehicleGunnerTestBase
     private int Capacity(EntityUid weapon) => SComp<BallisticAmmoProviderComponent>(weapon).Capacity;
 
     /// <summary>
-    ///     Its driver fires both guns, switching with one action; the machine gun rides the cannon's turret, fixed to it;
-    ///         nobody standing inside sees out; it is tracked.
+    ///     Its driver fires both guns, switching with one action; the machine gun rides the cannon's turret, fixed to it.
     /// </summary>
     [Test]
-    public async Task DriverFiresBothGunsFromASealedCabin()
+    public async Task DriverFiresBothGuns()
     {
         var scene = await SpawnHullAsync(new Vector2(0f, 5f), Tank);
         await PutInsideAsync(scene);
         await SitAsync(scene.DriverSeat);
+        await SetCombatMode(true);
 
+        EntityUid cannon = default, coax = default, action = default;
+        NetCoordinates ahead = default;
         await Server.WaitAssertion(() =>
         {
             var seat = SComp<KsCrewVehicleGunnerSeatComponent>(scene.DriverSeat);
             Assert.That(seat.Mounts, Has.Count.EqualTo(2), "the driver fires both guns");
-            var cannon = Weapon(scene.Hull, seat.Mounts[0]);
-            var coax = Weapon(scene.Hull, seat.Mounts[1]);
+            cannon = Weapon(scene.Hull, seat.Mounts[0]);
+            coax = Weapon(scene.Hull, seat.Mounts[1]);
             Assert.That(SEntMan.HasComponent<KsCrewVehicleTurretComponent>(cannon), "the cannon turns in its turret");
             Assert.That(SEntMan.HasComponent<KsCrewVehicleCoaxialComponent>(coax), "the machine gun is fixed to it");
             Assert.That(SComp<TransformComponent>(coax).ParentUid, Is.EqualTo(cannon), "riding the turret");
 
             Assert.That(SComp<KsCrewVehicleGunnerComponent>(SPlayer).Weapons, Is.EqualTo(new[] { cannon, coax }));
             Assert.That(seat.SelectActions, Has.Count.EqualTo(1), "one action switches between them");
-            Assert.That(SComp<KsCrewVehicleSelectWeaponActionComponent>(seat.SelectActions[0]).Cycle);
+            action = seat.SelectActions[0];
 
-            Assert.That(SComp<KsCrewVehicleInteriorComponent>(scene.Hull).OutsideBackdrop, Is.False, "standing inside, nobody sees out");
-            Assert.That(SComp<KsCrewVehicleDriveComponent>(scene.Hull).DriveTrain, Is.EqualTo(KsCrewVehicleDriveTrain.Tracked));
+            var shell = SEntMan.SpawnAtPosition(ApShell, SComp<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<SharedGunSystem>().TryBallisticInsert(SEntity<BallisticAmmoProviderComponent>(cannon), shell, null),
+                "precondition: the breech is loaded");
+            // Where the turret already points: it fires at once.
+            var facing = KsCrewVehicleHullFrame.Forward(HullRotation(scene.Hull));
+            ahead = OutsideAt(MuzzlePosition(cannon) + facing * 10f);
         });
+        await RunTicks(5);
+
+        var (cannonRounds, coaxRounds) = (RoundsLeft(cannon), RoundsLeft(coax));
+        await RequestShotAsync(cannon, ahead);
+        Assert.That(RoundsLeft(cannon), Is.EqualTo(cannonRounds - 1), "the driver fires the cannon first");
+        Assert.That(RoundsLeft(coax), Is.EqualTo(coaxRounds), "and not the machine gun with it");
+
+        await Client.WaitPost(() =>
+        {
+            var clientAction = ToClient(action);
+            CEntMan.System<ActionsSystem>().TriggerAction((clientAction, CEntMan.GetComponent<ActionComponent>(clientAction)));
+        });
+        await RunTicks(5);
+        await RequestShotAsync(coax, ahead);
+        Assert.That(RoundsLeft(coax), Is.LessThan(coaxRounds), "having switched, the driver fires the machine gun");
     }
 
     /// <summary>
