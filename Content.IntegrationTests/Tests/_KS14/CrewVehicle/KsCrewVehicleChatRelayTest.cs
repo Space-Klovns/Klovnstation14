@@ -92,8 +92,12 @@ public sealed class KsCrewVehicleChatRelayTest : GameTest
         return recipients;
     }
 
+    /// <summary>
+    ///     Heard from where the speaker sits over the world, as the client draws it: also with an interior grid that is not at
+    ///         its map's origin, or is turned there, since what counts is where they stand on the grid, not on the map.
+    /// </summary>
     [Test]
-    public async Task SpeechInsideIsHeardBesideTheVehicle()
+    public async Task SpeechInsideIsHeardBesideTheVehicleWhereverItsInteriorGridIs()
     {
         _outsideMapId = (await Pair.CreateTestMap()).MapId;
         var (_, interiorMapId) = await SpawnHullAsync(Vector2.Zero);
@@ -102,12 +106,26 @@ public sealed class KsCrewVehicleChatRelayTest : GameTest
         EntityUid speaker = default;
         await Server.WaitPost(() => speaker = SEntMan.Spawn(_mob, new MapCoordinates(Anchor, interiorMapId)));
 
-        await Server.WaitAssertion(() =>
+        void AssertHeardBeside(string interior)
         {
             var recipients = Recipients(speaker);
-            Assert.That(recipients, Contains.Key(beside), "heard beside the vehicle");
-            Assert.That(recipients[beside].Range, Is.EqualTo(3f).Within(0.01f), "as far off as they stand from where the speaker sits over the world");
-            Assert.That(recipients, Does.Not.ContainKey(far), "the control: not heard far away");
+            Assert.That(recipients, Contains.Key(beside), $"{interior}: heard beside the vehicle");
+            Assert.That(recipients[beside].Range, Is.EqualTo(3f).Within(0.01f),
+                $"{interior}: as far off as they stand from the hull's centre, which the anchor the speaker stands on sits over");
+            Assert.That(recipients, Does.Not.ContainKey(far), $"{interior}: the control: not heard far away");
+        }
+
+        await Server.WaitAssertion(() => AssertHeardBeside("interior grid at its map's origin"));
+
+        await Server.WaitAssertion(() =>
+        {
+            var gridUid = SComp<TransformComponent>(speaker).GridUid;
+            Assert.That(gridUid, Is.Not.Null, "precondition: the interior has a grid, and the speaker stands on it");
+            var transformSystem = SEntMan.System<SharedTransformSystem>();
+            transformSystem.SetWorldPositionRotation(gridUid!.Value, new Vector2(40f, -25f), Angle.FromDegrees(90));
+            Assert.That(Vector2.Distance(transformSystem.GetWorldPosition(speaker), Anchor), Is.GreaterThan(10f),
+                "precondition: the speaker went along with the grid");
+            AssertHeardBeside("interior grid moved and turned");
         });
     }
 
@@ -153,42 +171,6 @@ public sealed class KsCrewVehicleChatRelayTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsCrewVehicleOccupantComponent>(occupantB), Is.True, "precondition: inside the other vehicle");
             Assert.That(Recipients(speaker).ContainsKey(sessionB), Is.EqualTo(near));
-        });
-    }
-
-    /// <summary>
-    ///     An interior whose grid is not at its map's origin, or is turned there, is heard from where the speaker sits
-    ///         over the world all the same, as the client draws it: from where they stand on the grid, not on the map.
-    /// </summary>
-    [Test]
-    public async Task SpeechInsideAMovedInteriorIsHeardFromWhereTheSpeakerSits()
-    {
-        _outsideMapId = (await Pair.CreateTestMap()).MapId;
-        var (_, interiorMapId) = await SpawnHullAsync(Vector2.Zero);
-        var (_, beside) = await AddListenerAsync(new MapCoordinates(new Vector2(3f, 0f), _outsideMapId));
-        EntityUid speaker = default;
-        await Server.WaitPost(() =>
-        {
-            var mapUid = SEntMan.System<SharedMapSystem>().GetMap(interiorMapId);
-            var gridUid = EntityUid.Invalid;
-            var children = SComp<TransformComponent>(mapUid).ChildEnumerator;
-            while (children.MoveNext(out var childUid))
-            {
-                if (SEntMan.HasComponent<MapGridComponent>(childUid))
-                    gridUid = childUid;
-            }
-
-            Assert.That(gridUid.IsValid(), Is.True, "precondition: the interior has a grid");
-            SEntMan.System<SharedTransformSystem>().SetWorldPositionRotation(gridUid, new Vector2(40f, -25f), Angle.FromDegrees(90));
-            speaker = SEntMan.SpawnAtPosition(_mob, new EntityCoordinates(gridUid, Anchor));
-        });
-
-        await Server.WaitAssertion(() =>
-        {
-            var recipients = Recipients(speaker);
-            Assert.That(recipients, Contains.Key(beside), "heard beside the vehicle");
-            Assert.That(recipients[beside].Range, Is.EqualTo(3f).Within(0.01f),
-                "from the hull's centre, which the anchor on the moved grid sits over");
         });
     }
 }
