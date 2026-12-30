@@ -67,7 +67,60 @@ public sealed class KsCrewVehicleContentTest : GameTest
     }
 
     /// <summary>
-    ///     Each one loads its interior, and deleting the vehicle takes the interior with it.
+    ///     Nothing placed in an interior can be damaged, the people in it aside: that is all that keeps an interior from
+    ///         being taken apart.
+    /// </summary>
+    private void AssertInert(EntProtoId vehicle, EntityUid interiorMap)
+    {
+        var placed = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<TransformComponent>();
+        while (query.MoveNext(out var uid, out var transformComponent))
+        {
+            if (transformComponent.MapUid != interiorMap || uid == interiorMap)
+                continue;
+
+            placed++;
+            if (SEntMan.HasComponent<MobStateComponent>(uid))
+                continue;
+
+            Assert.That(SEntMan.HasComponent<DamageableComponent>(uid), Is.False,
+                $"{SEntMan.ToPrettyString(uid)} in {vehicle}'s interior can be damaged");
+        }
+
+        Assert.That(placed, Is.GreaterThan(1), $"precondition: {vehicle}'s interior has things in it");
+    }
+
+    /// <summary>
+    ///     An interior isn't lit by its map, and its floor is the invisible, indestructible tile: the hull's view is what
+    ///         is seen through it.
+    /// </summary>
+    private void AssertNoMapLightAndAnInvisibleFloor(EntProtoId vehicle, EntityUid interiorMap)
+    {
+        Assert.That(SEntMan.HasComponent<MapLightComponent>(interiorMap), Is.False, $"{vehicle}'s interior map has no light of its own");
+
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+        var tiles = 0;
+        var gridQuery = SEntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+        while (gridQuery.MoveNext(out var gridUid, out var gridComponent, out var transformComponent))
+        {
+            if (transformComponent.MapUid != interiorMap)
+                continue;
+
+            foreach (var tileRef in mapSystem.GetAllTiles(gridUid, gridComponent))
+            {
+                tiles++;
+                var definition = (ContentTileDefinition) tileDefinitionManager[tileRef.Tile.TypeId];
+                Assert.That(definition.ID, Is.EqualTo(InteriorFloor.Id), $"{vehicle}'s interior tile at {tileRef.GridIndices} is the invisible floor");
+            }
+        }
+
+        Assert.That(tiles, Is.GreaterThan(0), $"precondition: {vehicle}'s interior has floor");
+    }
+
+    /// <summary>
+    ///     Each one loads its interior, which can't be damaged, has the invisible floor and no map light, and deleting the
+    ///         vehicle takes the interior with it.
     /// </summary>
     [Test]
     public async Task EveryCrewVehicleLoadsItsInterior()
@@ -77,11 +130,17 @@ public sealed class KsCrewVehicleContentTest : GameTest
         var mapsBefore = 0;
         await Server.WaitPost(() =>
         {
+            var tileDefinition = SProtoMan.Index(InteriorFloor);
+            Assert.That(tileDefinition.Indestructible, Is.True, "the interior floor can't be broken");
+            Assert.That(tileDefinition.MapAtmosphere, Is.False, "and is solid floor, not space");
+
             mapsBefore = SEntMan.AllEntities<MapComponent>().Count();
             foreach (var vehicle in ShippedVehicles())
             {
                 var (hullUid, interiorMap) = SpawnWithInterior(testMap, vehicle);
                 interiors[vehicle] = interiorMap;
+                AssertInert(vehicle, interiorMap);
+                AssertNoMapLightAndAnInvisibleFloor(vehicle, interiorMap);
                 SEntMan.DeleteEntity(hullUid);
             }
         });
@@ -96,81 +155,6 @@ public sealed class KsCrewVehicleContentTest : GameTest
             }
 
             Assert.That(SEntMan.AllEntities<MapComponent>().Count(), Is.EqualTo(mapsBefore), "no interior map is left behind");
-        });
-    }
-
-    /// <summary>
-    ///     Nothing placed in an interior can be damaged, the people in it aside: that is all that keeps an interior from
-    ///         being taken apart.
-    /// </summary>
-    [Test]
-    public async Task ShippedInteriorsAreInert()
-    {
-        var testMap = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
-        {
-            foreach (var vehicle in ShippedVehicles())
-            {
-                var (hullUid, interiorMap) = SpawnWithInterior(testMap, vehicle);
-                var placed = 0;
-                var query = SEntMan.AllEntityQueryEnumerator<TransformComponent>();
-                while (query.MoveNext(out var uid, out var transformComponent))
-                {
-                    if (transformComponent.MapUid != interiorMap || uid == interiorMap)
-                        continue;
-
-                    placed++;
-                    if (SEntMan.HasComponent<MobStateComponent>(uid))
-                        continue;
-
-                    Assert.That(SEntMan.HasComponent<DamageableComponent>(uid), Is.False,
-                        $"{SEntMan.ToPrettyString(uid)} in {vehicle}'s interior can be damaged");
-                }
-
-                Assert.That(placed, Is.GreaterThan(1), $"precondition: {vehicle}'s interior has things in it");
-                SEntMan.DeleteEntity(hullUid);
-            }
-        });
-    }
-
-    /// <summary>
-    ///     An interior isn't lit by its map, and its floor is the invisible, indestructible tile: the hull's view is what
-    ///         is seen through it.
-    /// </summary>
-    [Test]
-    public async Task ShippedInteriorsHaveNoMapLightAndAnInvisibleFloor()
-    {
-        var testMap = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
-        {
-            var tileDefinition = SProtoMan.Index(InteriorFloor);
-            Assert.That(tileDefinition.Indestructible, Is.True, "the interior floor can't be broken");
-            Assert.That(tileDefinition.MapAtmosphere, Is.False, "and is solid floor, not space");
-
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            foreach (var vehicle in ShippedVehicles())
-            {
-                var (hullUid, interiorMap) = SpawnWithInterior(testMap, vehicle);
-                Assert.That(SEntMan.HasComponent<MapLightComponent>(interiorMap), Is.False, $"{vehicle}'s interior map has no light of its own");
-
-                var tiles = 0;
-                var gridQuery = SEntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
-                while (gridQuery.MoveNext(out var gridUid, out var gridComponent, out var transformComponent))
-                {
-                    if (transformComponent.MapUid != interiorMap)
-                        continue;
-
-                    foreach (var tileRef in mapSystem.GetAllTiles(gridUid, gridComponent))
-                    {
-                        tiles++;
-                        var definition = (ContentTileDefinition) Server.ResolveDependency<ITileDefinitionManager>()[tileRef.Tile.TypeId];
-                        Assert.That(definition.ID, Is.EqualTo(tileDefinition.ID), $"{vehicle}'s interior tile at {tileRef.GridIndices} is the invisible floor");
-                    }
-                }
-
-                Assert.That(tiles, Is.GreaterThan(0), $"precondition: {vehicle}'s interior has floor");
-                SEntMan.DeleteEntity(hullUid);
-            }
         });
     }
 
