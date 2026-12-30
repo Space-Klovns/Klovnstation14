@@ -27,6 +27,7 @@ public sealed class KsNpcStopDropRollTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Mob = "KsStopDropRollTestMob";
+    private const string Unable = "KsStopDropRollTestUnable";
     private const string Holder = "KsStopDropRollTestHolder";
     private const string Fire = "KsStopDropRollTestFire";
     private const string Thing = "KsStopDropRollTestThing";
@@ -94,64 +95,59 @@ public sealed class KsNpcStopDropRollTest : GameTest
 ";
 
     /// <summary>
-    ///     It rolls past a stack, and on what is left of a fire it does not bother.
+    ///     It rolls past a stack, and on what is left of a fire it does not bother. Not everything flammable can put itself out,
+    ///         and only an NPC does it by itself, and only one awake: a player's mob sleeps, and a player decides for themselves.
     /// </summary>
-    [TestCase(2f, true)]
-    [TestCase(0.5f, false)]
-    public async Task TestRollsPastAThreshold(float fireStacks, bool rolls)
+    [Test]
+    public async Task TestWhoRolls()
     {
         var (entManager, gridUid) = await SetUpGrid();
-        EntityUid npcUid = default;
+        EntityUid rollerUid = default, barelyAlightUid = default, unableUid = default, asleepUid = default;
 
         await Pair.Server.WaitPost(() =>
         {
-            npcUid = SpawnAt(entManager, Mob, gridUid, 0, 0);
+            // Well apart, so that none of them has to do with another.
+            rollerUid = SpawnBurning(Mob, new Vector2i(-5, -5), fireStacks: 2f);
+            barelyAlightUid = SpawnBurning(Mob, new Vector2i(5, -5), fireStacks: 0.5f);
+            unableUid = SpawnBurning(Unable, new Vector2i(-5, 5), fireStacks: 2f);
+            asleepUid = SpawnBurning(Mob, new Vector2i(5, 5), fireStacks: 2f, awake: false);
+        });
+
+        await Pair.RunTicksSync(NoticeTicks);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                foreach (var (name, npcUid) in new[] { ("two stacks", rollerUid), ("half a stack", barelyAlightUid), ("unable", unableUid), ("asleep", asleepUid) })
+                {
+                    Assert.That(entManager.GetComponent<FlammableComponent>(npcUid).OnFire, $"the test needs the '{name}' one still alight");
+                }
+
+                Assert.That(IsResisting(rollerUid), "with two stacks of fire on it, it should roll");
+                Assert.That(IsResisting(barelyAlightUid), Is.False, "with half a stack, it should not bother");
+                Assert.That(IsResisting(unableUid), Is.False, "one that cannot resist fire should not roll");
+                Assert.That(IsResisting(asleepUid), Is.False, "one asleep should not roll");
+            });
+        });
+
+        EntityUid SpawnBurning(string mob, Vector2i tile, float fireStacks, bool awake = true)
+        {
+            var npcUid = SpawnAt(entManager, mob, gridUid, tile.X, tile.Y);
+
+            // Asleep before it is lit: catching fire must not wake it either.
+            if (!awake)
+                entManager.System<NPCSystem>().SleepNPC(npcUid, entManager.GetComponent<HTNComponent>(npcUid));
+
             Ignite(entManager, npcUid, fireStacks);
-            Wake(entManager, npcUid);
-        });
 
-        await Pair.RunTicksSync(NoticeTicks);
-        Assert.That(await IsRolling(entManager, npcUid), Is.EqualTo(rolls));
-    }
+            if (awake)
+                Wake(entManager, npcUid);
 
-    /// <summary>
-    ///     Not everything flammable can put itself out.
-    /// </summary>
-    [Test]
-    public async Task TestOnlyWhatCanResistFireRolls()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        EntityUid npcUid = default;
+            return npcUid;
+        }
 
-        await Pair.Server.WaitPost(() =>
-        {
-            npcUid = SpawnAt(entManager, "KsStopDropRollTestUnable", gridUid, 0, 0);
-            Ignite(entManager, npcUid, 2f);
-            Wake(entManager, npcUid);
-        });
-
-        await Pair.RunTicksSync(NoticeTicks);
-        Assert.That(await IsRolling(entManager, npcUid), Is.False);
-    }
-
-    /// <summary>
-    ///     Only an NPC, and only one awake. A player's mob sleeps, and a player decides for themselves.
-    /// </summary>
-    [Test]
-    public async Task TestAsleepItDoesNotRoll()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        EntityUid npcUid = default;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            npcUid = SpawnAt(entManager, Mob, gridUid, 0, 0);
-            entManager.System<NPCSystem>().SleepNPC(npcUid, entManager.GetComponent<HTNComponent>(npcUid));
-            Ignite(entManager, npcUid, 2f);
-        });
-
-        await Pair.RunTicksSync(NoticeTicks);
-        Assert.That(await IsRolling(entManager, npcUid), Is.False);
+        bool IsResisting(EntityUid npcUid) => entManager.GetComponent<FlammableComponent>(npcUid).Resisting;
     }
 
     /// <summary>

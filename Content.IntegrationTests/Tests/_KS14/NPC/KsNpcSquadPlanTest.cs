@@ -2323,7 +2323,8 @@ public sealed class KsNpcSquadPlanTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             var plan = GetPlan(scene);
-            Assert.That(plan?.WallCharge != null, Is.EqualTo(blown), plan?.Reason);
+            AssertThoughtOfTheCharge(plan);
+            Assert.That(plan.WallCharge != null, Is.EqualTo(blown), plan.Reason);
         });
     }
 
@@ -2384,8 +2385,10 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(GetPlan(scene)?.DoorCharge, Is.Null);
-            Assert.That(GetPlan(scene)?.WallCharge, Is.Null);
+            var plan = GetPlan(scene);
+            AssertThoughtOfTheCharge(plan);
+            Assert.That(plan.DoorCharge, Is.Null, "the door opens onto a vacuum");
+            Assert.That(plan.WallCharge, Is.Null, "so do the walls");
         });
     }
 
@@ -2404,7 +2407,22 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
         await Step(scene);
 
-        await Pair.Server.WaitAssertion(() => Assert.That(GetPlan(scene)?.DoorCharge, Is.Null));
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var plan = GetPlan(scene);
+            AssertThoughtOfTheCharge(plan);
+            Assert.That(plan.WallCharge, Is.Not.Null, "the test needs a charge that could go off here");
+            Assert.That(plan.DoorCharge, Is.Null, "the firelock holds back danger");
+        });
+    }
+
+    /// <summary>
+    ///     A squad with no plan, or one that has not got as far as what could be done with a charge, blows nothing either.
+    /// </summary>
+    private static void AssertThoughtOfTheCharge([System.Diagnostics.CodeAnalysis.NotNull] NpcSquadPlan? plan)
+    {
+        Assert.That(plan, Is.Not.Null, "the squad should have made a plan");
+        Assert.That(plan!.Facts & NpcSquadFact.HasCharge, Is.EqualTo(NpcSquadFact.HasCharge), $"the plan should have considered the charge: {plan.Facts}, {plan.Reason}");
     }
 
     /// <summary>
@@ -2601,24 +2619,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
     {
         var scene = await SetUp(hostileAt: new Vector2i(11, -11));
 
-        await Pair.Server.WaitAssertion(() =>
-        {
-            for (var i = 0; i < 20; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            const int updates = 200;
-            var before = System.GC.GetAllocatedBytesForCurrentThread();
-
-            for (var i = 0; i < updates; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            var perUpdate = (System.GC.GetAllocatedBytesForCurrentThread() - before) / (double) updates;
-            Assert.That(perUpdate, Is.LessThan(16), $"a quiet update allocated {perUpdate:F1} bytes");
-        });
+        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.EntManager));
     }
 
     /// <summary>

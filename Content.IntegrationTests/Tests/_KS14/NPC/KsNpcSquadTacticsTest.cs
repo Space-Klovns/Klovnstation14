@@ -243,13 +243,22 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             {
                 Assert.That(regularNt.Tactics.CautiousHuntThreshold, Is.Zero, "NT always clears disturbances");
                 Assert.That(eliteNt.Tactics.CautiousHuntThreshold, Is.Zero, "NT elites too");
-                Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(30f), "Syndicate only once cautious");
-                Assert.That(eliteSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(30f), "Syndicate elites too");
+                Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.Positive, "Syndicate only once cautious");
+                Assert.That(eliteSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(regularSyndicate.Tactics.CautiousHuntThreshold), "Syndicate elites too");
 
-                Assert.That(eliteNt.Tactics.WatchTime, Is.EqualTo(System.TimeSpan.FromSeconds(2)), "NT elites keep the elite watch");
-                Assert.That(regularNt.Tactics.WatchTime, Is.EqualTo(System.TimeSpan.FromSeconds(4)), "regular NT keep the regular watch");
-                Assert.That(eliteSyndicate.Tactics.CautionMeter?.Id, Is.EqualTo("KsCaution"), "elites keep the regular operative's caution meter");
-                Assert.That(eliteSyndicate.Cover.KillZoneAvoidance, Is.EqualTo(0.8f), "elites keep the regular operative's cover");
+                Assert.That(eliteNt.Tactics.WatchTime, Is.LessThan(regularNt.Tactics.WatchTime), "NT elites watch for less long than regular NT");
+                Assert.That(eliteNt.Tactics.WatchTime, Is.EqualTo(eliteSyndicate.Tactics.WatchTime), "NT elites keep the elite watch");
+                Assert.That(regularNt.Tactics.WatchTime, Is.EqualTo(regularSyndicate.Tactics.WatchTime), "regular NT keep the regular watch");
+                Assert.That(regularSyndicate.Tactics.CautionMeter, Is.Not.Null, "regular operatives have a caution meter");
+                if (regularSyndicate.Tactics.CautionMeter is { } cautionMeter)
+                {
+                    Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.LessThanOrEqualTo(protoManager.Index(cautionMeter).Max),
+                        "the meter gets as high as Syndicate operatives turn cautious at");
+                }
+
+                Assert.That(eliteSyndicate.Tactics.CautionMeter, Is.EqualTo(regularSyndicate.Tactics.CautionMeter), "elites keep the regular operative's caution meter");
+                Assert.That(regularSyndicate.Cover.KillZoneAvoidance, Is.Positive, "regular operatives keep out of kill zones");
+                Assert.That(eliteSyndicate.Cover.KillZoneAvoidance, Is.EqualTo(regularSyndicate.Cover.KillZoneAvoidance), "elites keep the regular operative's cover");
 
                 Assert.That(eliteNt.CanLead && eliteSyndicate.CanLead, "elites lead");
                 Assert.That(regularNt.CanLead || regularSyndicate.CanLead, Is.False, "regulars do not");
@@ -1429,25 +1438,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     {
         var scene = await SetUpSquadOutsideRoom();
 
-        await Pair.Server.WaitAssertion(() =>
-        {
-            // Warm up: first-use allocations - component storage, lazily built lists - are not per update.
-            for (var i = 0; i < 20; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            const int updates = 200;
-            var before = System.GC.GetAllocatedBytesForCurrentThread();
-
-            for (var i = 0; i < updates; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            var perUpdate = (System.GC.GetAllocatedBytesForCurrentThread() - before) / (double) updates;
-            Assert.That(perUpdate, Is.LessThan(16), $"a quiet update allocated {perUpdate:F1} bytes");
-        });
+        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.EntManager));
     }
 
     private sealed record Scene(
