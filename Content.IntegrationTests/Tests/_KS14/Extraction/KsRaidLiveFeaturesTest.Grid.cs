@@ -10,6 +10,7 @@ using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Power;
+using Content.Shared._KS14.Power;
 using Content.Shared.Doors.Components;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
@@ -138,8 +139,11 @@ public sealed partial class KsRaidLiveFeaturesTest
         });
 
         var ticks = Server.ResolveDependency<IGameTiming>().CurTick.Value - cutTick.Value;
-        // Switching the plant off for CheckDoorPower set off the raid's response, and the team it sends cuts the plant.
-        Assert.That(Server.System<KsRaidPowerSystem>().IsPowered(mapUid), Is.True, $"{label}: the plant went off {ticks} ticks after the lead was cut, so dark doors say nothing about the lead");
+        // Switching the plant off for CheckDoorPower set off the raid's response, which itself switches the plant off a while
+        // later. Its own switch, as the bus is slower than the doors to show it.
+        var generatorUid = SComp<KsRaidPowerComponent>(mapUid).Generator!.Value;
+        Assert.That(SComp<KsPowerSwitchComponent>(generatorUid).On, Is.True,
+            $"{label}: the plant was switched off within {ticks} ticks of the lead being cut, so dark doors say nothing about the lead");
         Assert.That(dark, Is.EqualTo(doors.Count),
             $"{label}: after the lead of the {KsRaidDistricts.GetName(strip.District)} was cut, {doors.Count - dark} of its {doors.Count} Plant doors kept power");
         TestContext.Out.WriteLine($"{label}: lead of the {KsRaidDistricts.GetName(strip.District)} cut, its {doors.Count} Plant doors dark after {ticks} ticks ({ticks / (float) Server.ResolveDependency<IGameTiming>().TickRate:0.0} s)");
