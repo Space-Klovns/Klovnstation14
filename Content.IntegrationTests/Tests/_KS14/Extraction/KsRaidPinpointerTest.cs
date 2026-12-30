@@ -81,6 +81,7 @@ public sealed class KsRaidPinpointerTest : GameTest
 
     /// <summary>
     ///     Runs ticks until the locator's target is <paramref name="expected"/>, for at most a few retarget intervals.
+    ///         False if the locator goes with its map before that.
     /// </summary>
     private async Task<bool> WaitForTarget(EntityUid locatorUid, EntityUid? expected)
     {
@@ -93,6 +94,8 @@ public sealed class KsRaidPinpointerTest : GameTest
                 return true;
 
             await Pair.RunTicksSync(1);
+            if (!SEntMan.EntityExists(locatorUid))
+                return false;
         }
 
         return TargetOf(locatorUid) == expected;
