@@ -4527,3 +4527,11 @@ Entries:
       message: Dragging the shuttle map and radar follows the mouse at any UI scale.
   id: 369
   time: '2026-12-29T20:14:47.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Vehicles no longer jump forward slightly on the driver's screen after
+        ramming through something with high ping.
+  id: 370
+  time: '2026-12-30T02:30:17.0000000+00:00'
