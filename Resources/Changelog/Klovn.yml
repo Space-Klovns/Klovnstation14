@@ -4551,3 +4551,17 @@ Entries:
         authentication disk is in it, ejecting the disk first.
   id: 372
   time: '2026-12-30T11:16:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Anchorless can now convert dead players who have ghosted; they are
+        brought back into their body.
+    - type: Fix
+      message: >-
+        NPCs no longer get stuck standing just out of reach of where they are
+        going.
+    - type: Fix
+      message: Examining a signal speaker now works whatever its text is.
+  id: 373
+  time: '2026-12-30T12:40:46.0000000+00:00'
