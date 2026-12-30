@@ -120,7 +120,7 @@ public sealed partial class PtlSystem : EntitySystem
             maxCharge));
     }
 
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(before: [typeof(Content.Shared.Weapons.Hitscan.Systems.HitscanBasicRaycastSystem)])] // which deals the damage
     private void OnHitscanTrace(EntityUid uid, HitscanBasicDamageComponent component, ref HitscanTraceEvent args)
     {
         if (!TryComp<PtlComponent>(args.Gun, out var ptl))
