@@ -391,38 +391,29 @@ public sealed class KsNpcExposureTest : GameTest
     ///         behind. <see cref="TacticalPositionOperator.CoverOnlyKey"/> does not, and with no better spot in reach finds
     ///         nothing rather than settle for open floor.
     /// </summary>
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task TestCoverOnlyTurnsDownTheEdgeOfAShadow(bool coverOnly)
-    {
-        var (entManager, gridUid, walkerUid) = await SetUpWall();
-        var searchOperator = CornerSearch(maxRange: 3f);
-
-        var effects = await Search(entManager, gridUid, walkerUid, searchOperator, new Vector2(6.5f, 5.5f), blackboard =>
-        {
-            if (coverOnly)
-                blackboard.SetValue("KsTestCoverOnly", true);
-        });
-
-        Assert.That(effects is not null, Is.Not.EqualTo(coverOnly), "only a search that will take open floor should find anything");
-    }
-
-    /// <summary>
-    ///     With a real corner in reach, that is what <see cref="TacticalPositionOperator.CoverOnlyKey"/> finds: a spot beside
-    ///         the wall's end.
-    /// </summary>
     [Test]
-    public async Task TestCoverOnlyTakesACorner()
+    public async Task TestCoverOnlyTurnsDownTheEdgeOfAShadow()
     {
         var (entManager, gridUid, walkerUid) = await SetUpWall();
+        var nearShadow = new Vector2(6.5f, 5.5f);
+
+        var effects = await Search(entManager, gridUid, walkerUid, CornerSearch(maxRange: 3f), nearShadow);
+        Assert.That(effects, Is.Not.Null, "a search that will take open floor should find the edge of the shadow");
+
+        effects = await Search(entManager, gridUid, walkerUid, CornerSearch(maxRange: 3f), nearShadow, CoverOnly);
+        Assert.That(effects, Is.Null, "a search for cover only should not take open floor");
+
+        // With a real corner in reach, that is what it finds.
         var searchOperator = CornerSearch(maxRange: 6f);
-
-        var effects = await Search(entManager, gridUid, walkerUid, searchOperator, new Vector2(4.5f, -3.5f),
-            blackboard => blackboard.SetValue("KsTestCoverOnly", true));
-
-        Assert.That(effects, Is.Not.Null, "the wall's end is in reach");
+        effects = await Search(entManager, gridUid, walkerUid, searchOperator, new Vector2(4.5f, -3.5f), CoverOnly);
+        Assert.That(effects, Is.Not.Null, "a search for cover only should find the wall's end, which is in reach");
         var chosen = ((EntityCoordinates) effects![searchOperator.KeyCoordinates]).Position;
         Assert.That(MathF.Max(MathF.Abs(chosen.X - 0.5f), MathF.Abs(chosen.Y - 0.5f)), Is.LessThanOrEqualTo(1.5f), $"{chosen} is not beside the wall's end");
+
+        static void CoverOnly(NPCBlackboard blackboard)
+        {
+            blackboard.SetValue("KsTestCoverOnly", true);
+        }
     }
 
     /// <summary>
@@ -481,11 +472,15 @@ public sealed class KsNpcExposureTest : GameTest
     /// <summary>
     ///     <see cref="TacticalPositionOperator.WallCurve"/> needs no threat: open floor scores nothing, beside a wall does, and
     ///         a corner of two walls does better. Here the corner is beside the wall's end, and the distance is left out of it.
+    ///         With only open floor in reach there is nothing to pick.
     /// </summary>
     [Test]
     public async Task TestWallCurveTakesTheCorner()
     {
         var (entManager, gridUid, walkerUid) = await SetUpWall();
+
+        var openFloorEffects = await Search(entManager, gridUid, walkerUid, WallSearch(maxRange: 2f), new Vector2(5.5f, 5.5f));
+        Assert.That(openFloorEffects, Is.Null, "open floor should not be picked");
 
         await Pair.Server.WaitPost(() => SpawnAt(entManager, TestWall, gridUid, 0, 1));
         await Pair.RunTicksSync(90); // for the navmesh to take it in
@@ -493,22 +488,9 @@ public sealed class KsNpcExposureTest : GameTest
         var searchOperator = WallSearch(maxRange: 6f);
         var effects = await Search(entManager, gridUid, walkerUid, searchOperator, new Vector2(-2.5f, 3.5f));
 
-        Assert.That(effects, Is.Not.Null);
+        Assert.That(effects, Is.Not.Null, "the walls are in reach");
         var chosen = ((EntityCoordinates) effects![searchOperator.KeyCoordinates]).Position;
         Assert.That(chosen, Is.EqualTo(new Vector2(-0.5f, 1.5f)), "the corner of the two walls");
-    }
-
-    /// <summary>
-    ///     With only open floor in reach there is nothing to pick.
-    /// </summary>
-    [Test]
-    public async Task TestWallCurveTurnsDownOpenFloor()
-    {
-        var (entManager, gridUid, walkerUid) = await SetUpWall();
-
-        var effects = await Search(entManager, gridUid, walkerUid, WallSearch(maxRange: 2f), new Vector2(5.5f, 5.5f));
-
-        Assert.That(effects, Is.Null);
     }
 
     /// <summary>
