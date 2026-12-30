@@ -106,10 +106,12 @@ public sealed class KsTguiLateJoinTest : GameTest
         await Pair.RunTicksSync(2);
 
         var station = new NetEntity(901);
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
             // The stock window warns that no stations exist, which would fail the test before it says which window it got.
-            Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel").Level = LogLevel.Error;
+            var sawmill = Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel");
+            var sawmillLevel = sawmill.Level;
+            sawmill.Level = LogLevel.Error;
 
             var created = KsLateJoinWindowFactory.Create();
             try
@@ -159,6 +161,7 @@ public sealed class KsTguiLateJoinTest : GameTest
             finally
             {
                 created.Dispose();
+                sawmill.Level = sawmillLevel;
             }
         });
     }

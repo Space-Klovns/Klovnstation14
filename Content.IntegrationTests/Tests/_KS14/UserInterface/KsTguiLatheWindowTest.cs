@@ -152,11 +152,11 @@ public sealed class KsTguiLatheWindowTest : GameTest
         var lathe = await OpenLathe();
 
         KsTguiLatheWindow window = null!;
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            window = Window();
             var stockMenus = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<LatheMenu>();
-            Assert.That(stockMenus, Is.Empty, "The stock menu should not open beside the ported window.");
+            Assert.That(stockMenus, Is.Empty, "The stock menu should not open instead of the ported window, or beside it.");
+            window = Window();
         });
 
         // Designs and categories.
@@ -729,6 +729,13 @@ public sealed class KsTguiLatheWindowTest : GameTest
 
             Press(tabs[1]);
             Assert.That(tabs[1].Selected && !tabs[0].Selected, Is.True, "Pressing a category moves the selection to it.");
+            var categoryRows = Descendants<KsTguiLatheRecipeRow>(window).Count();
+            Assert.That(categoryRows, Is.InRange(1, rows - 1), "precondition: the category has some of the designs, not all");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Descendants<Label>(tabs[1]).Last().Text, Is.EqualTo($"({categoryRows})"), "A category counts its own designs.");
+                Assert.That(Descendants<Label>(tabs[0]).Last().Text, Is.EqualTo($"({rows})"), "All Designs still counts every design while a category is selected.");
+            });
             Press(tabs[0]);
             Assert.That(tabs[0].Selected && !tabs[1].Selected, Is.True, "All Designs takes it back.");
 
@@ -853,13 +860,16 @@ public sealed class KsTguiLatheWindowTest : GameTest
         await UseTgui();
         await OpenLathe(prototype);
 
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
             var window = Window();
-            Assert.That(Descendants<KsTguiLatheRecipeRow>(window), Is.Not.Empty);
+            Assert.That(Descendants<KsTguiLatheRecipeRow>(window), Is.Not.Empty, "The lathe should list designs.");
 
-            AssertListStartsWhereTgsDoes(window);
-            AssertEmptyQueueIsAColumnRightOfTheDesigns(window);
+            Assert.Multiple(() =>
+            {
+                AssertListStartsWhereTgsDoes(window);
+                AssertEmptyQueueIsAColumnRightOfTheDesigns(window);
+            });
 
             // A queue, and something printing.
             var recipes = window.Recipes;
@@ -899,7 +909,7 @@ public sealed class KsTguiLatheWindowTest : GameTest
                 }
 
                 var queue = sections.FirstOrDefault(section => section.Title == Robust.Shared.Localization.Loc.GetString("lathe-menu-queue-title"));
-                Assert.That(queue, Is.Not.Null);
+                Assert.That(queue, Is.Not.Null, "The window shows no queue.");
                 Assert.That(queue!.Size.Y, Is.GreaterThanOrEqualTo(140f), "The queue was squeezed below the room it needs. " + string.Join("; ", sections.Select(section => $"{section.Title}={BoxOf(section)}")));
                 foreach (var designs in rowSections)
                     Assert.That(Intersects(BoxOf(queue!), BoxOf(designs)), Is.False, $"The queue {BoxOf(queue!)} overlaps '{designs.Title}' {BoxOf(designs)}.");
@@ -911,10 +921,10 @@ public sealed class KsTguiLatheWindowTest : GameTest
                 var materials = sections.FirstOrDefault(section => section.Title == Robust.Shared.Localization.Loc.GetString("lathe-menu-materials-title"));
                 if (!window.IsAutolatheLayout)
                 {
-                    Assert.That(materials, Is.Not.Null);
+                    Assert.That(materials, Is.Not.Null, "The window shows no material bar.");
                     Assert.That(materials!.Size.Y, Is.GreaterThan(30f), "The material bar was squeezed to nothing.");
-                    Assert.That(Intersects(BoxOf(materials), BoxOf(queue!)), Is.False);
-                    Assert.That(Intersects(BoxOf(materials), BoxOf(rowSections[^1])), Is.False);
+                    Assert.That(Intersects(BoxOf(materials), BoxOf(queue!)), Is.False, "The material bar overlaps the queue.");
+                    Assert.That(Intersects(BoxOf(materials), BoxOf(rowSections[^1])), Is.False, "The material bar overlaps the designs.");
                 }
             });
         });
