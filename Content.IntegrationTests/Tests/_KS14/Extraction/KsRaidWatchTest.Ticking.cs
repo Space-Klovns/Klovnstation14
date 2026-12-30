@@ -57,10 +57,10 @@ public sealed partial class KsRaidWatchTest
 
     /// <summary>
     ///     Heard from a distance of the source, the watch ticks faster the nearer its holder is, and not at all out of
-    ///         range; and it says so on examine.
+    ///         range; and it says so on examine. Taken off, it stops at once, not at the next radiation update.
     /// </summary>
     [Test]
-    public async Task WatchTicksFasterNearerTheSource()
+    public async Task WatchTicksFasterNearerTheSourceAndStopsWhenTakenOff()
     {
         await SetUp();
         var sourceUid = EntityUid.Invalid;
@@ -84,6 +84,14 @@ public sealed partial class KsRaidWatchTest
         await MoveRadiation(sourceUid, OutOffset);
         Assert.That(await GetTickInterval(), Is.Null, "back out of range it stops");
         Assert.That(await ExamineWatch(), Does.Not.Contain(racingSuffix));
+
+        await MoveRadiation(sourceUid, NearOffset);
+        Assert.That(await GetTickInterval(), Is.Not.Null, "precondition: near again, it ticks");
+        await Server.WaitAssertion(() => Assert.That(
+            SEntMan.System<InventorySystem>().TryUnequip(_wearerUid, GlovesSlot, force: true),
+            Is.True));
+        await Pair.RunTicksSync(2);
+        Assert.That(await GetTickInterval(), Is.Null, "taken off, it is silent");
     }
 
     private async Task<HashSet<EntityUid>> GetTickSounds()
@@ -137,24 +145,5 @@ public sealed partial class KsRaidWatchTest
         await Attach(_bystanderUid);
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 1f));
         Assert.That(await CountTicksHeard(2f), Is.Zero, "the bystander does not");
-    }
-
-    /// <summary>
-    ///     A watch taken off stops ticking at once, not at the next radiation update, and a garbled one never ticks.
-    /// </summary>
-    [Test]
-    public async Task WatchTakenOffStopsTicking()
-    {
-        await SetUp();
-        await Server.WaitPost(() => SSpawnAtPosition(_radiation, _map.GridCoords.Offset(NearOffset)));
-        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, RadiationSeconds));
-        Assert.That(await GetTickInterval(), Is.Not.Null, "precondition: it ticks");
-
-        await Server.WaitPost(() => Assert.That(
-            SEntMan.System<InventorySystem>().TryUnequip(_wearerUid, GlovesSlot, force: true),
-            Is.True));
-        await Pair.RunTicksSync(2);
-
-        Assert.That(await GetTickInterval(), Is.Null, "put down, it is silent");
     }
 }

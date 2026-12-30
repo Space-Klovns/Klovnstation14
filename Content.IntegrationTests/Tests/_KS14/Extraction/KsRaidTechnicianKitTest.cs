@@ -39,6 +39,17 @@ public sealed class KsRaidTechnicianKitTest : GameTest
 
     private const int MaxSpawns = 80;
 
+    /// <summary>
+    ///     A raid NT trooper and an elite, in the middle and the core zones.
+    /// </summary>
+    private readonly EntProtoId[] _lightCarrierSpawners =
+    [
+        "KsRaidSpawnerOperativeNtArmedPistol",
+        "KsRaidSpawnerOperativeNtCorePistol",
+        "KsRaidSpawnerOperativeNtArmedXL8",
+        "KsRaidSpawnerOperativeNtCoreXL8",
+    ];
+
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
     private readonly EntProtoId _cable = "CableHVStack10";
     private readonly EntProtoId _combatGloves = "ClothingHandsGlovesCombat";
@@ -56,6 +67,40 @@ public sealed class KsRaidTechnicianKitTest : GameTest
     }
 
     /// <summary>
+    ///     What the repair crew needs on the body: every technician carries the HV cable it mends a lead with in the vest, the
+    ///         spawner's settings make it a repair crew member, and the seniors, who keep combat gloves on, carry a proper
+    ///         insulated pair in the bag. Read off the gears' own storage lists, which the test below shows is what ends
+    ///         up in the bag, with nothing spilled.
+    /// </summary>
+    private void AssertGearsCarryCableAndSeniorsAProperInsulatedPair(List<StartingGearPrototype> gears)
+    {
+        var spawner = SProtoMan.Index(_technicianSpawner);
+        Assert.That(spawner.TryGetComponent<RandomHumanoidSpawnerComponent>(out var spawnerComponent, SEntMan.ComponentFactory), Is.True);
+        var settings = SProtoMan.Index(spawnerComponent!.SettingsPrototypeId!.Value);
+        Assert.That(settings.Components!.ContainsKey(SEntMan.ComponentFactory.GetComponentName<KsNpcRepairCrewComponent>()), Is.True,
+            "the technicians are not repair crew");
+
+        var seniors = 0;
+        foreach (var gear in gears)
+        {
+            var cableId = SProtoMan.Index(_cable).ID;
+            Assert.That(gear.Storage["outerClothing"].Select(id => id.Id), Does.Contain(cableId), $"{gear.ID}: no cable in the vest");
+
+            var worn = SProtoMan.Index(gear.Equipment["gloves"]);
+            if (worn.ID != _combatGloves.Id)
+                continue;
+
+            seniors++;
+            var insulatedPair = gear.Storage["back"].Select(id => SProtoMan.Index(id)).Where(prototype =>
+                prototype.TryGetComponent<InsulatedComponent>(out var insulatedComponent, SEntMan.ComponentFactory) &&
+                insulatedComponent!.Coefficient == 0f).ToList();
+            Assert.That(insulatedPair, Has.Count.EqualTo(1), $"{gear.ID}: the bag should hold exactly one proper insulated pair");
+        }
+
+        Assert.That(seniors, Is.GreaterThan(0), "no technician gear keeps combat gloves on");
+    }
+
+    /// <summary>
     ///     Each technician spawned has every slot its gear fills (the vest above all), insulated gloves, and the tools
     ///         of its gear's belt, none left on the floor; both kinds of gear come up; and each tool is priced.
     /// </summary>
@@ -70,6 +115,7 @@ public sealed class KsRaidTechnicianKitTest : GameTest
 
         var gears = TechnicianGears();
         Assert.That(gears, Has.Count.GreaterThan(1), "the technicians have a single kit");
+        await Server.WaitAssertion(() => AssertGearsCarryCableAndSeniorsAProperInsulatedPair(gears));
 
         var map = await Pair.CreateTestMap();
         var seenGears = new HashSet<string>();
@@ -157,11 +203,11 @@ public sealed class KsRaidTechnicianKitTest : GameTest
         Assert.That(SEntMan.TryGetComponent<KsNpcFlashlightComponent>(mob, out var flashlightComponent), Is.True, $"{what}: no KsNpcFlashlight");
         var lightUid = flashlightComponent!.LightUid;
         Assert.That(lightUid, Is.Not.Null, $"{what}: carries no light it has found");
-        Assert.That(SEntMan.TryGetComponent<HandheldLightComponent>(lightUid!.Value, out var handheldLightComponent), Is.True);
+        Assert.That(SEntMan.TryGetComponent<HandheldLightComponent>(lightUid!.Value, out var handheldLightComponent), Is.True, $"{what}: its light is no handheld light");
 
         var handheldLightSystem = SEntMan.System<HandheldLightSystem>();
         Assert.That(handheldLightSystem.TurnOn(mob, (lightUid.Value, handheldLightComponent!)), Is.True, $"{what}: its light does not switch on");
-        Assert.That(handheldLightComponent!.Activated, Is.True);
+        Assert.That(handheldLightComponent!.Activated, Is.True, $"{what}: its light stays dark");
         handheldLightSystem.TurnOff((lightUid.Value, handheldLightComponent), makeNoise: false);
         return lightUid.Value;
     }
@@ -171,8 +217,7 @@ public sealed class KsRaidTechnicianKitTest : GameTest
     ///         and a stock cell lights it for some minutes (24 for the seclite at the time of writing).
     /// </summary>
     [Test]
-    public async Task TestTroopersAndElitesCarryAWorkingPocketLight(
-        [Values("KsRaidSpawnerOperativeNtArmedPistol", "KsRaidSpawnerOperativeNtCorePistol", "KsRaidSpawnerOperativeNtArmedXL8", "KsRaidSpawnerOperativeNtCoreXL8")] string spawnerId)
+    public async Task TestTroopersAndElitesCarryAWorkingPocketLight()
     {
         if (!SProtoMan.HasIndex(_moduleRule))
         {
@@ -180,72 +225,33 @@ public sealed class KsRaidTechnicianKitTest : GameTest
             return;
         }
 
-        var map = await Pair.CreateTestMap();
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition(spawnerId, map.GridCoords));
-        await Pair.RunTicksSync(5);
-
-        await Server.WaitAssertion(() =>
+        foreach (var spawnerId in _lightCarrierSpawners)
         {
-            var query = SEntMan.AllEntityQueryEnumerator<InventoryComponent, TransformComponent>();
-            EntityUid mob = default;
-            while (query.MoveNext(out var uid, out _, out var transformComponent))
+            var map = await Pair.CreateTestMap();
+            await Server.WaitPost(() => SEntMan.SpawnAtPosition(spawnerId, map.GridCoords));
+            await Pair.RunTicksSync(5);
+
+            await Server.WaitAssertion(() =>
             {
-                if (transformComponent.MapUid == map.MapUid)
-                    mob = uid;
-            }
+                var query = SEntMan.AllEntityQueryEnumerator<InventoryComponent, TransformComponent>();
+                EntityUid mob = default;
+                while (query.MoveNext(out var uid, out _, out var transformComponent))
+                {
+                    if (transformComponent.MapUid == map.MapUid)
+                        mob = uid;
+                }
 
-            Assert.That(mob, Is.Not.EqualTo(EntityUid.Invalid));
-            var lightUid = AssertCarriesAWorkingLight(mob, spawnerId);
-            Assert.That(SEntMan.System<InventorySystem>().TryGetContainingSlot(lightUid, out var slot), Is.True);
-            Assert.That(slot!.SlotFlags & SlotFlags.POCKET, Is.Not.EqualTo(SlotFlags.NONE), $"{spawnerId}: the light is not in a pocket");
+                Assert.That(mob, Is.Not.EqualTo(EntityUid.Invalid), $"{spawnerId}: spawned nobody");
+                var lightUid = AssertCarriesAWorkingLight(mob, spawnerId.Id);
+                Assert.That(SEntMan.System<InventorySystem>().TryGetContainingSlot(lightUid, out var slot), Is.True, $"{spawnerId}: the light is in no slot");
+                Assert.That(slot!.SlotFlags & SlotFlags.POCKET, Is.Not.EqualTo(SlotFlags.NONE), $"{spawnerId}: the light is not in a pocket");
 
-            var handheldLightComponent = SEntMan.GetComponent<HandheldLightComponent>(lightUid);
-            Assert.That(SEntMan.System<PowerCellSystem>().TryGetBatteryFromSlotOrEntity(lightUid, out var battery), Is.True);
-            var seconds = SEntMan.System<SharedBatterySystem>().GetCharge(battery!.Value.AsNullable()) / handheldLightComponent.Wattage;
-            Assert.That(seconds, Is.GreaterThan(5 * 60), $"{spawnerId}: a stock cell lights {seconds / 60f:F1} minutes");
-        });
-    }
-
-    /// <summary>
-    ///     What the repair crew needs on the body: every technician carries the HV cable it mends a lead with in the vest, the
-    ///         spawner's settings make it a repair crew member, and the seniors, who keep combat gloves on, carry a proper
-    ///         insulated pair in the bag (the gear's own storage list holds it, which the kit test above shows is what ends
-    ///         up in the bag, with nothing spilled).
-    /// </summary>
-    [Test]
-    public void TestTechniciansCarryCableAndSeniorsAProperInsulatedPair()
-    {
-        if (!SProtoMan.HasIndex(_moduleRule))
-        {
-            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
-            return;
+                var handheldLightComponent = SEntMan.GetComponent<HandheldLightComponent>(lightUid);
+                Assert.That(SEntMan.System<PowerCellSystem>().TryGetBatteryFromSlotOrEntity(lightUid, out var battery), Is.True, $"{spawnerId}: the light has no cell");
+                var seconds = SEntMan.System<SharedBatterySystem>().GetCharge(battery!.Value.AsNullable()) / handheldLightComponent.Wattage;
+                Assert.That(seconds, Is.GreaterThan(5 * 60), $"{spawnerId}: a stock cell lights {seconds / 60f:F1} minutes");
+            });
         }
-
-        var spawner = SProtoMan.Index(_technicianSpawner);
-        Assert.That(spawner.TryGetComponent<RandomHumanoidSpawnerComponent>(out var spawnerComponent, SEntMan.ComponentFactory), Is.True);
-        var settings = SProtoMan.Index(spawnerComponent!.SettingsPrototypeId!.Value);
-        Assert.That(settings.Components!.ContainsKey(SEntMan.ComponentFactory.GetComponentName<KsNpcRepairCrewComponent>()), Is.True,
-            "the technicians are not repair crew");
-
-        var gears = TechnicianGears();
-        var seniors = 0;
-        foreach (var gear in gears)
-        {
-            var cableId = SProtoMan.Index(_cable).ID;
-            Assert.That(gear.Storage["outerClothing"].Select(id => id.Id), Does.Contain(cableId), $"{gear.ID}: no cable in the vest");
-
-            var worn = SProtoMan.Index(gear.Equipment["gloves"]);
-            if (worn.ID != _combatGloves.Id)
-                continue;
-
-            seniors++;
-            var insulatedPair = gear.Storage["back"].Select(id => SProtoMan.Index(id)).Where(prototype =>
-                prototype.TryGetComponent<InsulatedComponent>(out var insulatedComponent, SEntMan.ComponentFactory) &&
-                insulatedComponent!.Coefficient == 0f).ToList();
-            Assert.That(insulatedPair, Has.Count.EqualTo(1), $"{gear.ID}: the bag should hold exactly one proper insulated pair");
-        }
-
-        Assert.That(seniors, Is.GreaterThan(0), "no technician gear keeps combat gloves on");
     }
 
     /// <summary>

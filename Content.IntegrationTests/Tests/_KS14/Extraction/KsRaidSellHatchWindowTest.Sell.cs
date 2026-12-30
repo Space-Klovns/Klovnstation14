@@ -27,10 +27,11 @@ public sealed partial class KsRaidSellHatchWindowTest
 {
     /// <summary>
     ///     Two ticked rows, Sell selected pressed: gone from the list and predicted gone on the client before the
-    ///         server has ticked, then paid once on the server; the unticked one stays, listed.
+    ///         server has ticked, then paid once on the server; the unticked one stays, listed. It asks first
+    ///         (<see cref="ArmThenChangeSelection"/>).
     /// </summary>
     [Test]
-    public async Task SellSelectedPredictsAndPaysOnce()
+    public async Task SellSelectedAsksThenPredictsAndPaysOnce()
     {
         await SetUpWorld();
         EntityUid firstUid = default, secondUid = default, keptUid = default;
@@ -52,13 +53,14 @@ public sealed partial class KsRaidSellHatchWindowTest
         });
         await OpenSellUi();
 
-        await Client.WaitPost(() =>
+        await ArmThenChangeSelection(firstUid, secondUid);
+        await Client.WaitAssertion(() =>
         {
             var window = FindWindow();
-            FindRow(window, firstUid)!.Press();
-            FindRow(window, secondUid)!.Press();
             Assert.That(window.SelectedText, Is.EqualTo(Summary(2, expectedSale)));
             Press(window.SellSelectedButton);
+            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 2))),
+                "armed again, the button should say how many items go now");
             Press(window.SellSelectedButton);
         });
         await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
@@ -86,6 +88,29 @@ public sealed partial class KsRaidSellHatchWindowTest
             Assert.That(SEntMan.Deleted(keptUid), Is.False, "the server took what was not picked");
             Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale), "the server should pay once, for both");
         });
+    }
+
+    /// <summary>
+    ///     One press of Sell selected only arms it, naming how many items go. Ticking another row while it is armed puts
+    ///         it back, so the press armed for one item doesn't sell the new list. Leaves both rows ticked.
+    /// </summary>
+    private async Task ArmThenChangeSelection(EntityUid firstUid, EntityUid secondUid)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var window = FindWindow();
+            FindRow(window, firstUid)!.Press();
+            Press(window.SellSelectedButton);
+            Assert.That(window.SellSelectedButton.Armed, "one press should arm Sell selected");
+            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 1))),
+                "the armed button should say how many items go");
+
+            FindRow(window, secondUid)!.Press();
+            Assert.That(window.SellSelectedButton.Armed, Is.False, "a changed selection should put the armed button back");
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.Deleted(firstUid) || SEntMan.Deleted(secondUid), Is.False, "one press of Sell selected sold"));
     }
 
     /// <summary>
@@ -139,59 +164,6 @@ public sealed partial class KsRaidSellHatchWindowTest
             Assert.That(SEntMan.Deleted(bagUid), "the bag should be sold");
             Assert.That(contentUids.All(SEntMan.Deleted), "everything in the bag should be sold with it");
             Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale), "the sale should pay for the bag and all of its contents");
-        });
-    }
-
-    /// <summary>
-    ///     Sell selected asks first: one press only arms it, naming how many items go, and the second sells. Ticking
-    ///         another row while it is armed puts it back, so the press armed for one item doesn't sell the new list.
-    /// </summary>
-    [Test]
-    public async Task SellSelectedAsksFirst()
-    {
-        await SetUpWorld();
-        EntityUid firstUid = default, secondUid = default;
-        var expectedSale = 0;
-        await Server.WaitAssertion(() =>
-        {
-            firstUid = SpawnLoot();
-            secondUid = SpawnLoot();
-            StartRaid();
-            expectedSale = ScripFor(firstUid, secondUid);
-            var handsSystem = SEntMan.System<SharedHandsSystem>();
-            Assert.That(handsSystem.TryPickupAnyHand(A1, firstUid), "precondition: held");
-            Assert.That(handsSystem.TryPickupAnyHand(A1, secondUid), "precondition: held");
-        });
-        await OpenSellUi();
-
-        await Client.WaitPost(() =>
-        {
-            var window = FindWindow();
-            FindRow(window, firstUid)!.Press();
-            Press(window.SellSelectedButton);
-            Assert.That(window.SellSelectedButton.Armed, "one press should arm Sell selected");
-            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 1))),
-                "the armed button should say how many items go");
-
-            FindRow(window, secondUid)!.Press();
-            Assert.That(window.SellSelectedButton.Armed, Is.False, "a changed selection should put the armed button back");
-        });
-        await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.Deleted(firstUid) || SEntMan.Deleted(secondUid), Is.False, "one press of Sell selected sold"));
-
-        await Client.WaitPost(() =>
-        {
-            var window = FindWindow();
-            Press(window.SellSelectedButton);
-            Assert.That(window.SellSelectedButton.FullText, Is.EqualTo(Localised("ks-tgui-fence-hatch-sell-selected-confirm", ("count", 2))));
-            Press(window.SellSelectedButton);
-        });
-        await Pair.RunTicksSync(10);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.Deleted(firstUid) && SEntMan.Deleted(secondUid), "the confirmed Sell selected should sell both");
-            Assert.That(GetScrip(), Is.EqualTo(StartingScrip + expectedSale));
         });
     }
 }

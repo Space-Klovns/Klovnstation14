@@ -34,6 +34,7 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
 
     private readonly EntProtoId _liveRule = "KsExtractionRule";
     private readonly EntProtoId _announcingRule = "KsTestMissionAnnouncingRule";
+    private readonly EntProtoId _unlistedBoard = "KsTestMissionUnlistedBoard";
 
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
@@ -49,6 +50,13 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
     postedMessage: ks-extraction-missions-posted
     generators:
     - !type:KsTestWantedItemGenerator
+
+- type: entity
+  parent: KsRaidMissionBoard
+  id: KsTestMissionUnlistedBoard
+  components:
+  - type: KsRaidMissionBoard
+    showInExamine: false
 ";
 
     private EntityUid _liveBoard;
@@ -78,12 +86,15 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
         Assert.That(await NoteState(), Is.EqualTo(NoteStateFor(PostedCount - 1)), "a taken mission loses its note");
     }
 
+    /// <summary>
+    ///     A board that shows its missions elsewhere (a sell hatch, in its window) keeps them out of its examine text.
+    /// </summary>
     [Test]
-    public async Task ExamineFollowsTheExaminersLanguage()
+    public async Task ExamineFollowsTheExaminersLanguageAndCanBeOff()
     {
         await SetUpLiveBoard();
-        string english = "", russian = "", englishName = "", russianName = "";
-        await Server.WaitPost(() =>
+        string english = "", russian = "", unlisted = "", header = "", englishName = "", russianName = "";
+        await Server.WaitAssertion(() =>
         {
             StartRaid(0);
             var localization = Server.ResolveDependency<ContentLocalizationManager>();
@@ -94,6 +105,7 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
             {
                 english = examineSystem.GetExamineText(_liveBoard, Contractor).ToMarkup();
                 englishName = localization.GetLocalizedPrototypeName(wanted);
+                header = Server.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-mission-examine-header");
             }
 
             using (localization.BeginCultureScope(Russian))
@@ -101,6 +113,11 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
                 russian = examineSystem.GetExamineText(_liveBoard, Contractor).ToMarkup();
                 russianName = localization.GetLocalizedPrototypeName(wanted);
             }
+
+            var unlistedUid = SSpawnAtPosition(_unlistedBoard, MissionMap.GridCoords);
+            Assert.That(BoardMissions(unlistedUid), Has.Count.EqualTo(PostedCount), "precondition: the board that lists nothing has the missions");
+            using (localization.BeginCultureScope("en-US"))
+                unlisted = examineSystem.GetExamineText(unlistedUid, Contractor).ToMarkup();
         });
 
         Assert.That(russianName, Is.Not.EqualTo(englishName), "precondition: the wanted item is named differently in the two languages");
@@ -108,6 +125,10 @@ public sealed class KsRaidMissionBoardEntityTest : KsRaidMissionFixture
         Assert.That(russian, Does.Contain(russianName));
         Assert.That(russian, Does.Not.Contain(englishName), "the Russian examiner should not read the server's English");
         Assert.That(russian, Does.Match("[А-Яа-яЁё]"));
+
+        Assert.That(english, Does.Contain(header), "control: a board that lists its missions has the header");
+        Assert.That(unlisted, Does.Not.Contain(header), "a board set not to list its missions still has the header");
+        Assert.That(unlisted, Does.Not.Contain(englishName), "a board set not to list its missions still names what is wanted");
     }
 
     [Test]

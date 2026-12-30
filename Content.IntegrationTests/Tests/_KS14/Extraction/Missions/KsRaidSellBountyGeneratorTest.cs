@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.Shared._KS14.Extraction.Missions;
 using Content.Server._KS14.Extraction.Missions.Bounties;
+using Content.Server._KS14.Extraction.Scoring;
 using Content.Shared._KS14.Extraction.Missions.Bounties;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -27,8 +28,10 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
             SpawnLoot(GemD);
             StartRaid(0);
 
-            // The pool is smaller than the count, so anything wrongly eligible would be posted.
+            // The pool is smaller than the count, so anything wrongly eligible would be posted, and so would a second
+            //      bounty on the item there are two of.
             var gemAUid = SpawnLoot(GemA);
+            SpawnLoot(GemA);
             SpawnLoot(Junk);
             SpawnLoot(Banned);
             // Inside a container, as loot in a locker is.
@@ -36,33 +39,17 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
             StartRaid(1);
 
             var wanted = Wanted(Posted());
-            Assert.That(wanted, Is.EquivalentTo(new[] { GemA, GemB }), "exactly the eligible items present this raid");
-            var secondStamp = SEntMan.System<Content.Server._KS14.Extraction.Scoring.KsRaidLootSystem>().GetRaidStamp(gemAUid);
+            Assert.That(wanted, Is.EquivalentTo(new[] { GemA, GemB }), "exactly the eligible items present this raid, each once, though that is fewer than the count");
+            var secondStamp = SEntMan.System<KsRaidLootSystem>().GetRaidStamp(gemAUid);
             Assert.That(Posted().Select(entry => ((KsRaidSellItemObjective) entry.Objective).RaidStamp), Is.All.EqualTo(secondStamp));
         });
     }
 
-    [Test]
-    public async Task ShortPoolPostsFewer()
-    {
-        await SetUpWorld();
-        await Server.WaitAssertion(() =>
-        {
-            SpawnLoot(GemA);
-            SpawnLoot(GemA);
-            SpawnLoot(GemB);
-            SpawnLoot(Junk);
-            StartRaid(0);
-
-            Assert.That(Wanted(Posted()), Is.EquivalentTo(new[] { GemA, GemB }), "fewer than the count, each once");
-        });
-    }
-
     /// <summary>
-    ///     The last raid's items are left out while enough others remain.
+    ///     The last raid's items are left out while enough others remain, and wanted again when nothing else is there.
     /// </summary>
     [Test]
-    public async Task AvoidsLastRaidsItemsWhileOthersRemain()
+    public async Task AvoidsLastRaidsItemsOnlyWhileOthersRemain()
     {
         await SetUpWorld();
         await Server.WaitAssertion(() =>
@@ -76,26 +63,15 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
             SpawnLoot(GemA);
             SpawnLoot(GemB);
             StartRaid(1);
-            Assert.That(Wanted(Posted()).Single(), Is.Not.EqualTo(first), "the same item twice in a row, with another there");
-        });
-    }
+            var second = Wanted(Posted()).Single();
+            Assert.That(second, Is.Not.EqualTo(first), "the same item twice in a row, with another there");
 
-    /// <summary>
-    ///     With nothing else to want, the same item is wanted again.
-    /// </summary>
-    [Test]
-    public async Task RepeatsWhenNothingElseRemains()
-    {
-        await SetUpWorld();
-        await Server.WaitAssertion(() =>
-        {
-            SetCount(1);
-            SpawnLoot(GemA);
-            StartRaid(0);
-            SpawnLoot(GemA);
-            StartRaid(1);
-
-            Assert.That(Wanted(Posted()), Is.EqualTo(new[] { GemA }));
+            var onlyUid = SpawnLoot(second);
+            StartRaid(2);
+            Assert.That(Posted(), Has.Count.EqualTo(1), "nothing is wanted, though last raid's item is there again");
+            var third = (KsRaidSellItemObjective) Posted().Single().Objective;
+            Assert.That(third.Item, Is.EqualTo(second), "with nothing else to want, last raid's item is wanted again");
+            Assert.That(third.RaidStamp, Is.EqualTo(SEntMan.System<KsRaidLootSystem>().GetRaidStamp(onlyUid)), "the third raid posted a bounty of its own");
         });
     }
 
@@ -105,30 +81,39 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
         generator.Count = count;
     }
 
-    private async Task<List<KsRaidSalePriceMultipleReward>> PostWithThreeGems(EntProtoId ruleProto)
+    private async Task<(List<KsRaidSalePriceMultipleReward> Rewards, EntityUid GemUid)> PostWithThreeGems(EntProtoId ruleProto)
     {
         await SetUpWorld(ruleProto);
         var rewards = new List<KsRaidSalePriceMultipleReward>();
+        var gemUid = EntityUid.Invalid;
         await Server.WaitAssertion(() =>
         {
-            SpawnLoot(GemA);
+            gemUid = SpawnLoot(GemA);
             SpawnLoot(GemB);
             SpawnLoot(GemC);
             StartRaid(0);
             Assert.That(Posted(), Has.Count.EqualTo(3), "a premium bounty is still one of the count");
             rewards.AddRange(Posted().Select(entry => (KsRaidSalePriceMultipleReward) entry.Reward));
         });
-        return rewards;
+        return (rewards, gemUid);
     }
 
     /// <summary>
-    ///     A chance of one makes every bounty the premium reward, in its own colour.
+    ///     A chance of one makes every bounty the premium reward, in its own colour, and a sale pays its multiple.
     /// </summary>
     [Test]
     public async Task ChanceOfOnePostsOnlyPremium()
     {
-        var rewards = await PostWithThreeGems(AlwaysPremiumRuleProto);
+        var (rewards, gemUid) = await PostWithThreeGems(AlwaysPremiumRuleProto);
         Assert.That(rewards, Is.All.Matches<KsRaidSalePriceMultipleReward>(reward => reward.Multiple == PremiumMultiple && reward.Highlight != null));
+
+        await Server.WaitAssertion(() =>
+        {
+            var unitPrice = Price(gemUid);
+            var before = GetScrip();
+            Sell(gemUid);
+            Assert.That(GetScrip() - before, Is.EqualTo((int) Math.Floor(unitPrice * PremiumMultiple * SellRate)), "the premium multiple is paid");
+        });
     }
 
     /// <summary>
@@ -137,7 +122,7 @@ public sealed class KsRaidSellBountyGeneratorTest : KsRaidSellBountyFixture
     [Test]
     public async Task ChanceOfZeroPostsNoPremium()
     {
-        var rewards = await PostWithThreeGems(NeverPremiumRuleProto);
+        var (rewards, _) = await PostWithThreeGems(NeverPremiumRuleProto);
         Assert.That(rewards, Is.All.Matches<KsRaidSalePriceMultipleReward>(reward => reward.Multiple == BountyMultiple && reward.Highlight == null));
     }
 }
