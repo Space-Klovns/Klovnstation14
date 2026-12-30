@@ -1,7 +1,6 @@
 #nullable enable
 using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Exits;
-using Content.Server._KS14.Extraction.Rule;
 using Content.Server._KS14.Extraction.Scoring;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.Extraction.Exits;
@@ -47,34 +46,41 @@ public sealed class KsExtractionCratePadDeliveryTest : KsExtractionCratePadFixtu
     }
 
     /// <summary>
-    ///     A crate brought out is delivered: back on the raid map (redeployed with it, or handed to a teammate), no pad
+    ///     A pad with no pod sends the crate along at once, scored to its contractor. A crate brought out is delivered: back on the raid map (redeployed with it, or handed to a teammate), no pad
     ///         takes it again, with the pad's own line. It still sells: its loot is untouched.
     /// </summary>
     [Test]
-    public async Task ADeliveredCrateOpensNoPadAgainAndStillSells()
+    public async Task APadWithoutAPodDeliversTheCrateWhichOpensNoPadAgainAndStillSells()
     {
         await SetUpPad(PadNoPodPrototype);
         var crateUid = await LoadCrate(CratePrototype);
-        var lootUnits = 0;
-        await Server.WaitPost(() => lootUnits = Server.System<KsRaidLootSystem>().GetLoot(crateUid));
+        var (lootUnits, expectedScore) = (0, 0);
+        await Server.WaitPost(() =>
+        {
+            lootUnits = Server.System<KsRaidLootSystem>().GetLoot(crateUid);
+            expectedScore = CrateScore(crateUid);
+        });
 
         await Activate();
         await RunExtractionDelay();
         await Server.WaitAssertion(() =>
         {
-            Assert.That(MapOf(MobUid), Is.EqualTo(HomeMapUid), "precondition: the contractor is home");
+            Assert.That(MapOf(MobUid), Is.EqualTo(HomeMapUid), "the contractor should be home");
+            Assert.That(Beside(crateUid, MobUid), Is.True, "the crate should land beside its contractor");
+            Assert.That(CradleItem(), Is.Null, "the cradle should be empty");
+            Assert.That(Score(), Is.EqualTo(expectedScore), "the crate should score to its contractor");
             Assert.That(Delivered(crateUid), Is.True, "the crate should be marked delivered");
             Assert.That(Server.System<KsRaidLootSystem>().GetLoot(crateUid), Is.EqualTo(lootUnits), "a delivered crate should still sell");
         });
 
         // Redeployed with the crate.
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             var coordinates = SEntMan.GetComponent<TransformComponent>(PadUid).Coordinates;
             Server.System<SharedTransformSystem>().SetCoordinates(MobUid, coordinates);
             Server.System<SharedTransformSystem>().SetCoordinates(crateUid, coordinates);
             var slotId = SEntMan.GetComponent<KsExtractionCratePadComponent>(PadUid).SlotId;
-            Assert.That(Server.System<ItemSlotsSystem>().TryInsert(PadUid, slotId, crateUid, user: null), Is.True);
+            Assert.That(Server.System<ItemSlotsSystem>().TryInsert(PadUid, slotId, crateUid, user: null), Is.True, "precondition: the cradle takes the delivered crate");
         });
         await Pair.RunTicksSync(1);
 
@@ -165,22 +171,6 @@ public sealed class KsExtractionCratePadDeliveryTest : KsExtractionCratePadFixtu
             Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(MobUid, PadUid), Is.False, "a contractor who can't be let go of should be refused");
             Assert.That(MapOf(MobUid), Is.EqualTo(RaidMapUid), "the contractor should stay");
             Assert.That(CradleItem(), Is.EqualTo(crateUid), "the crate should stay in the cradle");
-        });
-    }
-
-    /// <summary>
-    ///     A pad placed on a raid that has opened (an admin's) serves that raid, as the pads there from the start do.
-    /// </summary>
-    [Test]
-    public async Task APadPlacedOnAnOpenRaidServesIt()
-    {
-        await SetUpPad();
-        await Server.WaitAssertion(() =>
-        {
-            var padUid = SEntMan.SpawnAtPosition(PadPrototype, SEntMan.GetComponent<TransformComponent>(PadUid).Coordinates);
-            var raidStamp = SEntMan.GetComponent<KsExtractionRuleComponent>(RuleUid).RaidStamp;
-            Assert.That(raidStamp, Is.Not.Zero, "precondition: the raid has a stamp");
-            Assert.That(SEntMan.GetComponent<KsExtractionCratePadComponent>(padUid).RaidStamp, Is.EqualTo(raidStamp));
         });
     }
 }

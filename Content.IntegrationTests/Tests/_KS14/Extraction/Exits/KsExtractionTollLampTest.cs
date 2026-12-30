@@ -11,6 +11,7 @@ using NUnit.Framework;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
@@ -89,6 +90,16 @@ public sealed class KsExtractionTollLampTest : GameTest
         await Server.WaitPost(() => _gateUid = SEntMan.SpawnAtPosition(gatePrototype ?? _gate, _gateCoordinates));
         await Pair.RunTicksSync(5);
         _radius = SEntMan.GetComponent<KsExtractionTollLampComponent>(_gateUid).Radius;
+
+        // Floor out to the far contractors: one standing off the gate's grid would not meet its sensor at any radius.
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = Server.System<SharedMapSystem>();
+            for (var x = 0; x <= (int) MathF.Ceiling(Far) + 1; x++)
+            {
+                mapSystem.SetTile(testMap.Grid, new Vector2i(x, 0), testMap.Tile.Tile);
+            }
+        });
     }
 
     private EntityUid _ruleUid;
@@ -161,44 +172,49 @@ public sealed class KsExtractionTollLampTest : GameTest
     private float Near => _radius * 0.3f;
     private float Far => _radius + 4f;
 
+    /// <summary>
+    ///     The lamp counts the living contractors in its radius: green when all of them can pay, blue when some can, amber
+    ///         when none can or nobody is there. No two steps in a row expect the same colour, so a lamp that missed a
+    ///         change shows.
+    /// </summary>
     [Test]
-    public async Task NobodyNearbyIsAmber()
+    public async Task TheLampShowsWhoNearbyCanPay()
     {
         await SetUpGate();
         await SpawnContractor(Price() * 2, Far);
+        await AssertLamp(KsExtractionTollLampState.Amber, "nobody is near, only a contractor out of the radius who can pay");
 
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
-    }
+        var justEnoughUid = await SpawnContractor(Price(), Near);
+        var plentyUid = await SpawnContractor(Price() * 2, Near);
+        await AssertLamp(KsExtractionTollLampState.Green, "both contractors near can pay");
 
-    [Test]
-    public async Task EveryoneNearbyCanPayIsGreen()
-    {
-        await SetUpGate();
-        await SpawnContractor(Price(), Near);
-        await SpawnContractor(Price() * 2, Near);
+        var shortUid = await SpawnContractor(Price() - 1, Near);
+        var brokeUid = await SpawnContractor(0, Near);
+        await AssertLamp(KsExtractionTollLampState.Blue, "two near can pay and two can't");
 
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
-    }
+        await Server.WaitPost(() =>
+        {
+            Server.System<MobStateSystem>().ChangeMobState(shortUid, MobState.Dead);
+            Server.System<MobStateSystem>().ChangeMobState(brokeUid, MobState.Dead);
+        });
+        await Pair.RunTicksSync(5);
+        await AssertLamp(KsExtractionTollLampState.Green, "the two who can't pay are dead, and the dead don't count");
 
-    [Test]
-    public async Task SomeNearbyCanPayIsBlue()
-    {
-        await SetUpGate();
-        await SpawnContractor(Price(), Near);
         await SpawnContractor(Price() - 1, Near);
-        await SpawnContractor(Price() * 2, Far);
+        await AssertLamp(KsExtractionTollLampState.Blue, "another who can't pay came");
 
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
+        await Server.WaitPost(() =>
+        {
+            SEntMan.DeleteEntity(justEnoughUid);
+            SEntMan.DeleteEntity(plentyUid);
+        });
+        await Pair.RunTicksSync(5);
+        await AssertLamp(KsExtractionTollLampState.Amber, "the two who could pay were deleted, and only one who can't is left near");
     }
 
-    [Test]
-    public async Task NobodyNearbyCanPayIsAmber()
+    private async Task AssertLamp(KsExtractionTollLampState expected, string situation)
     {
-        await SetUpGate();
-        await SpawnContractor(Price() - 1, Near);
-        await SpawnContractor(0, Near);
-
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
+        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(expected), situation));
     }
 
     [Test]
@@ -234,35 +250,6 @@ public sealed class KsExtractionTollLampTest : GameTest
 
         await SetScrip(mobUid, Price() - 1);
         await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber), "spent below the price"));
-    }
-
-    [Test]
-    public async Task ADeletedContractorIsForgotten()
-    {
-        await SetUpGate();
-        var richUid = await SpawnContractor(Price(), Near);
-        await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
-
-        await Server.WaitPost(() => SEntMan.DeleteEntity(richUid));
-        await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Amber)));
-    }
-
-    /// <summary>
-    ///     A broke contractor who dies near the gate no longer keeps it from green.
-    /// </summary>
-    [Test]
-    public async Task ADeadContractorIsNotCounted()
-    {
-        await SetUpGate();
-        await SpawnContractor(Price(), Near);
-        var brokeUid = await SpawnContractor(0, Near);
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Blue)));
-
-        await Server.WaitPost(() => Server.System<MobStateSystem>().ChangeMobState(brokeUid, MobState.Dead));
-        await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() => Assert.That(LampWithLight(), Is.EqualTo(KsExtractionTollLampState.Green)));
     }
 
     /// <summary>
