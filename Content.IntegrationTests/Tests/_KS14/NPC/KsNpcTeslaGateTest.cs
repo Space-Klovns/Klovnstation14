@@ -474,19 +474,8 @@ public sealed class KsNpcTeslaGateTest : GameTest
         return (entManager, gridUid);
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid(int size = 6)
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid(int size = 6)
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-size, -size), new Vector2i(size, size)).Owner;
-        });
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-size, -size), new Vector2i(size, size));
     }
 }

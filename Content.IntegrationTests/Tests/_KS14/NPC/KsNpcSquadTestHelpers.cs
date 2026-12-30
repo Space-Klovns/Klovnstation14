@@ -546,6 +546,22 @@ public static class KsNpcSquadTestHelpers
     }
 
     /// <summary>
+    ///     A new test map whose grid covers the given tile rectangle, inclusive.
+    /// </summary>
+    public static async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid(Content.IntegrationTests.Pair.TestPair pair, Vector2i min, Vector2i max)
+    {
+        var server = pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await pair.CreateTestMap();
+        EntityUid gridUid = default;
+
+        await server.WaitPost(() => gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner);
+
+        return (entManager, gridUid);
+    }
+
+    /// <summary>
     ///     Runs ticks until the pathfinding navmesh covers every tile of the rectangle, inclusive. A new grid's
     ///         navmesh is only built on the pathfinding system's own cooldown (about half a second), and until then
     ///         <c>GetPoly</c> is null everywhere on it, which room analysis reads as walls all round: an NPC spawned

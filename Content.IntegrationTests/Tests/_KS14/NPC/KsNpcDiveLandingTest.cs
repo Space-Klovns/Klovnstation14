@@ -284,19 +284,8 @@ public sealed class KsNpcDiveLandingTest : GameTest
         return blackboard;
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
     {
-        var entManager = Server.EntMan;
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await Server.WaitPost(() => gridUid = MakeGrid(entManager,
-            Server.ResolveDependency<ITileDefinitionManager>(),
-            map.MapId,
-            map.Grid,
-            new Vector2i(-5, -5),
-            new Vector2i(12, 5)).Owner);
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-5, -5), new Vector2i(12, 5));
     }
 }
