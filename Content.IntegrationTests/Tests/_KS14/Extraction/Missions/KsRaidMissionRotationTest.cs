@@ -30,7 +30,7 @@ public sealed class KsRaidMissionRotationTest : KsRaidMissionFixture
     }
 
     [Test]
-    public async Task ClaimMarksOnceAndPaysScrip()
+    public async Task ClaimMarksOncePaysScripAndLastsOneRaid()
     {
         await SetUpWorld();
         await Server.WaitAssertion(() =>
@@ -49,20 +49,10 @@ public sealed class KsRaidMissionRotationTest : KsRaidMissionFixture
             Assert.That(system.TryClaim(Ledger(), -1, Contractor), Is.False, "no such mission");
             Assert.That(GetScrip(), Is.EqualTo(before + ClaimScrip), "a refused claim pays nothing");
             Assert.That(Ledger().Comp.Missions[1].Claimed, Is.False, "the other mission is untouched");
-        });
-    }
-
-    [Test]
-    public async Task ClaimedMissionsDoNotSurviveTheNextRaid()
-    {
-        await SetUpWorld();
-        await Server.WaitAssertion(() =>
-        {
-            StartRaid(0);
-            SEntMan.System<KsRaidMissionSystem>().TryClaim(Ledger(), 0, Contractor);
 
             StartRaid(1);
-            Assert.That(Ledger().Comp.Missions.Any(entry => entry.Claimed), Is.False);
+            Assert.That(Ledger().Comp.Missions, Has.Count.EqualTo(PostedCount), "the next raid posts its own missions");
+            Assert.That(Ledger().Comp.Missions.Any(entry => entry.Claimed), Is.False, "a claim does not survive the next raid");
         });
     }
 }

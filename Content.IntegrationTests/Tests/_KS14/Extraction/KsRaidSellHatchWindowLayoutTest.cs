@@ -37,6 +37,8 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
 
     private const float Slack = 0.5f;
 
+    private readonly List<EntityUid> _rowItemUids = new();
+
     private readonly EntProtoId _rowItem = "KsTestSellHatchLayoutItem";
 
     [TestPrototypes]
@@ -45,8 +47,6 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
   parent: BaseItem
   id: KsTestSellHatchLayoutItem
 ";
-
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     /// <summary>
     ///     Names as long as real ones get, a partial stack among them, and a container name for the where column.
@@ -90,8 +90,8 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
             }
 
             AssertTitleButtonsFit(window);
-            window.Close();
         });
+        await Close(window);
     }
 
     /// <summary>
@@ -128,7 +128,24 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
         }
 
         Assert.That(shownFrames, Is.GreaterThan(0), "the window never showed");
-        await Client.WaitPost(() => window.Close());
+        await Close(window);
+    }
+
+    /// <summary>
+    ///     Leaves the client as it was: the pair goes to the next test as it is.
+    /// </summary>
+    private async Task Close(KsTguiSellHatchWindow window)
+    {
+        await Client.WaitPost(() =>
+        {
+            window.Close();
+            foreach (var uid in _rowItemUids)
+            {
+                CEntMan.DeleteEntity(uid);
+            }
+
+            _rowItemUids.Clear();
+        });
     }
 
     private KsTguiSellHatchModel BuildModel(string culture)
@@ -140,6 +157,7 @@ public sealed class KsRaidSellHatchWindowLayoutTest : GameTest
         for (var i = 0; i < names.Length; i++)
         {
             var uid = CEntMan.SpawnEntity(_rowItem, MapCoordinates.Nullspace);
+            _rowItemUids.Add(uid);
             var inBag = i == names.Length - 1 && bagUid != null;
             var where = inBag
                 ? localization.GetString("ks-tgui-fence-hatch-where-in", ("container", container))

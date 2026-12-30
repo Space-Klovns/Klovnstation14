@@ -220,8 +220,11 @@ public sealed class KsRaidScoringTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Loot scores for the one who first takes it out, once. Gear that never was loot scores nothing, but the run counts.
+    /// </summary>
     [Test]
-    public async Task ExtractionScoresOnce()
+    public async Task ExtractionScoresOnceAndOnlyLoot()
     {
         await SetUpMap();
         var userId = new NetUserId(Guid.NewGuid());
@@ -266,51 +269,22 @@ public sealed class KsRaidScoringTest : GameTest
             Extract(mobUid);
             Assert.That(ledger.Comp.Entries[userId].Score, Is.EqualTo((int) expected), "scored loot scores again");
             Assert.That(ledger.Comp.Entries[userId].Extractions, Is.EqualTo(2), "each extraction is a run");
-        });
-    }
 
-    [Test]
-    public async Task UnstampedGearScoresNothing()
-    {
-        await SetUpMap();
-        var userId = new NetUserId(Guid.NewGuid());
-        await Server.WaitAssertion(() =>
-        {
-            StartRaid();
+            var otherUserId = new NetUserId(Guid.NewGuid());
+            var otherMobUid = SpawnOwnedHuman(otherUserId);
             var broughtInUid = SSpawnAtPosition(_lootItem, _map.GridCoords);
-            var mobUid = SpawnOwnedHuman(userId);
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(mobUid, broughtInUid), "precondition: held");
-
-            Extract(mobUid);
-
-            var scoring = SEntMan.System<KsRaidScoringSystem>();
-            Assert.That(scoring.TryGetLedger(out var ledger));
-            Assert.That(ledger.Comp.Entries[userId].Score, Is.EqualTo(0));
-            Assert.That(ledger.Comp.Entries[userId].Extractions, Is.EqualTo(1), "the run still counts");
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(otherMobUid, broughtInUid), "precondition: held");
+            Extract(otherMobUid);
+            Assert.That(ledger.Comp.Entries[otherUserId].Score, Is.EqualTo(0), "gear that was not the raid's scored");
+            Assert.That(ledger.Comp.Entries[otherUserId].Extractions, Is.EqualTo(1), "a first run with no loot still counts");
         });
     }
 
+    /// <summary>
+    ///     Loot units keep their stamp through merges and splits, and give it to none that had none.
+    /// </summary>
     [Test]
-    public async Task SplitKeepsStamp()
-    {
-        await SetUpMap();
-        await Server.WaitAssertion(() =>
-        {
-            var stackUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
-            StartRaid();
-            var total = SEntMan.GetComponent<StackComponent>(stackUid).Count;
-            Assert.That(total, Is.GreaterThan(4), "precondition: enough to split");
-
-            var splitUid = SEntMan.System<StackSystem>().Split(stackUid, 4, _map.GridCoords);
-            Assert.That(splitUid, Is.Not.Null);
-
-            Assert.That(_lootSystem.GetLoot(splitUid!.Value), Is.EqualTo(4), "the new stack is all loot");
-            Assert.That(_lootSystem.GetLoot(stackUid), Is.EqualTo(total - 4), "the rest of the original is loot");
-        });
-    }
-
-    [Test]
-    public async Task MergeDoesNotLaunder()
+    public async Task MergingAndSplittingKeepTheStamp()
     {
         await SetUpMap();
         await Server.WaitAssertion(() =>
@@ -318,6 +292,7 @@ public sealed class KsRaidScoringTest : GameTest
             var stackSystem = SEntMan.System<StackSystem>();
             var stampedUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
             var otherStampedUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
+            var toSplitUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
             StartRaid();
             var plainUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
             var otherPlainUid = SSpawnAtPosition(_lootStackItem, _map.GridCoords);
@@ -337,6 +312,13 @@ public sealed class KsRaidScoringTest : GameTest
             Assert.That(moved, Is.EqualTo(3), "precondition: three units moved");
             Assert.That(_lootSystem.GetLoot(otherPlainUid), Is.EqualTo(3), "moved loot kept its stamp");
             Assert.That(_lootSystem.GetLoot(otherStampedUid), Is.EqualTo(2), "the donor lost what it gave");
+
+            var total = SEntMan.GetComponent<StackComponent>(toSplitUid).Count;
+            Assert.That(total, Is.GreaterThan(4), "precondition: enough to split");
+            var splitUid = stackSystem.Split(toSplitUid, 4, _map.GridCoords);
+            Assert.That(splitUid, Is.Not.Null, "precondition: split");
+            Assert.That(_lootSystem.GetLoot(splitUid!.Value), Is.EqualTo(4), "the new stack is all loot");
+            Assert.That(_lootSystem.GetLoot(toSplitUid), Is.EqualTo(total - 4), "the rest of the original is loot");
         });
     }
 

@@ -9,7 +9,9 @@ using Content.Server._KS14.Extraction.Events;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Response;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server.Radiation.Components;
 using Content.Shared._KS14.Extraction;
+using Content.Shared.CCVar;
 using Content.Shared._KS14.Extraction.Devices;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -61,7 +63,8 @@ public sealed partial class KsRaidWatchTest
     }
 
     /// <summary>
-    ///     Raw bluespace is a real raid's void: a mob parented to the raid map outside the facility.
+    ///     Raw bluespace is a real raid's void: a mob parented to the raid map outside the facility. A garbled watch
+    ///         doesn't tick either, whatever radiation its wearer takes.
     /// </summary>
     [Test]
     public async Task RawBluespaceGarblesTheDial()
@@ -71,6 +74,7 @@ public sealed partial class KsRaidWatchTest
 
         MapCoordinates outside = default;
         EntityCoordinates inside = default;
+        var sourceUid = EntityUid.Invalid;
         await Server.WaitPost(() =>
         {
             _ruleUid = ruleUid;
@@ -84,20 +88,28 @@ public sealed partial class KsRaidWatchTest
             _watchUid = SEntMan.SpawnEntity(_watch, inside);
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(_wearerUid, _watchUid, GlovesSlot, force: true), Is.True, "precondition: the wearer wears it");
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, _wearerUid);
+            // On the wearer, so it goes where they go.
+            sourceUid = SEntMan.SpawnEntity(_radiation, new EntityCoordinates(_wearerUid, Vector2.Zero));
             KsRaidTestHelpers.SleepNpcs(Pair, _raidMapUid);
         });
 
-        await Pair.RunTicksSync(10);
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, RadiationSeconds));
+        Assert.That(await GetTickInterval(), Is.Not.Null, "precondition: inside, the watch ticks at its wearer's radiation");
         var garbledSuffix = TextAfterArguments("ks-extraction-watch-examine-garbled");
         var timeSuffix = TextAfterArguments("ks-extraction-watch-examine-time");
 
         Assert.That(await ExamineWatch(), Does.Contain(timeSuffix).And.Not.Contain(garbledSuffix), "precondition: inside, the dial tells the time");
 
-        // Out into the void.
+        // Out into the void, for one radiation update and a little: not so long that the pocket puts the wearer back.
+        var outSeconds = Server.CfgMan.GetCVar(CCVars.RadiationGridcastUpdateRate) + 0.2f;
         await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_wearerUid, outside));
-        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 1f));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, outSeconds));
 
         Assert.That(await ExamineWatch(), Does.Contain(garbledSuffix).And.Not.Contain(timeSuffix), "out in raw bluespace, the dial reads nonsense");
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<RadiationReceiverComponent>(_wearerUid).CurrentRadiation,
+            Is.GreaterThan(SEntMan.GetComponent<KsRaidWatchComponent>(_watchUid).TickThreshold), "precondition: out there the wearer still takes radiation"));
+        Assert.That(await GetTickInterval(), Is.Null, "a garbled watch ticks");
+        await Server.WaitPost(() => SEntMan.DeleteEntity(sourceUid));
 
         var warning = TimeSpan.FromSeconds(120);
         await Server.WaitPost(() => Raise(new KsRaidWarningEvent(_ruleUid, _raidMapUid, warning)));

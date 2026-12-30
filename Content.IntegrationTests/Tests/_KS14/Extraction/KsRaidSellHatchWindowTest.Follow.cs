@@ -27,10 +27,11 @@ public sealed partial class KsRaidSellHatchWindowTest
 {
     /// <summary>
     ///     While the window is open, dropping an item takes its row away and picking one up adds one, without
-    ///         reopening; a row still listed keeps its control and its tick.
+    ///         reopening; a row still listed keeps its control and its tick. A new stamp on a carried item reaches the
+    ///         window too: it stops being loot (no stack count or container change goes with it) and its row goes.
     /// </summary>
     [Test]
-    public async Task ListFollowsInventory()
+    public async Task ListFollowsInventoryAndLootStamps()
     {
         await SetUpWorld();
         EntityUid keptUid = default, droppedUid = default, pickedUid = default;
@@ -74,39 +75,18 @@ public sealed partial class KsRaidSellHatchWindowTest
             Assert.That(FindRow(window, keptUid), Is.SameAs(keptRow), "the kept row was rebuilt");
             Assert.That(keptRow.Checked, "the kept row lost its tick");
         });
-    }
-
-    /// <summary>
-    ///     A new stamp on a carried item reaches the open window without reopening: the item stops being loot (no
-    ///         stack count or container change goes with it) and its row goes.
-    /// </summary>
-    [Test]
-    public async Task ListFollowsLootStamps()
-    {
-        await SetUpWorld();
-        EntityUid lootUid = default;
-        await Server.WaitAssertion(() =>
-        {
-            lootUid = SpawnLoot();
-            StartRaid();
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A1, lootUid), "precondition: held");
-        });
-        await OpenSellUi();
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(FindRow(FindWindow(), lootUid), Is.Not.Null, "precondition: the held loot is listed");
-        });
 
         await Server.WaitPost(() =>
         {
             var lootSystem = SEntMan.System<KsSharedRaidLootSystem>();
-            lootSystem.RemoveLootUnits(lootUid, lootSystem.GetLoot(lootUid));
+            lootSystem.RemoveLootUnits(pickedUid, lootSystem.GetLoot(pickedUid));
         });
         await Pair.RunTicksSync(10);
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(FindRow(FindWindow(), lootUid), Is.Null, "the window still lists an item that is no longer loot");
+            Assert.That(FindRow(FindWindow(), pickedUid), Is.Null, "the window still lists an item that is no longer loot");
+            Assert.That(FindRow(FindWindow(), keptUid), Is.Not.Null, "the other loot left the list with it");
         });
     }
 

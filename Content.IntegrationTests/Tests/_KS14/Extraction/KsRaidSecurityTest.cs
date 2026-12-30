@@ -86,67 +86,74 @@ public sealed partial class KsRaidSecurityTest : GameTest
         await Server.WaitPost(() => Server.System<GameTicker>().EndGameRule(ruleUid));
     }
 
-    [Test]
-    public async Task EveryConnectorIsGuardedAtItsOuterDoorAndEveryPairCanBeReachedFromBothSides()
+    /// <summary>
+    ///     Every connector has one guard, at its outer door, and each forcefield pair is linked and can be reached from both
+    ///         sides. Gives back how many pairs there were.
+    /// </summary>
+    private int AssertConnectorsAreGuarded(KsRaidMapComponent raidMap, KsRaidSecurityComponent security)
     {
         var pairs = 0;
-        await ForEachRaid(_shieldedRule, (raidMapUid, raidMap, security) =>
+        Assert.That(raidMap.Connectors, Is.Not.Empty, "precondition: the cored raid has connector rooms");
+        for (var index = 0; index < raidMap.Connectors.Count; index++)
         {
-            Assert.That(raidMap.Connectors, Is.Not.Empty, "precondition: the cored raid has connector rooms");
-            for (var index = 0; index < raidMap.Connectors.Count; index++)
+            var connector = raidMap.Connectors[index];
+            var room = raidMap.Rooms[connector.Room];
+            var guards = security.Fixtures.Where(fixture => fixture.Connector == index).ToList();
+            Assert.That(guards, Has.Count.EqualTo(1), $"connector {index} should have exactly one guard");
+
+            var guard = guards[0];
+            Assert.That(guard.Tiles, Is.SubsetOf(room.Tiles), "a guard should stand inside the connector room");
+            if (guard.Kind == KsRaidSecurityKind.ConnectorGate)
             {
-                var connector = raidMap.Connectors[index];
-                var room = raidMap.Rooms[connector.Room];
-                var guards = security.Fixtures.Where(fixture => fixture.Connector == index).ToList();
-                Assert.That(guards, Has.Count.EqualTo(1), $"connector {index} should have exactly one guard");
+                Assert.That(Math.Abs(guard.Tiles[0].X - connector.OuterDoor.X) + Math.Abs(guard.Tiles[0].Y - connector.OuterDoor.Y), Is.EqualTo(1), "a gate should stand on the tile just inside the outer door");
+                Assert.That(TileOf(raidMap, guard.Entities[0]), Is.EqualTo(guard.Tiles[0]), "the gate should stand on its tile");
+                continue;
+            }
 
-                var guard = guards[0];
-                Assert.That(guard.Tiles, Is.SubsetOf(room.Tiles), "a guard should stand inside the connector room");
-                if (guard.Kind == KsRaidSecurityKind.ConnectorGate)
+            pairs++;
+            Assert.That(guard.Kind, Is.EqualTo(KsRaidSecurityKind.ConnectorForcefield));
+            var row = guard.Tiles;
+            var first = guard.Entities[0];
+            var second = guard.Entities[1];
+            var firstComponent = SComp<KsFieldGeneratorComponent>(first);
+            Assert.That(TileOf(raidMap, first), Is.EqualTo(row[0]), "a generator should stand on each end of the row");
+            Assert.That(TileOf(raidMap, second), Is.EqualTo(row[^1]), "a generator should stand on each end of the row");
+            Assert.That(row.Count - 1, Is.LessThanOrEqualTo(firstComponent.Range), "the pair should be within the generators' range");
+            Assert.That(firstComponent.LinkedGeneratorUid, Is.EqualTo(second), "the generators should face each other and have linked");
+            Assert.That(SComp<KsFieldGeneratorComponent>(second).LinkedGeneratorUid, Is.EqualTo(first), "the generators should face each other and have linked");
+
+            var fieldTiles = firstComponent.FieldUids.Select(uid => TileOf(raidMap, uid)).ToList();
+            Assert.That(fieldTiles, Is.EquivalentTo(row), "the field should cover the whole row, generators' tiles included");
+
+            // Past the row on each side of each end, the way a player comes up to a generator.
+            var along = row[1] - row[0];
+            var across = new Vector2i(along.Y, along.X);
+            foreach (var end in new[] { row[0], row[^1] })
+            {
+                foreach (var side in new[] { end + across, end - across })
                 {
-                    Assert.That(Math.Abs(guard.Tiles[0].X - connector.OuterDoor.X) + Math.Abs(guard.Tiles[0].Y - connector.OuterDoor.Y), Is.EqualTo(1), "a gate should stand on the tile just inside the outer door");
-                    Assert.That(TileOf(raidMap, guard.Entities[0]), Is.EqualTo(guard.Tiles[0]), "the gate should stand on its tile");
-                    continue;
-                }
-
-                pairs++;
-                Assert.That(guard.Kind, Is.EqualTo(KsRaidSecurityKind.ConnectorForcefield));
-                var row = guard.Tiles;
-                var first = guard.Entities[0];
-                var second = guard.Entities[1];
-                var firstComponent = SComp<KsFieldGeneratorComponent>(first);
-                Assert.That(TileOf(raidMap, first), Is.EqualTo(row[0]), "a generator should stand on each end of the row");
-                Assert.That(TileOf(raidMap, second), Is.EqualTo(row[^1]), "a generator should stand on each end of the row");
-                Assert.That(row.Count - 1, Is.LessThanOrEqualTo(firstComponent.Range), "the pair should be within the generators' range");
-                Assert.That(firstComponent.LinkedGeneratorUid, Is.EqualTo(second), "the generators should face each other and have linked");
-                Assert.That(SComp<KsFieldGeneratorComponent>(second).LinkedGeneratorUid, Is.EqualTo(first), "the generators should face each other and have linked");
-
-                var fieldTiles = firstComponent.FieldUids.Select(uid => TileOf(raidMap, uid)).ToList();
-                Assert.That(fieldTiles, Is.EquivalentTo(row), "the field should cover the whole row, generators' tiles included");
-
-                // Past the row on each side of each end, the way a player comes up to a generator.
-                var along = row[1] - row[0];
-                var across = new Vector2i(along.Y, along.X);
-                foreach (var end in new[] { row[0], row[^1] })
-                {
-                    foreach (var side in new[] { end + across, end - across })
-                    {
-                        Assert.That(room.Tiles, Does.Contain(side), "each generator should have floor on both sides of the field");
-                        Assert.That(raidMap.Distance, Does.ContainKey(side), "that floor should be reachable");
-                    }
+                    Assert.That(room.Tiles, Does.Contain(side), "each generator should have floor on both sides of the field");
+                    Assert.That(raidMap.Distance, Does.ContainKey(side), "that floor should be reachable");
                 }
             }
-        });
+        }
 
-        Assert.That(pairs, Is.GreaterThan(0), "precondition: no forcefield pair was placed on any of the raids, so none was checked");
+        return pairs;
     }
 
+    /// <summary>
+    ///     On every raid of the shielded and the gated theme: no fixture stands where it must not, and what the population
+    ///         spawns never on one. The shielded theme's connectors are all guarded, and it asks for no passage gates and
+    ///         gets none; the gated theme's stand outside the rooms, only in the zone that asks for them.
+    /// </summary>
     [TestCase(true)]
     [TestCase(false)]
-    public async Task NothingStandsWhereItMustNotAndThePopulationKeepsOffTheFixtures(bool shielded)
+    public async Task FixturesStandOnlyWhereAskedAndThePopulationKeepsOffThem(bool shielded)
     {
         var spawned = 0;
         var fixtures = 0;
+        var gates = 0;
+        var pairs = 0;
         await ForEachRaid(shielded ? _shieldedRule : _gatedRule, (raidMapUid, raidMap, security) =>
         {
             var theme = SProtoMan.Index(raidMap.Theme);
@@ -154,6 +161,9 @@ public sealed partial class KsRaidSecurityTest : GameTest
             var banned = new HashSet<Vector2i>(raidMap.InsertionTiles);
             banned.UnionWith(raidMap.ExtractionTiles);
             banned.UnionWith(power.PlantTiles);
+            var roomTiles = raidMap.Rooms.SelectMany(room => room.Tiles).ToHashSet();
+            if (shielded)
+                pairs += AssertConnectorsAreGuarded(raidMap, security);
 
             var doorTiles = new HashSet<Vector2i>();
             var doorQuery = SEntMan.AllEntityQueryEnumerator<DoorComponent, TransformComponent>();
@@ -173,8 +183,11 @@ public sealed partial class KsRaidSecurityTest : GameTest
                 if (fixture.Kind != KsRaidSecurityKind.PassageGate)
                     continue;
 
-                var safeDistance = theme.Zones[fixture.Zone].PassageSecurity!.SafeDistance;
-                Assert.That(raidMap.Distance[fixture.Tiles[0]], Is.GreaterThanOrEqualTo(safeDistance), "a passage gate should stand clear of the insertions");
+                gates++;
+                var passageSecurity = theme.Zones[fixture.Zone].PassageSecurity;
+                Assert.That(passageSecurity, Is.Not.Null, "a passage gate should stand only in a zone whose theme asks for them");
+                Assert.That(roomTiles, Does.Not.Contain(fixture.Tiles[0]), "a passage gate should stand outside every room");
+                Assert.That(raidMap.Distance[fixture.Tiles[0]], Is.GreaterThanOrEqualTo(passageSecurity!.SafeDistance), "a passage gate should stand clear of the insertions");
             }
 
             var populationQuery = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
@@ -193,6 +206,15 @@ public sealed partial class KsRaidSecurityTest : GameTest
 
         Assert.That(fixtures, Is.GreaterThan(0), "precondition: no fixture was placed on any of the raids");
         Assert.That(spawned, Is.GreaterThan(0), "precondition: the population spawned nothing, so nothing was checked");
+        if (shielded)
+        {
+            Assert.That(gates, Is.Zero, "a theme with no passage block should get no passage gates");
+            Assert.That(pairs, Is.GreaterThan(0), "precondition: no forcefield pair was placed on any of the raids, so none was checked");
+        }
+        else
+        {
+            Assert.That(gates, Is.GreaterThan(0), "precondition: the zone that asks for passage gates got none, on any raid");
+        }
     }
 
     [TestCase(true)]
@@ -248,30 +270,5 @@ public sealed partial class KsRaidSecurityTest : GameTest
         }
 
         await EndRaid(ruleUid);
-    }
-
-    [Test]
-    public async Task OnlyAZoneWhoseThemeAsksForThemGetsPassageGates()
-    {
-        var gates = 0;
-        await ForEachRaid(_gatedRule, (raidMapUid, raidMap, security) =>
-        {
-            var roomTiles = raidMap.Rooms.SelectMany(room => room.Tiles).ToHashSet();
-            var theme = SProtoMan.Index(raidMap.Theme);
-            foreach (var fixture in security.Fixtures.Where(fixture => fixture.Kind == KsRaidSecurityKind.PassageGate))
-            {
-                gates++;
-                Assert.That(theme.Zones[fixture.Zone].PassageSecurity, Is.Not.Null, "a passage gate should stand only in a zone whose theme asks for them");
-                Assert.That(roomTiles, Does.Not.Contain(fixture.Tiles[0]), "a passage gate should stand outside every room");
-            }
-        });
-
-        Assert.That(gates, Is.GreaterThan(0), "precondition: the zone that asks for passage gates got none, on any raid");
-
-        // The same dungeon, a theme without the block: no passage gates at all.
-        await ForEachRaid(_shieldedRule, (raidMapUid, raidMap, security) =>
-        {
-            Assert.That(security.Fixtures.Select(fixture => fixture.Kind), Does.Not.Contain(KsRaidSecurityKind.PassageGate), "a theme with no passage block should get no passage gates");
-        });
     }
 }
