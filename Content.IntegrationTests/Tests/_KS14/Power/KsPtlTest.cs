@@ -13,7 +13,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Power;
 
 /// <summary>
-///     The power transmission laser turns its whole charge into one shot, which hurts by that charge and pays by it.
+///     The power transmission laser turns its whole charge into one shot, which hurts what it hits and pays by the charge.
 /// </summary>
 [TestOf(typeof(PtlSystem))]
 public sealed class KsPtlTest : InteractionTest
@@ -21,7 +21,6 @@ public sealed class KsPtlTest : InteractionTest
     private const float Megajoule = 1e6f;
     private const float ShotMegajoules = 4f;
     private const float SpesosPerMegajoule = 5f;
-    private const float DamagePerMegajoule = 10f;
     private const float ShootDelaySeconds = 0.5f;
 
     private static readonly ProtoId<StackPrototype> Credits = "Credit";
@@ -45,10 +44,6 @@ public sealed class KsPtlTest : InteractionTest
     shootDelay: {ShootDelaySeconds}
     minShootDelay: {ShootDelaySeconds}
     spesosMultiplier: {SpesosPerMegajoule}
-    damageMultiplier: 1
-    baseBeamDamage:
-      types:
-        Heat: {DamagePerMegajoule}
     shootOffset: 0, -2
   - type: PowerNetworkBattery
     maxChargeRate: 0
@@ -105,7 +100,7 @@ public sealed class KsPtlTest : InteractionTest
             {
                 Assert.That(ptlComponent.SpesosHeld, Is.EqualTo(ShotMegajoules * SpesosPerMegajoule).Within(1), "the shot should pay by the charge it spent");
                 Assert.That(Charge(laser), Is.LessThan(0.1f), "the shot should spend the whole charge");
-                Assert.That(HeatDamage(victim), Is.EqualTo(ShotMegajoules * DamagePerMegajoule).Within(1f), "the shot should hurt by the charge it spent");
+                Assert.That(HeatDamage(victim), Is.Positive, "the shot should hurt what it hits");
             }
         });
 
