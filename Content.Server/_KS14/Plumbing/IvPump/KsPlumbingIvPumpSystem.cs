@@ -120,7 +120,8 @@ public sealed partial class KsPlumbingIvPumpSystem : KsSharedPlumbingIvPumpSyste
     private void OnDragDropDragged(Entity<KsPlumbingIvPumpComponent> entity, ref DragDropDraggedEvent args)
     {
         if (args.Handled ||
-            entity.Comp.ChainStartUid is { })
+            entity.Comp.ChainStartUid is { } ||
+            !CanLink(args.User, args.Target))
             return;
 
         var startUid = entity.Owner;

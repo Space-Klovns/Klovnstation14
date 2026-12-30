@@ -13,7 +13,7 @@ public sealed partial class AnchorlessIdentitySystem : SharedAnchorlessIdentityS
         var identities = ent.Comp.LearnedIdentities.Select(identity => new AnchorlessNetworkedIdentityData
         {
             StoredIdentity = GetNetEntity(identity.StoredIdentity),
-            OriginalEntity = GetNetEntity(identity.OriginalEntity),
+            OriginalEntity = TryGetNetEntity(identity.OriginalEntity, out var originalNetEntity) ? originalNetEntity : null, // remembered past their deletion
             OriginalName = identity.OriginalName,
             Starting = identity.Starting,
         }).ToList();

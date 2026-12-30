@@ -26,6 +26,9 @@ public sealed partial class AnchorlessIdentitySystem : SharedAnchorlessIdentityS
         }).ToList();
         ent.Comp.CurrentIdentity = EnsureEntity<KsAnchorlessAntagComponent>(state.CurrentIdentity, ent);
         ent.Comp.IdentityCloningSettings = state.IdentityCloningSettings;
+        ent.Comp.HorrorForm = state.HorrorForm;
+        ent.Comp.HorrorSprite = state.HorrorSprite;
+        ent.Comp.HorrorSpriteState = state.HorrorSpriteState;
         _movement.RefreshMovementSpeedModifiers(ent.Owner, CompOrNull<MovementSpeedModifierComponent>(ent));
     }
 }

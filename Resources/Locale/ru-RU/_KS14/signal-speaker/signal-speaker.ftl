@@ -2,7 +2,7 @@
 
 signal-speaker-current-text-label = Заданный текст:
 signal-speaker-examine-blank = Для этого сигнального динамика текст не назначен.
-signal-speaker-examine-text = Этот громкоговоритель будет говорить: { $text }
+signal-speaker-examine-text = Этот громкоговоритель будет говорить: { ESCAPE($text) }
 signal-speaker-no-trigger = Для этого громкоговорителя не настроен триггер речи.
 signal-speaker-successfully-applied = Добавлен текст сигнального динамика.
 signal-speaker-ui-apply-text = Вставить текст
