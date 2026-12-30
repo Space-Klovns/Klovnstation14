@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Population.Containers;
@@ -36,7 +37,8 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 ///         of the theme's dungeon's corridor dressing; every tesla gate stands on its footprint's tile; a sector kind
 ///         with strays has some standing at the opening over the seeds; every airlock is its area's; the plant powers
 ///         exactly the <see cref="KsRaidDoorPower.Plant"/> doors while it runs, and the
-///         <see cref="KsRaidDoorPower.Always"/> doors whatever it does; and each raid is made within its theme's attempts.
+///         <see cref="KsRaidDoorPower.Always"/> doors whatever it does; every wall mount faces a floor it can be used
+///         from; and each raid is made within its theme's attempts.
 ///         Every number is the prototypes'. Without the module the test is ignored.
 /// </summary>
 [TestFixture]
@@ -52,6 +54,32 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
     // Fixed, so a failure is the same failure on every run.
     private static readonly int[] Seeds = [1000, 4100, 4200, 4300];
 
+    /// <summary>
+    ///     What is counted over every raid of the run, and judged once they are all made.
+    /// </summary>
+    private sealed class Tally
+    {
+        /// <summary>Strays standing at the opening, by zone.</summary>
+        public readonly Dictionary<int, int> StraysOfZone = new();
+        public readonly HashSet<int> StrayZones = new();
+
+        /// <summary>By theme.</summary>
+        public readonly Dictionary<string, (int Floor, int Container)> LootPlaces = new();
+
+        /// <summary>Security fixtures by kind, and how many have a hazard light by them.</summary>
+        public readonly Dictionary<string, (int Fixtures, int Marked)> MarkedFixtures = new();
+        public readonly List<string> WallMountProblems = new();
+        public int WallMounts;
+
+        /// <summary>Raids, by theme, with a sector whose Plant doors died with its lead.</summary>
+        public readonly Dictionary<string, int> LeadCuts = new();
+    }
+
+    /// <summary>
+    ///     Generating a live raid takes far longer than looking at it, so every check of one is made on the same raids:
+    ///         first what only looks, then the hazard lights, then the power, whose checks switch the plant and end by
+    ///         cutting a lead.
+    /// </summary>
     [Test]
     public async Task LiveSectoredRaidsCarryTheNewFeatures()
     {
@@ -61,52 +89,39 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
             return;
         }
 
-        var themes = KsRaidTestHelpers.GetRuleThemes(Pair, _moduleRule).FindAll(theme => theme.HasRingZones());
+        var ruleThemes = KsRaidTestHelpers.GetRuleThemes(Pair, _moduleRule);
+        var themes = ruleThemes.FindAll(theme => theme.HasRingZones());
         Assert.That(themes, Is.Not.Empty, "the module has no sectored raid theme");
+        Assert.That(themes.Exists(theme => theme.Power?.Grid != null), Is.True, "no live theme of the module sets power.grid");
+        Assert.That(ruleThemes.FindAll(theme => theme.Power?.Grid != null && !theme.HasRingZones()), Is.Empty, "a theme with a power grid and no sectors is not covered here");
 
-        var raidsToMake = new List<(KsRaidThemePrototype Theme, int Seed)>();
-        foreach (var theme in themes)
-        {
-            foreach (var seed in Seeds)
-            {
-                raidsToMake.Add((theme, seed));
-            }
-        }
-
+        var raidsToMake = themes.SelectMany(theme => Seeds.Select(seed => (theme, seed))).ToList();
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
         await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, raidsToMake);
         var ruleSystem = Server.System<KsExtractionRuleSystem>();
 
-        // Strays standing at the opening, by zone, over every raid.
-        var straysOfZone = new Dictionary<int, int>();
-        var strayZones = new HashSet<int>();
-        var lootPlaces = new Dictionary<string, (int Floor, int Container)>();
+        var tally = new Tally();
         for (var raid = 0; raid < raidsToMake.Count; raid++)
         {
             var (theme, seed) = raidsToMake[raid];
             var label = $"{theme.ID} seed {seed}";
             await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
             await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+            Assert.That(SComp<KsExtractionRuleComponent>(ruleUid).RaidIndex, Is.EqualTo(raid), $"{label}: the raid could not be made");
 
-            EntityUid mapUid = default;
-            await Server.WaitAssertion(() =>
-            {
-                var rule = SComp<KsExtractionRuleComponent>(ruleUid);
-                Assert.That(rule.RaidIndex, Is.EqualTo(raid), $"{label}: the raid could not be made");
-                mapUid = rule.RaidMapUid!.Value;
-                var raidMap = SComp<KsRaidMapComponent>(mapUid);
-                Assert.That(raidMap.Attempts, Is.InRange(1, theme.GenerationAttempts), $"{label}: attempts");
-                TestContext.Out.WriteLine($"{label}: made on attempt {raidMap.Attempts} of {theme.GenerationAttempts}");
+            var mapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+            await Server.WaitAssertion(() => CheckAtTheOpening(theme, mapUid, tally, label));
+            await Pair.RunTicksSync(LightSettleTicks);
+            await Server.WaitAssertion(() => CheckHazardLights(mapUid, label, tally.MarkedFixtures));
 
-                KsRaidTestHelpers.SleepNpcs(Pair, mapUid);
-                CheckCatwalks(theme, (mapUid, raidMap), label);
-                CheckGates(theme, (mapUid, raidMap), label);
-                CheckAirlocks(theme, (mapUid, raidMap), label);
-                CountStrays(theme, (mapUid, raidMap), straysOfZone, strayZones, label);
-                CountLootPlaces(theme, mapUid, lootPlaces, label);
-            });
+            var hasGrid = theme.Power?.Grid != null;
+            if (hasGrid)
+                await CheckStripsAndStart(theme, mapUid, label);
 
+            // Leaves the plant on and the doors settled, as cutting a lead needs them: a dead district has nothing to lose.
             await CheckDoorPower(theme, mapUid, label);
+            if (hasGrid && await CutALeadAndWatchItsDoorsDie(theme, mapUid, label))
+                tally.LeadCuts[theme.ID] = tally.LeadCuts.GetValueOrDefault(theme.ID) + 1;
 
             await Server.WaitPost(() => ruleSystem.ForceEndRaid((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
             await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
@@ -114,20 +129,57 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
                 (float) SComp<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
         }
 
-        foreach (var zone in strayZones)
+        CheckTally(tally, themes, raidsToMake.Count);
+    }
+
+    /// <summary>
+    ///     What only looks at the raid, as it opens.
+    /// </summary>
+    private void CheckAtTheOpening(KsRaidThemePrototype theme, EntityUid mapUid, Tally tally, string label)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(mapUid);
+        Assert.That(raidMap.Attempts, Is.InRange(1, theme.GenerationAttempts), $"{label}: attempts");
+        TestContext.Out.WriteLine($"{label}: made on attempt {raidMap.Attempts} of {theme.GenerationAttempts}");
+
+        KsRaidTestHelpers.SleepNpcs(Pair, mapUid);
+        CheckCatwalks(theme, (mapUid, raidMap), label);
+        CheckGates(theme, (mapUid, raidMap), label);
+        CheckAirlocks(theme, (mapUid, raidMap), label);
+        CountStrays(theme, (mapUid, raidMap), tally.StraysOfZone, tally.StrayZones, label);
+        CountLootPlaces(theme, mapUid, tally.LootPlaces, label);
+
+        // Whatever placed it: a dungeon layer, a room template, the raid's own fixtures.
+        var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
+        tally.WallMountProblems.AddRange(KsRaidWallMountFacing.FindProblems(SEntMan, grid, out var wallMounts, out _).Select(problem => $"{label}: {problem}"));
+        tally.WallMounts += wallMounts;
+    }
+
+    private void CheckTally(Tally tally, List<KsRaidThemePrototype> themes, int raids)
+    {
+        foreach (var zone in tally.StrayZones)
         {
-            TestContext.Out.WriteLine($"zone {zone}: {straysOfZone.GetValueOrDefault(zone)} strays standing at the opening over {raidsToMake.Count} raids");
+            TestContext.Out.WriteLine($"zone {zone}: {tally.StraysOfZone.GetValueOrDefault(zone)} strays standing at the opening over {raids} raids");
         }
 
-        foreach (var (themeId, (floor, container)) in lootPlaces)
-        {
-            TestContext.Out.WriteLine($"{themeId}: loot on the floor {floor}, in containers {container}, over {Seeds.Length} raids");
-            Assert.That(container, Is.Positive, $"{themeId}: no loot went into a container over {Seeds.Length} raids");
-        }
-
-        Assert.That(strayZones, Is.Not.Empty, "no sector kind of the module's themes has strays");
-        Assert.That(strayZones.Sum(zone => straysOfZone.GetValueOrDefault(zone)), Is.GreaterThan(0),
+        Assert.That(tally.StrayZones, Is.Not.Empty, "no sector kind of the module's themes has strays");
+        Assert.That(tally.StrayZones.Sum(zone => tally.StraysOfZone.GetValueOrDefault(zone)), Is.GreaterThan(0),
             "no stray stood in a sector of a kind with strays in any raid");
+
+        foreach (var theme in themes)
+        {
+            var (floor, container) = tally.LootPlaces.GetValueOrDefault(theme.ID);
+            TestContext.Out.WriteLine($"{theme.ID}: loot on the floor {floor}, in containers {container}, over {Seeds.Length} raids");
+            Assert.That(container, Is.Positive, $"{theme.ID}: no loot went into a container over {Seeds.Length} raids");
+
+            if (theme.Power?.Grid != null)
+                Assert.That(tally.LeadCuts.GetValueOrDefault(theme.ID), Is.Positive, $"{theme.ID}: no seed of {Seeds.Length} had a sector with Plant doors to lose with its lead");
+        }
+
+        TestContext.Out.WriteLine($"{tally.WallMounts} wall mounts over {raids} raids, {tally.WallMountProblems.Count} facing no floor");
+        Assert.That(tally.WallMounts, Is.GreaterThan(0), "no wall mounts on any raid");
+        Assert.That(tally.WallMountProblems, Is.Empty, "wall mounts face no floor");
+
+        CheckMarkedFixtures(tally.MarkedFixtures, raids);
     }
 
     /// <summary>
@@ -290,12 +342,12 @@ public sealed partial class KsRaidLiveFeaturesTest : GameTest
 
     /// <summary>
     ///     With the plant on, every <see cref="KsRaidDoorPower.Plant"/> airlock has power, and every
-    ///         <see cref="KsRaidDoorPower.Always"/> one; with it off, only the latter. Writes what the generator gives
+    ///         <see cref="KsRaidDoorPower.Always"/> one; with it off, only the latter; and back on. Writes what the generator gives
     ///         against what it can.
     /// </summary>
     private async Task CheckDoorPower(KsRaidThemePrototype theme, EntityUid mapUid, string label)
     {
-        foreach (var on in new[] { true, false })
+        foreach (var on in new[] { true, false, true })
         {
             await Server.WaitPost(() => Server.System<KsRaidPowerSystem>().TrySwitchPower(mapUid, on));
 
