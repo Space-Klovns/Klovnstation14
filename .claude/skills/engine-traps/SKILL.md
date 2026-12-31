@@ -31,6 +31,8 @@ Everything under `Robust.{Shared,Client,Server}/GameObjects/`, subfolders includ
 
 - **`Resolve` logs an error by default** (`logMissing` defaults to `true`, with a stack trace), and an integration test fails on an error log. Pass `logMissing: false` where the component is legitimately optional. `EntityQuery<T>.CompOrNull(uid)` returns null; `Comp(uid)` throws.
 - **`EntityQueryEnumerator` skips paused entities; `AllEntityQueryEnumerator` doesn't.** Anything on a paused or uninitialised map is invisible to the first.
+- **Two components' handlers for one directed event run in no order you can rely on.** Not the order of the components in YAML, and
+  an engine bump can change it. Where the order matters, declare it (skill `events`).
 - **Read a prototype's component without spawning**: `ProtoMan.Index(id).TryComp<TComp>(out var component, Factory)`. The instance is shared by every reader: read-only.
 - **A `TimeSpan` `[DataField]`** reads a plain number as seconds (`2.5`), or one number with one unit suffix (`s`, `m`, `h`: `1.5m`). No `ms`, no `1h30m` (`TimeSpanExt.TryTimeSpan`).
 - **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause. Not on a field that copies a time from something that doesn't pause with the entity (a round clock, another entity's timer): after a pause the copy no longer matches its original.

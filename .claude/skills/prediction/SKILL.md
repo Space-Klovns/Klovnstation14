@@ -67,6 +67,13 @@ and restores its simulated position before each step, since the transform lerp w
 real one and only networked entities get that overwritten. `KsPredictedSpawnTest.KeptCopySurvivesStatesAndMovesAtItsOwnSpeed`
 fails without any of them.
 
+## A tick has several physics substeps
+
+Physics may step several times per tick (`net.tickrate` against `physics.target_minimum_tickrate`), and a controller's `UpdateBeforeSolve` runs on each. A client that replays something
+that happened mid-tick (a speed lost in a crash) must redo it on the same substep, not on every one or on the first:
+otherwise the body ends the tick somewhere else than on the server, and is pulled back. Record the substep's offset with the tick
+(`KsCrewVehicleSmashedSystem.CurrentSubstepOffset`, replayed by `KsCrewVehicleSmashReplayController`).
+
 ## Deleting a kept copy from a collision handler
 
 Use **`PredictedQueueDelDeferrable`**, not `PredictedQueueDel`. The state reset raises `StartCollideEvent` and
