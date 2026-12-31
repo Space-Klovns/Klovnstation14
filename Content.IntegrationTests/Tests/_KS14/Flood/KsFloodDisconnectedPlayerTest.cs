@@ -25,10 +25,22 @@ public sealed class KsFloodDisconnectedPlayerTest : GameTest
 
     private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly EntProtoId Ghost = "MobObserver";
+    private static readonly EntProtoId OtherBody = "MobHuman";
 
-    /// <param name="ghosted">Whether the player left the form as a ghost that may return, before disconnecting.</param>
+    /// <summary>What the player is in while the form waits for them.</summary>
+    public enum Visiting
+    {
+        Nothing,
+
+        /// <summary>A ghost that may return, which goes when they disconnect.</summary>
+        Ghost,
+
+        /// <summary>Something that is still there when they are back, for them to be put in rather than the form.</summary>
+        OtherBody,
+    }
+
     [Test]
-    public async Task TheAiPlaysTheFormOfADisconnectedPlayerUntilTheyAreBack([Values] bool ghosted)
+    public async Task TheAiPlaysTheFormOfADisconnectedPlayerUntilTheyAreBack([Values] Visiting visiting)
     {
         var map = await Pair.CreateTestMap();
         var formUid = EntityUid.Invalid;
@@ -40,8 +52,8 @@ public sealed class KsFloodDisconnectedPlayerTest : GameTest
             var mindSystem = SEntMan.System<SharedMindSystem>();
             var mind = mindSystem.CreateMind(ServerSession.UserId); // takes over from the mind the round gave them
             mindSystem.TransferTo(mind, formUid, mind: mind.Comp);
-            if (ghosted)
-                mindSystem.Visit(mind, SEntMan.SpawnEntity(Ghost, map.GridCoords), mind.Comp);
+            if (visiting != Visiting.Nothing)
+                mindSystem.Visit(mind, SEntMan.SpawnEntity(visiting == Visiting.Ghost ? Ghost : OtherBody, map.GridCoords), mind.Comp);
         });
         await Pair.RunTicksSync(5);
         await AssertPlayedByAi(formUid, false, "while its player is connected");

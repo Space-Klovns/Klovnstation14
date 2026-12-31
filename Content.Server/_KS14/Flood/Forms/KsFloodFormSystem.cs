@@ -4,6 +4,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Enums;
+using Robust.Shared.Network;
 using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Flood.Forms;
@@ -22,15 +23,16 @@ public sealed partial class KsFloodFormSystem : KsSharedFloodFormSystem
     [Dependency] private ISharedPlayerManager _playerManager = default!;
 
     /// <summary>
-    /// Whether the AI plays this body: no player controls it, nor owns it while connected, as a ghost that may return.
+    /// Whether the AI plays this body: no player controls it, nor owns it while in the game, as a ghost that may return. One still
+    /// loading the game doesn't count yet.
     /// </summary>
     public bool IsAutonomous(EntityUid uid)
         => !HasComp<ActorComponent>(uid) &&
-           (!_mindSystem.TryGetMind(uid, out _, out var mindComponent) || !IsPlayerConnected(mindComponent));
+           (!_mindSystem.TryGetMind(uid, out _, out var mindComponent) ||
+            mindComponent.UserId is { } userId && !IsPlayerInGame(userId));
 
-    private bool IsPlayerConnected(MindComponent mindComponent)
-        => _playerManager.TryGetSessionById(mindComponent.UserId, out var session) &&
-           session.Status != SessionStatus.Disconnected;
+    private bool IsPlayerInGame(NetUserId userId)
+        => _playerManager.TryGetSessionById(userId, out var session) && session.Status == SessionStatus.InGame;
 
     // MapInit is also raised when the component is added to a body that a player is already in.
     [SubscribeLocalEvent]

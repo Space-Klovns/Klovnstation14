@@ -217,7 +217,7 @@ public sealed partial class KsClownCarSystem : EntitySystem
         UpdateEngineSound(car);
 
         if (carriedUid != null)
-            ForceInsert(car, carriedUid.Value);
+            ForceInsert(car, carriedUid.Value, user: entrant);
 
         return true;
     }

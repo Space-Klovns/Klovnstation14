@@ -85,7 +85,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     ///     Deploy points beside the <see cref="InsertionCount"/> insertions, picked after the layout from a stream of
     ///         their own, so the layout and all that follows from it are the same with or without them. Same rooms as
     ///         the insertions, never a shorter walk to the core than the nearest insertion's, at least
-    ///         <see cref="MinExtractionDistance"/> from the extraction points, spread out from them and each other; fewer where too few tiles qualify. 0: none.
+    ///         <see cref="MinExtractionDistance"/> from the extraction points, spread out from the insertions and
+    ///         each other; fewer where too few tiles qualify. 0: none.
     /// </summary>
     [DataField]
     public int ExtraInsertionCount;

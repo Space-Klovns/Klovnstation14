@@ -10,7 +10,8 @@ public sealed partial class KsRaidLayoutSystem
     ///         from the insertions' own candidates by the insertions' own rules, none with a shorter walk to the core
     ///         than the nearest insertion, nor nearer an extraction than an insertion may be
     ///         (<see cref="KsRaidThemePrototype.MinExtractionDistance"/>), or those deploying and those leaving could
-    ///         ambush each other. Spread out from the insertions and each other. Fewer where too few tiles qualify; none without <paramref name="random"/>, the points' own stream, which nothing else draws from.
+    ///         ambush each other. Spread out from the insertions and each other. Fewer where too few tiles qualify;
+    ///         none without <paramref name="random"/>, the points' own stream, which nothing else draws from.
     /// </summary>
     private static List<Vector2i> PickExtraInsertions(
         KsRaidLayoutBuild build,
