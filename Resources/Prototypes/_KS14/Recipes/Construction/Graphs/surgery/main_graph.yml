@@ -392,7 +392,7 @@
     actions:
     - !type:TakeOrgan
       category: Head
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 150
       bleed: 10
@@ -421,7 +421,7 @@
     actions:
     - !type:TakeOrgan
       category: ArmLeft
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 30
       bleed: 4
@@ -434,7 +434,7 @@
     actions:
     - !type:TakeOrgan
       category: ArmRight
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 30
       bleed: 4
@@ -447,7 +447,7 @@
     actions:
     - !type:TakeOrgan
       category: HandLeft
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 15
       bleed: 2
@@ -460,7 +460,7 @@
     actions:
     - !type:TakeOrgan
       category: HandRight
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 15
       bleed: 2
@@ -473,7 +473,7 @@
     actions:
     - !type:TakeOrgan
       category: LegLeft
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 30
       bleed: 4
@@ -486,7 +486,7 @@
     actions:
     - !type:TakeOrgan
       category: LegRight
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 30
       bleed: 4
@@ -499,7 +499,7 @@
     actions:
     - !type:TakeOrgan
       category: FootLeft
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 15
       bleed: 2
@@ -512,7 +512,7 @@
     actions:
     - !type:TakeOrgan
       category: FootRight
-      damage: # healed when something is put back in its place
+      damage:
         types:
           Slash: 15
       bleed: 2

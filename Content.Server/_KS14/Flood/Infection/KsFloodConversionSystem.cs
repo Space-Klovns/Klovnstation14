@@ -100,7 +100,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     }
 
     private bool CanReanimate(Entity<KsFloodFormComponent> corpse)
-        => !_formSystem.IsAutonomous(corpse) || _hiveSystem.CanSpawn(infectors: false);
+        => IsExemptFromCap(corpse) || _hiveSystem.CanSpawn(infectors: false);
 
     private (EntProtoId Form, KsFloodLook? Look) GetConvertedForm(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {

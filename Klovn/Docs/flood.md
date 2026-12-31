@@ -72,7 +72,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 
 ### AI
 
-Forms with no player run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and guards for nests. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, but make no more sacs while enough are near (`nearbyInfectorLimit` on `KsFloodAbilityUser`), and AI carriers rupture beside prey.
+Forms with no player, and those whose player has disconnected (until they reconnect), run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and guards for nests. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, but make no more sacs while enough are near (`nearbyInfectorLimit` on `KsFloodAbilityUser`), and AI carriers rupture beside prey.
 
 Guarding is decided from the nest's side (`KsFloodCoordinationSystem.Guard.cs`), as fighters that settled by whatever they idled beside left some nests bare and stood in crowds at others:
 

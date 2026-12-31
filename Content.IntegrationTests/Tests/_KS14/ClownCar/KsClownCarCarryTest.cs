@@ -126,14 +126,46 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
     }
 
     /// <summary>
-    ///     Only the carrier gets in: whoever they carry is put down outside, not left in the container as nobody's
-    ///         occupant.
+    ///     Whoever the carrier carries gets in with them, as a passenger who can get out again.
     /// </summary>
     [Test]
-    public async Task CarrierEnteringPutsTheCarriedDownOutside()
+    public async Task CarrierEnteringTakesTheCarriedAlongAsPassenger()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map);
+        var (carrier, victim, _) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
+
+        await EnterByDragAsync(scene, carrier);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(InCarContainer(scene.Car, carrier), "precondition: the carrier got in");
+            Assert.That(InCarContainer(scene.Car, victim), "the carried should be taken into the car");
+            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
+            Assert.That(scene.Comp.Occupants, Does.Contain(victim), "the carried should count as an occupant");
+            Assert.That(SEntMan.TryGetComponent<KsClownCarOccupantComponent>(victim, out var occupantComponent),
+                "the carried should be an occupant, or they could not get out");
+            Assert.That(occupantComponent!.IsDriver, Is.False, "the carried should be a passenger");
+        });
+    }
+
+    /// <summary>
+    ///     With one seat left only the carrier gets in: whoever they carry is put down outside, not left in the
+    ///         container as nobody's occupant.
+    /// </summary>
+    [Test]
+    public async Task CarrierTakingTheLastSeatPutsTheCarriedDownOutside()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        await FillCarToCapacityAsync(scene, _dummy);
+        await Server.WaitPost(() =>
+        {
+            var leaver = scene.Comp.Occupants.First();
+            SEntMan.DeleteEntity(leaver);
+        });
+        await RunTicksSync(2);
+        Assert.That(scene.Comp.Occupants.Count, Is.EqualTo(scene.Comp.Capacity - 1), "precondition: one seat is left");
         var (carrier, victim, _) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
 
         await EnterByDragAsync(scene, carrier);

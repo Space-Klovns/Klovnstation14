@@ -224,7 +224,7 @@ public sealed partial class KsRaidLayoutSystem : EntitySystem
         }
 
         raidMapComponent.InsertionTiles = build.Insertions;
-        raidMapComponent.ExtraInsertionTiles = PickExtraInsertions(build.Tiles, build.InsertionCandidates, build.AvoidedInsertionCandidates, build.FarEnough, build.Insertions, build.Connectors, build.Rooms, build.Theme.ExtraInsertionCount, extraInsertionRandom);
+        raidMapComponent.ExtraInsertionTiles = PickExtraInsertions(build, extraInsertionRandom);
         raidMapComponent.ExtractionTiles = build.Extractions;
         raidMapComponent.RoomExitCount = build.RoomExits.Count;
         raidMapComponent.RetiredExitRooms = build.RetiredExitRooms;
