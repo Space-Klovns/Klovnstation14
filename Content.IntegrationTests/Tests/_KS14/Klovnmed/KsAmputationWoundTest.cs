@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Construction.Completions;
-using Content.Server._KS14.Klovnmed.SurgicalWounds;
 using Content.Shared._KS14.Klovnmed;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
@@ -21,8 +20,8 @@ namespace Content.IntegrationTests.Tests._KS14.Klovnmed;
 ///     The wound an amputation leaves.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsSurgicalWoundsSystem))]
-public sealed class KsSurgicalWoundsTest : GameTest
+[TestOf(typeof(TakeOrgan))]
+public sealed class KsAmputationWoundTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
@@ -30,10 +29,10 @@ public sealed class KsSurgicalWoundsTest : GameTest
     private static readonly ProtoId<OrganCategoryPrototype> Arm = "ArmLeft";
 
     /// <summary>
-    ///     Amputating leaves a wound, which goes when the arm is put back.
+    ///     Amputating leaves a wound, and putting the arm back is no way to heal it, nor what was hurt since.
     /// </summary>
     [Test]
-    public async Task PuttingAnAmputatedArmBackHealsTheWound()
+    public async Task PuttingAnAmputatedArmBackHealsNothing()
     {
         var testMap = await Pair.CreateTestMap();
         var body = EntityUid.Invalid;
@@ -73,9 +72,10 @@ public sealed class KsSurgicalWoundsTest : GameTest
             var bleedBefore = bloodstreamComponent.BleedAmount;
             Assert.That(bleedBefore, Is.GreaterThan(0f), "amputating should bleed");
 
+            var damageBefore = WoundDamage(body, amputation.Damage!);
             Assert.That(SEntMan.System<SharedContainerSystem>().Insert(arm, armContainer), "precondition: the arm goes back on");
-            Assert.That(WoundDamage(body, amputation.Damage!), Is.LessThan(0.01f), "the damage of the amputation should go once the arm is back");
-            Assert.That(bloodstreamComponent.BleedAmount, Is.LessThanOrEqualTo(MathF.Max(0f, bleedBefore - amputation.Bleed)), "and its bleeding");
+            Assert.That(WoundDamage(body, amputation.Damage!), Is.EqualTo(damageBefore), "putting the arm back should heal no damage");
+            Assert.That(bloodstreamComponent.BleedAmount, Is.EqualTo(bleedBefore), "nor stop the bleeding");
         });
     }
 

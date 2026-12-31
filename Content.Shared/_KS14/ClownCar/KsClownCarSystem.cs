@@ -172,7 +172,8 @@ public sealed partial class KsClownCarSystem : EntitySystem
 
     /// <summary>
     ///     Puts <paramref name="entrant"/> into <paramref name="car"/>'s container, making them its driver if
-    ///         <paramref name="canDrive"/> and it has none (and they are wearing enough clown attire to drive).
+    ///         <paramref name="canDrive"/> and it has none (and they are wearing enough clown attire to drive). Whoever
+    ///         they carry comes along as a passenger, if there is room.
     /// </summary>
     private bool InsertOccupant(Entity<KsClownCarComponent> car, EntityUid entrant, bool canDrive)
     {
@@ -182,8 +183,12 @@ public sealed partial class KsClownCarSystem : EntitySystem
 
         // Put down beside the car first: a carry that ends once its carrier is inside puts the carried into the same
         //      container, as nobody's occupant and with no way out.
-        if (TryComp<KsCarryingComponent>(entrant, out var carrying))
-            _firemanCarrySystem.StopCarrying(carrying.Carried);
+        EntityUid? carriedUid = null;
+        if (TryComp<KsCarryingComponent>(entrant, out var carryingComponent))
+        {
+            carriedUid = carryingComponent.Carried;
+            _firemanCarrySystem.StopCarrying(carriedUid.Value);
+        }
 
         var container = _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
         if (!_containerSystem.Insert(entrant, container))
@@ -210,6 +215,10 @@ public sealed partial class KsClownCarSystem : EntitySystem
 
         Dirty(car);
         UpdateEngineSound(car);
+
+        if (carriedUid != null)
+            ForceInsert(car, carriedUid.Value);
+
         return true;
     }
 
