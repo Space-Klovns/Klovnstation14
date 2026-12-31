@@ -247,6 +247,7 @@
     lightEnergy: 0.5
     lightRadius: 7
     lightSoftness: 1
+    PowerUse: 25
 
 - type: entity
   parent: LightTube
