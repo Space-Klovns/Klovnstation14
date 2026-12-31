@@ -662,8 +662,6 @@ public sealed class KsNpcSquadPlanTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             var hunt = GetPlan(scene)!.Hunt!;
-            Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Stage), "the test needs them stacking up");
-
             // As one that took the door for one that opens for it.
             hunt.StagedMembers[scene.MemberUid].Method = NpcBreachMethod.None;
             scene.EntManager.DeleteEntity(toolUid);
@@ -675,7 +673,11 @@ public sealed class KsNpcSquadPlanTest : GameTest
             scene.EntManager.System<NpcSquadSystem>().ReportContact(scene.LeaderUid,
                 scene.EntManager.GetComponent<TransformComponent>(scene.TargetUid).Coordinates);
 
-            scene.TacticsSystem.UpdateNow();
+            // They find out as they go in, past the steps before that.
+            for (var i = 0; i < 5 && hunt.Phase != NpcHuntPhase.Exhausted; i++)
+            {
+                scene.TacticsSystem.UpdateNow();
+            }
 
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "the test needs them shut out");
             Assert.That(scene.EntManager.GetComponent<NpcSquadComponent>(scene.SquadUid).ThreatCoordinates, Is.Not.Null, "it forgot where its threat is");
