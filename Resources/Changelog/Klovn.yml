@@ -4595,3 +4595,19 @@ Entries:
         light tubes use less.
   id: 377
   time: '2026-12-31T02:21:56.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: NPC squads stop hunting people they have lost interest in.
+    - type: Fix
+      message: >-
+        NPCs no longer stand still for good when something blocks their view of
+        a target in range.
+    - type: Tweak
+      message: >-
+        NPCs without access no longer pry open firelocks that are locked by
+        their warning lights.
+    - type: Tweak
+      message: NPCs only dive through enemy gunfire to get out of a fire or a blast.
+  id: 378
+  time: '2026-12-31T02:42:46.0000000+00:00'
