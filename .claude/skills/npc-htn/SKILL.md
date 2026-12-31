@@ -330,6 +330,10 @@ contact. Only the hunt's own timeout counts from `StartedAt`. Callouts pass on w
 (`NpcContactCalloutEvent.LastSeen`), and a listener keeps a sighting of its own that is as fresh. A hostile suspected in a
 locker beside where it vanished starts a hunt like a lost one. `KsNpcHuntTimingTest` covers all of this.
 
+A hunt also ends once nobody is after the hostile any more: a member turned on it for hitting it (aggro), that has worn off
+for all of them and for the spotter, and nobody has a reason of their own (`NpcHuntSystem.Interest.cs`). Only aggro counts,
+as a hostile can belong to no faction for other reasons, and hearing of it from a squadmate is no reason. `KsNpcHuntInterestTest`.
+
 ### Navmesh flags are per point, and door avoidance is per tile
 
 A tile's navmesh points each take the flags (Door, Access, Climb, Pushable) of only what covers that point

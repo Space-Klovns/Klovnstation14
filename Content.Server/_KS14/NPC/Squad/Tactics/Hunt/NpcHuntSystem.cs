@@ -9,6 +9,7 @@ using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
+using Content.Shared.NPC.Systems;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
@@ -38,6 +39,7 @@ public sealed partial class NpcHuntSystem : EntitySystem
     [Dependency] private NpcSquadPlanSystem _npcSquadPlanSystem = default!;
     [Dependency] private NpcSquadSightSystem _npcSquadSightSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
+    [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHuntComponent> _huntQuery = default!;
@@ -64,6 +66,15 @@ public sealed partial class NpcHuntSystem : EntitySystem
         // Over once one of them knows it is dead - not the moment it dies, out of sight, where none of them could know.
         if (hunt?.TargetUid is { } huntedUid && _npcSquadSightSystem.IsHuntedGone(group, huntedUid))
         {
+            EndHunt(group);
+            hunt = null;
+        }
+
+        // None of them has anything against it any more. Straight back to what they would be doing without a hunt, which may be
+        //      hunting somebody else.
+        if (hunt != null && HasLostInterest(group, hunt))
+        {
+            LetGo(group, hunt);
             EndHunt(group);
             hunt = null;
         }
@@ -138,8 +149,8 @@ public sealed partial class NpcHuntSystem : EntitySystem
         // Not in the middle of a blast, which has timeouts of its own: given up on there, a charge would be left on the wall,
         //      or the wire, with the squad waiting about beside it. The hunt starts over once it is through. Nor in the middle of
         //      softening the room, which is soon over, and would leave a grenade in someone's hand.
-        if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && group.Now - hunt.StartedAt >= group.Settings.HuntTimeout)
-            Exhaust(group, group.LeaderUid, hunt);
+        if (CanBeGivenUp(hunt) && group.Now - hunt.StartedAt >= group.Settings.HuntTimeout)
+            Exhaust(group, hunt);
 
         // A hostile whose guess has gone past the chase leash of whoever walks for the group is given up on, as at the end
         //      of a hunt: hold the area (from the edge of the leash, which they walk no further than), then stand down. Not a
@@ -148,7 +159,16 @@ public sealed partial class NpcHuntSystem : EntitySystem
         if (hunt.TargetUid != null &&
             hunt.Phase is NpcHuntPhase.Watch or NpcHuntPhase.Stage or NpcHuntPhase.Search &&
             !_npcHomeSystem.IsWithinChaseLeash(group.GetWalker(group.LeaderUid), hunt.PredictedCoordinates))
-            Exhaust(group, group.LeaderUid, hunt);
+            Exhaust(group, hunt);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="hunt"/> can be given up on as it stands: neither over already, nor in the middle of a blast or of
+    ///         softening the room.
+    /// </summary>
+    private static bool CanBeGivenUp(NpcHunt hunt)
+    {
+        return hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften);
     }
 
     /// <summary>
@@ -211,7 +231,7 @@ public sealed partial class NpcHuntSystem : EntitySystem
     {
         if (_npcHuntSearchSystem.UpdateSearch(group, hunt))
         {
-            Exhaust(group, group.LeaderUid, hunt);
+            Exhaust(group, hunt);
             return true;
         }
 
@@ -242,20 +262,27 @@ public sealed partial class NpcHuntSystem : EntitySystem
     ///     Gives up on the hostile: everyone forgets it, and the squad's threat is cleared so it stands down once the
     ///         members have held the area a little while.
     /// </summary>
-    private void Exhaust(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
+    private void Exhaust(NpcSquadGroup group, NpcHunt hunt)
     {
         SetPhase(hunt, NpcHuntPhase.Exhausted, group.Now);
+        LetGo(group, hunt);
+    }
 
+    /// <summary>
+    ///     Has everyone forget the hunted hostile, and clears the squad's threat.
+    /// </summary>
+    private void LetGo(NpcSquadGroup group, NpcHunt hunt)
+    {
         if (hunt.TargetUid is { } targetUid)
         {
-            foreach (var memberUid in group.Members)
+            foreach (var memberUid in group.GetEveryMember())
             {
                 _npcPerceptionSystem.ForgetContact(memberUid, targetUid);
             }
         }
 
-        if (leaderUid is { } leader)
-            _npcSquadSystem.ClearThreat(leader);
+        if (group.LeaderUid is { } leaderUid)
+            _npcSquadSystem.ClearThreat(leaderUid);
     }
 
     /// <param name="keepFightOrders">Whether to leave a push or a flank going: the fight goes on.</param>

@@ -25,7 +25,7 @@ public sealed partial class NpcHuntSystem
         if (TryStartBlast(group, hunt))
             return;
 
-        Exhaust(group, leaderUid, hunt);
+        Exhaust(group, hunt);
         hunt.ShutOut = true;
 
         var walkerUid = group.GetWalker(leaderUid);
