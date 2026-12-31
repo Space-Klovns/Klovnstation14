@@ -573,8 +573,8 @@ removes it or deletes either side cleans up the same way. Triggers:
   cancels a wriggle under way when they go down. `RequireCanInteract` is off because someone carried is knocked down;
   without `CanWriggle` that let crit people wriggle free.
 
-The client raises draw depth while carried (`KsFiremanCarryVisualsSystem`) and restores it on `KsCarryEndedEvent`.
-The depth to restore is kept on the carried entity, in the client-only `KsCarriedVisualsComponent`.
+While someone is carried, the client lays their draw depth against the carrier's (`KsFiremanCarryVisualsSystem` answers
+`KsGetDrawDepthEvent`). Nothing is stored to restore: on `KsCarryEndedEvent` `KsDrawDepthSystem` works the depth out again without it.
 
 ### Throw mode
 

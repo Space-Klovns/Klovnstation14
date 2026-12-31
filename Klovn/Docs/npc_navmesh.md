@@ -67,7 +67,7 @@ Requests go through `PathfindingSystem`'s existing time-sliced queue (`_pathRequ
 | `Content.Server/_KS14/NPC/HTN/PrimitiveTasks/Operators/TacticalPositionOperator.cs` | The single YAML-tunable `HTNOperator`: tries the marker query first, falls back to the dynamic algorithm. |
 | `Content.Server/NPC/Pathfinding/PathfindingSystem.cs` | Marked upstream edit: dispatches `TacticalPathRequest` in `Update()`'s switch. |
 | `Content.Server/NPC/Systems/NPCUtilitySystem.cs` | Marked upstream edit: `GetScore`/`GetAdjustedScore` changed `private -> internal` so the operator reuses the exact same curve-evaluation math instead of duplicating it. |
-| `Resources/Prototypes/_KsModule/NPCs/Operative/operative_hostile.yml`, `operative_retreat.yml`, `operative_advance.yml` | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
+| `gun.yml`, `retreat.yml`, `squad_plan.yml` and others in `Resources/Prototypes/_KsModule/NPCs/Operative/` (its README says which is which) | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
 | `Resources/Prototypes/_KsModule/Entities/Mobs/Operative/base.yml` | Per-mob blackboard tuning (`CampingTime`, `AdvanceTime`, `RetreatClaimDuration`, etc.) that sizes claim durations. |
 
 ## How `TacticalPositionOperator` works

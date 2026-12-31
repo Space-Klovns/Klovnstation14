@@ -1,6 +1,6 @@
 ---
 name: events
-description: How events are designed in this repo - event or call, ByRef events, Can/Get/Modify/Refresh/Attempt naming contracts and purity, combining handler results, ordering, relays (inventory, hands, status effects, organs), stale Refresh caches. Use when adding or raising an event, writing a handler, choosing a name for an event, or relaying an event to worn items, held items, status effects or organs.
+description: How events are designed in this repo - event or call, ByRef events, Can/Get/Modify/Refresh/Attempt naming contracts and purity, combining handler results, explicit handler order, repeating a client's checks on the server (drag and drop), relays (inventory, hands, status effects, organs), stale Refresh caches. Use when adding or raising an event, writing a handler, choosing a name for an event, handling a drag and drop or another client-raised event, or relaying an event to worn items, held items, status effects or organs.
 ---
 
 # events
@@ -14,6 +14,8 @@ A system that owns state raises; any system that cares subscribes. A new behavio
 - **Event or call**: call a system when the callee is known. Raise an event when subscribers the raiser doesn't know must be able to observe or change the outcome. Dependencies point one way: lower-level systems raise, features subscribe (`NpcSquadSystem` raises `NpcSquadMemberDownedEvent`, `NpcMeterOnSquadLossSystem` subscribes). When callers need the result, wrap the raise in a public method (`SharedFlashSystem.CanFlash` wraps `KsCanFlashEvent`).
 - **Raising**: new events are `[ByRefEvent] record struct`s raised with `ref` (no allocation); `class` events are older and by-value. `RaiseLocalEvent(uid, ref ev)` reaches that entity's components; `RaiseLocalEvent(ref ev)` broadcasts, for events with no owning entity (`ChemicalFireTileChangedEvent`); `broadcast: true` does both. One subscription per component and event pair (CLAUDE.md §6), so unrelated systems that need the same moment get a re-broadcast from the component's owner.
 - **Combining results**: several handlers write to the event in no set order, so writes must commute (`args.CanMove |= ...`, `args.Duration *= 2`, `ModifySpeed`). `Cancelled` only ever goes to `true`. Where order is inherent, declare it with `before:`/`after:` (`DisposalSignallerSystem` on `GetDisposalsNextDirectionEvent`).
+- **Declare the order whenever a later change could make it matter**, not only once it has gone wrong: it costs one attribute argument, and the wrong order has no error to show for it. The usual case is a handler that changes a value another handler of the same event reads (a power laser's shots dealt the wrong damage this way). Order in YAML or in the file sets nothing.
+- **Repeat the client's checks on the server.** What a client-raised event asks for has only been checked by that client. The system that acts on a drag and drop, a verb or a UI message checks range, access and state again itself, even where the client can't start it otherwise (`CanDropTargetEvent` decides what the client offers, and is no proof for `DragDropTargetEvent`).
 - **Relays**: a directed event stops at the entity's own components, and a missing relay fails silently, so test it.
 
 | To reach | The event needs | Handlers subscribe to |

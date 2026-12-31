@@ -20,7 +20,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | When the work touches | Read |
 | --- | --- |
 | **`[SubscribeLocalEvent]` subscriptions, or a new project** | **§4 *Subscriptions*** (not a skill): without the generator import, converted subscriptions silently stop firing |
-| Raising, handling, naming or relaying an event | `events` |
+| Raising, handling, naming or relaying an event; a drag and drop, or another event a client raises | `events` |
 | Adding or changing a component or its fields; networked state, hiding data or entities from some players, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
 | Any cvar; `stackalloc`, `unsafe`, `Span` return types, `Unsafe`/`MemoryMarshal`/`CollectionsMarshal`, or any `System.*` API you can't find used elsewhere in `Content.*` | `engine-traps` |
 | Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
@@ -317,7 +317,7 @@ A networked component goes to everyone who can see the entity, and a modified cl
 
 The system that owns state raises; others subscribe. Call directly when the callee is known; raise an event when unknown subscribers must observe or change the outcome. New events are `[ByRefEvent] record struct`s raised with `ref`, named `...Event`; handlers are `On<Name>` without the `Event` suffix (naming rules in §4).
 
-**Names are a contract.** `Can…`, `Get…`, `Modify…`, `Refresh…` are **pure**: handlers change only the event (no component writes, `Dirty`, popups, audio, damage or RNG). `…Attempt` is a real try and may have side effects. **To ask, raise a Can, never an Attempt.** Several handlers write in no set order, so writes must commute (`|=`, `*=`). `Refresh…` results are cached: call `Refresh…()` whenever a contribution changes. A directed event stops at the entity's own components, and a missing relay (worn, held, status effects, organs) fails silently: test it. Relay table, ordering, Modify vs notification: skill `events`.
+**Names are a contract.** `Can…`, `Get…`, `Modify…`, `Refresh…` are **pure**: handlers change only the event (no component writes, `Dirty`, popups, audio, damage or RNG). `…Attempt` is a real try and may have side effects. **To ask, raise a Can, never an Attempt.** Several handlers write in no set order (YAML order sets nothing), so writes must commute (`|=`, `*=`); where one handler reads what another changes, or might later, declare `before:`/`after:`. The server repeats every check a client made before raising an event. `Refresh…` results are cached: call `Refresh…()` whenever a contribution changes. A directed event stops at the entity's own components, and a missing relay (worn, held, status effects, organs) fails silently: test it. Relay table, ordering, Modify vs notification: skill `events`.
 
 ## 5. Build configurations, and what each one catches
 

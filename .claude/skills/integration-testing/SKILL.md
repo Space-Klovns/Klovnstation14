@@ -58,7 +58,10 @@ public sealed class KsSomethingTest : GameTest
 - **Advance time** with `await Pair.RunTicksSync(n)`, which ticks both sides and lets state reach the client. A
   client assertion straight after a server change, with no ticks between, reads stale state.
 - **A test map:** `var testMap = await Pair.CreateTestMap();`. Spawn on `testMap.MapId`, or on `testMap.Grid` for
-  anything that needs floor.
+  anything that needs floor. Deleted when the pair is recycled, as is what `SSpawn` and its variants made. **Nothing else is**: a test that
+  makes another map, or spawns off the test map by other means, deletes it itself or sets `Dirty = true`.
+- **An empty planet pauses itself** shortly after it is loaded (`KsPlanetSystem.Pausing.cs`), and `EntityQueryEnumerator`
+  then finds nothing on it. Turn off its `PauseWhenEmpty`, or put a player there.
 - **Read client state** with `client.WaitPost`, and use `AllEntityQueryEnumerator` unless you mean to skip paused
   entities (CONTRIBUTING §4). Client-only entities, such as stand-in lights or effects, exist only there.
 
@@ -110,6 +113,8 @@ local uid number, as in the `component-state` skill (*`[Access]` and ViewVariabl
 - `await OverrideCVar(Side.Server, KsCCVars.Something, true)` for a `SERVER | REPLICATED` cvar. It reaches the
   client after a tick.
 - A `CLIENT` cvar can only be set with `Side.Client`. Setting it on the server is silently ignored (CONTRIBUTING §6).
+- `OverrideCVar` runs ticks until the client has synced. Set cvars before the moment you measure from, not between setting
+  up a state and asserting on it.
 - Toggle the feature within the test and assert both ways. "Nothing happens while it's off" is half of the proof.
 - **A recycled pair turns changed defaults into explicit values.** Before reuse, the pool resets every cvar a test
   changed by calling `SetCVar` with the old value (the log reads `Resetting cvar <name> to <value>`). An explicit
@@ -220,6 +225,10 @@ A test that fails at random has a cause, in the game or in the test. Find it: re
 - **A gap between setting up and measuring.** A periodic pass (atmos, power, regeneration) can run in between. Do both in one
   tick.
 - **A value still settling**, such as power on a large grid that has just started. Wait until it stops changing.
+- **A random layout that happened to be far enough.** A generated map promises no distance: place the "far" thing yourself, and
+  on floor, or it isn't there to be found at all.
+- **The server's age.** Tests share servers, so `CurTime` is anything by the time yours starts. Measure from a time the test
+  took, and set the hour of a time-of-day test rather than waiting for it.
 - **Watching on after the point is proven.** What an NPC does next is its own business: stop at the thing you test.
 - **A wall-clock or allocation bound met once.** Take the quietest of several rounds; a real regression fails them all.
 
@@ -235,6 +244,13 @@ nobody looks again. Two ways to get there without carelessness:
   passed with the obstruction event unsubscribed, because the ordinary slice-crossing path put the faller on that map
   anyway. When a subsystem has two routes to the same outcome, name the one the test pins and test the other separately.
 - **The environment is more permissive than production**, as with PVS below.
+- **"It doesn't happen", with nothing to show that it could.** The mob may have been asleep, the map paused, or the periodic
+  update that does it not due yet. Add a control in the same test where it does happen, and wait at least as long as that
+  update's period.
+- **An NPC doing the right thing for another reason.** One with solo settings keeps its distance whatever its orders say,
+  so an order it never got looks obeyed: give it a squadmate, or assert on the order's own effect.
+- **Breaking a file the subject doesn't use.** Raid NPCs and station NPCs have HTN files of their own. Follow the prototype's
+  root task before deciding what to break.
 
 Fix the test in the same change as the bug; deleting it beats leaving it. The reverse happens too: in a batch, a failed
 `GameTest` can show as `Skipped` or `NotExecuted` with only `Test was dirty-disposed.` in the trx and console. Treat that
