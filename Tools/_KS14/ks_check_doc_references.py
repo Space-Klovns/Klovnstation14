@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that code names and paths cited in the agent docs still exist.
 
-Scans CONTRIBUTING.md and .claude/skills/*/SKILL.md for backticked names that
+Scans CONTRIBUTING.md, .claude/skills/*/SKILL.md and Klovn/Docs/*.md for backticked names that
 look like code (Ks-prefixed names, ...System/Component/Event/Test/Prototype
 types, Type.Member) and repository paths, and reports each one that no longer
 appears in the repository. A doc that names something renamed or deleted
@@ -16,10 +16,14 @@ import subprocess
 import sys
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
+# Briefs kept for their reasoning, which say themselves that the code has moved on.
+HISTORICAL_DOCS = {"fluidmos_plan.md"}
 DOCS = ["CONTRIBUTING.md"] + sorted(
     os.path.join(".claude/skills", d, "SKILL.md")
     for d in os.listdir(os.path.join(ROOT, ".claude/skills"))
-    if os.path.isfile(os.path.join(ROOT, ".claude/skills", d, "SKILL.md")))
+    if os.path.isfile(os.path.join(ROOT, ".claude/skills", d, "SKILL.md"))) + sorted(
+    os.path.join("Klovn/Docs", name) for name in os.listdir(os.path.join(ROOT, "Klovn/Docs"))
+    if name.endswith(".md") and name not in HISTORICAL_DOCS)
 
 # Placeholders and generic names used in examples, not claims about the code.
 IGNORED = {
@@ -103,14 +107,16 @@ def main():
                     elif IDENT.match(token) and token.split(".")[0] not in IGNORED:
                         references.append((doc, number, "name", token))
 
-    words = {part for _, _, kind, token in references if kind == "name" for part in token.split(".")}
+    names = {part for _, _, kind, token in references if kind == "name" for part in token.split(".")}
+    words = names | {name + "Component" for name in names}
     tracked = tracked_files()
     found = found_words(words, tracked)
     path_cache = {}
     missing = []
     for doc, number, kind, token in references:
         if kind == "name":
-            ok = all(part in found for part in token.split("."))
+            # A component may be cited by its YAML name.
+            ok = token + "Component" in found or all(part in found for part in token.split("."))
         else:
             if token not in path_cache:
                 path_cache[token] = path_exists(token, tracked)

@@ -81,6 +81,13 @@ if (!KsSegmentBounds.Touches(start, end, worldBounds.Enlarged(0.01f)))
 `ExamineSystemShared.InRangeUnOccluded`, `NpcLineOfSightSystem` and `KsLosSensorSystem` do this. The engine's
 `OccluderSystem.InRangeUnoccluded` doesn't, so use the examine one.
 
+## A shape's bounds are slightly bigger than the shape
+
+The engine puts a thin skin around polygons (`PhysicsConstants.PolygonRadius`), and `ComputeAABB` includes it. Two bodies
+placed exactly side by side therefore overlap by their bounds, and a size read from bounds is a little too large. Take
+`shape.Radius` off each side where the exact size matters (`NpcLineOfFireSystem.GetBackReach`), but not off a circle's, where it is the size
+itself.
+
 ## A tile's air: ask the grid, then the map
 
 `AtmosphereSystem.GetTileMixture(grid, map, tile, excite)` gives the grid's air on a tile it simulates, and on any other

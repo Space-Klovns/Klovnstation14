@@ -30,6 +30,7 @@ public sealed partial class DismembermentSystem : EntitySystem
     [Dependency] private ThrowingSystem _throwingSystem = default!;
     [Dependency] private OrganSearchSystem _organSearchSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     //[Dependency] private KsPopupSystem _ksPopupSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedChatSystem _chatSystem = default!;
@@ -97,7 +98,16 @@ public sealed partial class DismembermentSystem : EntitySystem
         var partTransform = Transform(partUid);
         _containerSystem.Remove(partUid, _containerSystem.GetContainer(partTransform.ParentUid, BodyHierarchySystem.ConstContainerId), force: true, destination: bodyEntity.Comp.Coordinates);
 
-        if (throwSpeed != 0f)
+        // What comes off someone in a locker stays in there with them. If there is no room, as in a mech, it falls out.
+        var staysInside = false;
+        if (_containerSystem.TryGetContainingContainer((bodyEntity.Owner, bodyEntity.Comp), out var bodyContainer))
+        {
+            staysInside = _containerSystem.Insert(partUid, bodyContainer);
+            if (!staysInside)
+                _transformSystem.AttachToGridOrMap(partUid, partTransform);
+        }
+
+        if (throwSpeed != 0f && !staysInside)
         {
             direction ??= (predictedRandom ?? KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(
                 (int)_gameTiming.CurTick.Value,

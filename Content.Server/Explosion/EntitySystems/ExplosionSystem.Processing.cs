@@ -20,7 +20,6 @@ using System.Numerics;
 using Content.Shared.Damage.Systems;
 using Robust.Shared.Prototypes;
 using TimedDespawnComponent = Robust.Shared.Spawners.TimedDespawnComponent;
-using Content.Shared.Body; // KS14 Addition
 
 namespace Content.Server.Explosion.EntitySystems;
 
@@ -464,14 +463,14 @@ public sealed partial class ExplosionSystem
                 if (!_damageableQuery.TryComp(entity, out var damageable))
                     continue;
 
-                // TODO EXPLOSIONS turn explosions into entities, and pass the the entity in as the damage origin.
-                _damageableSystem.TryChangeDamage((entity, damageable), damage, out var newDamage /* KS14: Added newDamage out */, ignoreResistances: true, ignoreGlobalModifiers: true);
+                var ksOldDamage = _damageableSystem.GetTotalDamage((entity, damageable)); // KS14: for dismemberment, below
 
-                // KS14 changes start
-                var bodyEntity = new Entity<BodyComponent?>(entity, null);
-                if (_dismembermentSystem.CanDismemberByDamage(bodyEntity, newDamage.GetTotal() - damage.GetTotal(), out var totalDoneDamage))
-                    HandleExplosionDamage(bodyEntity, throwForce, totalDoneDamage.Value, cause, epicenter.Position, xform);
-                // KS14 changes end
+                // TODO EXPLOSIONS turn explosions into entities, and pass the the entity in as the damage origin.
+                _damageableSystem.TryChangeDamage((entity, damageable), damage, ignoreResistances: true, ignoreGlobalModifiers: true);
+
+                // KS14 start: a big enough blast takes limbs off
+                KsTryDismember(entity, _damageableSystem.GetTotalDamage((entity, damageable)) - ksOldDamage, throwForce, cause, epicenter.Position);
+                // KS14 end
 
                 if (_actorQuery.HasComp(entity))
                 {
