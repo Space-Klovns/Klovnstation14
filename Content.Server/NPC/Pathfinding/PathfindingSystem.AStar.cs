@@ -15,7 +15,7 @@ public sealed partial class PathfindingSystem
             return PathResult.Path;
         }
 
-        if (request.Task.IsCanceled)
+        if (request.KsIsCancelled /* KS14: Task.IsCanceled, which is never true */)
         {
             return PathResult.NoPath;
         }

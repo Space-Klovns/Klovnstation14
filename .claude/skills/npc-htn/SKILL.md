@@ -103,7 +103,8 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
 
   `DiveOperator` uses it now:
   - it never dives across friendly fire;
-  - it avoids hostile fire when it can;
+  - it avoids hostile fire when it can, and never crosses it just to get out of a danger that isn't in
+    `WorthCrossingFire` (a flash, say);
   - when straight ahead is blocked by fire (not by a wall), it turns aside to whichever side lands nearer the
     destination.
 

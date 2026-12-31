@@ -535,7 +535,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         */
         var result = await KsGetPathOn(uid, steering, xform.Coordinates, ksDestination, targetDistance, flags, ksToken.Token); // KS14
 
-        // KS14 start: cancelling a request does not stop it. It may have been sent elsewhere while the path was worked out,
+        // KS14 start: a cancelled request still ends, as no path. It may have been sent elsewhere while the path was worked out,
         //      and this one is not to there; it may even be waiting for another by now
         if (steering.PathfindToken != ksToken)
             return;
