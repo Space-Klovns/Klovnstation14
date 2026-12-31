@@ -99,6 +99,13 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
 - type: entity
   parent: KsSquadPlanTestMob
+  id: KsSquadPlanTestMobFirelockPrier
+  components:
+  - type: NpcDoorUser
+    priesLockedFirelocks: true
+
+- type: entity
+  parent: KsSquadPlanTestMob
   id: KsSquadPlanTestMobPatient
   components:
   - type: NpcSquadMember
@@ -2522,20 +2529,25 @@ public sealed class KsNpcSquadPlanTest : GameTest
     }
 
     /// <summary>
-    ///     A firelock shut against vacuum or fire is not a way in, even for one with the tool to force it.
+    ///     A firelock shut against vacuum or fire is not a way in, even for one with the tool to force it, unless it is one that
+    ///         pries them.
     /// </summary>
-    [Test]
-    public async Task TestFirelockHoldingBackDangerIsLeftShut()
+    [TestCase(PlannerMob, false)]
+    [TestCase("KsSquadPlanTestMobFirelockPrier", true)]
+    public async Task TestFirelockHoldingBackDangerIsLeftShut(string mob, bool forced)
     {
-        var scene = await SetUp(glass: ArmouredGlass, door: "KsSquadPlanTestFirelock");
+        var scene = await SetUp(mob, glass: ArmouredGlass, door: "KsSquadPlanTestFirelock");
 
         await Pair.Server.WaitPost(() => GiveInHand(scene, scene.MemberUid, TestJawsOfLife));
         await Step(scene);
 
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(GetPlan(scene)?.State, Is.EqualTo(NpcSquadPlanState.Cooldown));
-            AssertNoOrders(scene);
+            Assert.That(GetPlan(scene)?.State, Is.EqualTo(forced ? NpcSquadPlanState.Running : NpcSquadPlanState.Cooldown),
+                forced ? "those that pry locked firelocks have a way in" : "there is no way in through a locked firelock");
+
+            if (!forced)
+                AssertNoOrders(scene);
         });
     }
 

@@ -684,7 +684,9 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   (`AccessReaderComponent.AccessListsOriginal`, what examining shows), emergency access, bolts, a weld, power. So a
   door whose access was changed behind the NPC's back fools it.
 - **Forcing** (`TryGetBreachTool`) uses the game's own checks: `BeforePryEvent` raised on the door for prying tools,
-  and the access breaker's charges and cooldown.
+  and the access breaker's charges and cooldown. The one thing the NPC refuses by itself is prying a powered firelock whose
+  lights show it is holding something back and that it has no access to: `NpcDoorUser.priesLockedFirelocks`, off by default,
+  lets it. Steering, `Breach` orders, hunts and squad plans all go by it; prying with claws does not.
 - **Being fooled** is noticed where it happens: steering's door handling (`NPCSteeringSystem.Obstacles.cs`) asks for
   the belief before `TryOpen`, and reports a failure on a door it believed `Openable` (`ReportRefused`). The door
   becomes a no-go in each squad member's own `NpcDoorUserComponent`, never on the squad.

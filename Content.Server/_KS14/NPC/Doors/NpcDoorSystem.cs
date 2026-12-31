@@ -40,7 +40,8 @@ namespace Content.Server._KS14.NPC.Doors;
 ///             powered - not by what the door would actually do. So a door whose access was changed after it was built
 ///             can fool it.</item>
 ///         <item><see cref="TryGetBreachTool"/>: whether it carries something that forces the door - a prying tool,
-///             or an access breaker - checked with the same rules the game uses.</item>
+///             or an access breaker - checked with the same rules the game uses, bar a
+///             firelock holding something back, which most will not pry (<see cref="PriesLockedFirelocks"/>).</item>
 ///         <item><see cref="ReportRefused"/>: a door that would not open for an NPC that believed it would. The door
 ///             becomes a no-go for it and for its squad, for a while, and it says so.</item>
 ///         <item><see cref="TryStartBreach"/>: forcing a door - tool out, used, and put back with the weapon back in
@@ -84,7 +85,7 @@ public sealed partial class NpcDoorSystem : EntitySystem
 
     /// <summary>
     ///     Whether <paramref name="doorUid"/> is a firelock shut against vacuum or fire: going through that is not the way to
-    ///         get at anyone.
+    ///         get at anyone, but for those that pry one open all the same (<see cref="PriesLockedFirelocks"/>).
     /// </summary>
     public bool HoldsBackDanger(EntityUid doorUid)
     {
