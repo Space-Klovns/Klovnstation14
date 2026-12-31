@@ -106,6 +106,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         base.Initialize();
 
         _ksIsLoose = KsIsOutOfTheWay; // KS14: see KsIsBeelineClear
+        _ksIsGoal = otherUid => otherUid == _ksBeelineGoalUid; // KS14: see KsHasLineToGoal
         Log.Level = LogLevel.Info;
 
         for (var i = 0; i < InterestDirections; i++)

@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Content.IntegrationTests.Fixtures;
@@ -132,6 +133,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
         var breaches = new int[mobs.Count];
         var lastBreaches = new NpcBreachingComponent?[mobs.Count];
         var crossed = new bool[mobs.Count];
+        var furthest = float.MinValue;
         var log = new StringBuilder();
 
         // Watching their hands for six seconds, and each for as long as it takes to get through.
@@ -171,6 +173,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
                     }
 
                     lastBreaches[i] = breachingComponent;
+                    furthest = MathF.Max(furthest, transformSystem.GetWorldPosition(mobs[i]).X);
                     crossed[i] |= transformSystem.GetWorldPosition(mobs[i]).X > 1f;
                 }
             });
@@ -180,6 +183,8 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(crossed, Is.All.EqualTo(!locked), $"both should get through an unlocked firelock, and neither through a locked one: {state}");
+            // One that never got to the firelock leaves it shut too.
+            Assert.That(furthest, Is.GreaterThan(-2f), $"one of them should walk up to the firelock: {state}");
             Assert.That(breaches, Is.All.Zero, $"an unlocked firelock needs no forcing, and a locked one is left shut: {state}");
             Assert.That(changes[0], Is.LessThanOrEqualTo(4), $"mob 0 swapped hands: {state}");
             Assert.That(changes[1], Is.LessThanOrEqualTo(4), $"mob 1 swapped hands: {state}");

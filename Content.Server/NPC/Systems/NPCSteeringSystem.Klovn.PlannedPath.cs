@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Pathfinding;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.Interaction;
 using Content.Shared.NPC;
 using Robust.Shared.Map;
 
@@ -116,9 +117,14 @@ public sealed partial class NPCSteeringSystem
         if (steering.KsArriveOnLineOfFire)
             return _npcLineOfFireSystem.HasLineOfFire(uid, steering.Coordinates, range);
 
-        var goalUid = steering.Coordinates.EntityId;
-        return _interaction.InRangeUnobstructed(uid, steering.Coordinates, range, predicate: otherUid => otherUid == goalUid);
+        _ksBeelineGoalUid = steering.Coordinates.EntityId;
+        return _interaction.InRangeUnobstructed(uid, steering.Coordinates, range, predicate: _ksIsGoal);
     }
+
+    /// <summary>
+    ///     Whether something is <see cref="_ksBeelineGoalUid"/>, for <see cref="KsHasLineToGoal"/>. Made once, not per call.
+    /// </summary>
+    private SharedInteractionSystem.Ignored _ksIsGoal = default!;
 
     /// <summary>
     ///     A path on towards where it is going. In range already, and only short of a line of sight or of fire
@@ -126,7 +132,8 @@ public sealed partial class NPCSteeringSystem
     ///         the tile it stood on, was done with at once and asked for again, and it stood there for good.
     /// </summary>
     /// <remarks>
-    ///     It stops wherever it gets its line, so up to something solid, which there is no path into, does as well. With no line
+    ///     It stops wherever it gets its line, so up to something solid, which there is no path into, does as well. Only then is a
+    ///         second search worth its cost: a goal it could stand on and has no path to has none to next to it either. With no line
     ///         from there either, the stuck check gives the move up.
     /// </remarks>
     private async Task<PathResultEvent> KsGetPathOn(EntityUid uid,
@@ -145,7 +152,8 @@ public sealed partial class NPCSteeringSystem
             !mayEndNextTo ||
             cancelToken.IsCancellationRequested ||
             TerminatingOrDeleted(uid) ||
-            TerminatingOrDeleted(destination.EntityId))
+            TerminatingOrDeleted(destination.EntityId) ||
+            _pathfindingSystem.KsCanStandAt(uid, destination, flags))
             return result;
 
         return await _pathfindingSystem.GetPathSafe(uid, start, destination, KsNextToRange, cancelToken, flags);

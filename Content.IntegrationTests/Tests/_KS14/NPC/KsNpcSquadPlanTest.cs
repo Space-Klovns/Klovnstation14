@@ -647,6 +647,42 @@ public sealed class KsNpcSquadPlanTest : GameTest
     }
 
     /// <summary>
+    ///     The door refuses whoever was to lead, and there is no other way in: the way in is given up, not the fight. The squad
+    ///         still knows where its threat is.
+    /// </summary>
+    [Test]
+    public async Task TestAPlanShutOutKeepsItsThreat()
+    {
+        var scene = await SetUp();
+        EntityUid toolUid = default;
+
+        await Pair.Server.WaitPost(() => toolUid = GiveInHand(scene, scene.MemberUid, TestJawsOfLife));
+        await Step(scene);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var hunt = GetPlan(scene)!.Hunt!;
+            Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Stage), "the test needs them stacking up");
+
+            // As one that took the door for one that opens for it.
+            hunt.StagedMembers[scene.MemberUid].Method = NpcBreachMethod.None;
+            scene.EntManager.DeleteEntity(toolUid);
+
+            var doorSystem = scene.EntManager.System<NpcDoorSystem>();
+            doorSystem.ReportRefused(scene.LeaderUid, scene.DoorUid);
+            doorSystem.ReportRefused(scene.MemberUid, scene.DoorUid);
+
+            scene.EntManager.System<NpcSquadSystem>().ReportContact(scene.LeaderUid,
+                scene.EntManager.GetComponent<TransformComponent>(scene.TargetUid).Coordinates);
+
+            scene.TacticsSystem.UpdateNow();
+
+            Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "the test needs them shut out");
+            Assert.That(scene.EntManager.GetComponent<NpcSquadComponent>(scene.SquadUid).ThreatCoordinates, Is.Not.Null, "it forgot where its threat is");
+        });
+    }
+
+    /// <summary>
     ///     The moment somebody has a shot the plan is over and combat has them back.
     /// </summary>
     [Test]

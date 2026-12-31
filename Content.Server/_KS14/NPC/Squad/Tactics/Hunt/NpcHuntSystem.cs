@@ -269,7 +269,7 @@ public sealed partial class NpcHuntSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Has everyone forget the hunted hostile, and clears the squad's threat.
+    ///     Has everyone forget the hunted hostile, and clears the squad's threat, unless the hunt is a plan's: the fight goes on.
     /// </summary>
     private void LetGo(NpcSquadGroup group, NpcHunt hunt)
     {
@@ -281,7 +281,7 @@ public sealed partial class NpcHuntSystem : EntitySystem
             }
         }
 
-        if (group.LeaderUid is { } leaderUid)
+        if (!hunt.AllowCharges && group.LeaderUid is { } leaderUid)
             _npcSquadSystem.ClearThreat(leaderUid);
     }
 
