@@ -4573,3 +4573,17 @@ Entries:
         up to 300 heat.
   id: 374
   time: '2026-12-30T14:01:53.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Strong explosions can now take your arms, hands, legs or feet off, as
+        they were meant to. Never your head.
+  id: 375
+  time: '2026-12-31T00:46:21.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: Operatives pick fuller magazines over emptier ones.
+  id: 376
+  time: '2026-12-31T01:35:01.0000000+00:00'

@@ -7,8 +7,8 @@ while it holds the perk. Field Commander defenders pick one per round; the frame
 | --- | --- |
 | `KsPerkPrototype` (`ksPerk`) | `Content.Shared/_KS14/Perks/KsPerkPrototype.cs` |
 | `KsPerkHolderComponent`, grant record, `KsPerkAddedEvent` / `KsPerkRemovedEvent` | `Content.Shared/_KS14/Perks/KsPerkHolderComponent.cs` |
-| `SharedKsPerkSystem` (give, take, ask whether held) | `Content.Shared/_KS14/Perks/SharedKsPerkSystem.cs` |
-| Picker: `KsPerkChoiceComponent`, `SharedKsPerkChoiceSystem`, `KsPerkChosenEvent` | `Content.Shared/_KS14/Perks/` |
+| `KsSharedPerkSystem` (give, take, ask whether held) | `Content.Shared/_KS14/Perks/KsSharedPerkSystem.cs` |
+| Picker: `KsPerkChoiceComponent`, `KsSharedPerkChoiceSystem`, `KsPerkChosenEvent` | `Content.Shared/_KS14/Perks/` |
 | Picker window and BUI | `Content.Client/_KS14/Perks/UI/` |
 | Field Commander storage, `ks_fcperk` | `Content.Server/_KS14/FieldCommander/*Perks.cs`, `KsFieldCommanderPerkCommand.cs` |
 | Perks, alerts, icons | `Resources/Prototypes/_KS14/Perks/perks.yml`, `Resources/Prototypes/_KS14/Alerts/perks.yml`, `Resources/Textures/_KS14/Interface/Perks/perks.rsi` |
@@ -35,7 +35,7 @@ while it holds the perk. Field Commander defenders pick one per round; the frame
   - KsSomeItem
 ```
 
-`SharedKsPerkSystem.TryAddPerk(body, perk)` records exactly what it added in `KsPerkHolderComponent.Grants`, and
+`KsSharedPerkSystem.TryAddPerk(body, perk)` records exactly what it added in `KsPerkHolderComponent.Grants`, and
 `RemovePerk` undoes only that:
 
 - **Components** the body already had are skipped and never removed.
@@ -141,7 +141,7 @@ hovering ones. A perk gives the component like any other:
 
 ## The picker
 
-`SharedKsPerkChoiceSystem.RequestChoice(body, options, source)` opens a radial picker on the body for its player. It has
+`KsSharedPerkChoiceSystem.RequestChoice(body, options, source)` opens a radial picker on the body for its player. It has
 no close button or click-away, `Close()` is refused while it waits, and the server opens it again if the interface
 closes anyway. The client's pick is checked against the options on the server. A valid one raises `KsPerkChosenEvent`
 (on the body and broadcast) with the `source`; whoever asked handles it, and if nobody does the perk is just given.

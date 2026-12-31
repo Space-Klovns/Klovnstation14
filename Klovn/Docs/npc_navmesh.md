@@ -67,8 +67,8 @@ Requests go through `PathfindingSystem`'s existing time-sliced queue (`_pathRequ
 | `Content.Server/_KS14/NPC/HTN/PrimitiveTasks/Operators/TacticalPositionOperator.cs` | The single YAML-tunable `HTNOperator`: tries the marker query first, falls back to the dynamic algorithm. |
 | `Content.Server/NPC/Pathfinding/PathfindingSystem.cs` | Marked upstream edit: dispatches `TacticalPathRequest` in `Update()`'s switch. |
 | `Content.Server/NPC/Systems/NPCUtilitySystem.cs` | Marked upstream edit: `GetScore`/`GetAdjustedScore` changed `private -> internal` so the operator reuses the exact same curve-evaluation math instead of duplicating it. |
-| `Resources/Prototypes/_KsModule/NPCs/Operative/operative_hostile.yml`, `operative_retreat.yml`, `operative_advance.yml` | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
-| `Resources/Prototypes/_KsModule/Entities/Mobs/Operative/base.yml` | Per-mob blackboard tuning (`CampingTime`, `AdvanceTime`, `RetreatClaimDuration`, etc.) that sizes claim durations. |
+| `Resources/Prototypes/_KsModule/NPCs/Operative/gun.yml`, `Resources/Prototypes/_KsModule/NPCs/Operative/retreat.yml`, `Resources/Prototypes/_KsModule/NPCs/Operative/squad_plan.yml` and others beside them | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
+| `Resources/Prototypes/_KsModule/Entities/Mobs/Operative/base.yml` | Per-mob blackboard tuning (such as `RetreatClaimDuration`) that sizes claim durations. |
 
 ## How `TacticalPositionOperator` works
 
@@ -122,8 +122,8 @@ same optimal tile to every NPC asking).
 - `GetClaimPenalty` linearly scans live claims on the same map, discouraging (not hard-excluding)
   candidates within a claim's clearance radius - bounded by how many NPCs are concurrently
   camping/retreating/advancing, not total NPC count.
-- TTL is derived per-call from the calling operator's own duration blackboard key (`CampingTime`,
-  `AdvanceTime`, or the retreat-specific `RetreatClaimDuration`) plus a small safety buffer, so the
+- TTL is derived per-call from the calling operator's own duration blackboard key (`claimDurationKey`,
+  such as `RetreatClaimDuration`) plus a small safety buffer, so the
   claim system itself stays behavior-agnostic.
 - Nothing sweeps expired claims: they are skipped when read. A plan's claim holds past its TTL for as long
   as the plan or its walk lasts: the TTL is only the safety net for a plan that never gets to end, as when the NPC's
