@@ -4611,3 +4611,21 @@ Entries:
       message: NPCs only dive through enemy gunfire to get out of a fire or a blast.
   id: 378
   time: '2026-12-31T02:42:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        The AI plays a Flood form whose player disconnected, until they are
+        back.
+    - type: Tweak
+      message: >-
+        Getting into a clown car while carrying someone takes them along as a
+        passenger.
+    - type: Tweak
+      message: Extra raid insertion points are no longer close to extraction points.
+    - type: Remove
+      message: >-
+        Reattaching a severed body part no longer heals the wound or stops the
+        bleeding.
+  id: 379
+  time: '2026-12-31T03:17:16.0000000+00:00'
