@@ -522,13 +522,17 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var flags = _pathfindingSystem.GetFlags(uid);
         var dangerVersion = _pathfindingSystem.TileDangerVersion; // KS14: see NoteDangerOnPath
 
+        // KS14: on past being in range, when that is not all it takes to arrive
+        /*
         var result = await _pathfindingSystem.GetPathSafe(
             uid,
             xform.Coordinates,
-            ksDestination, // KS14: steering.Coordinates -> ksDestination
+            steering.Coordinates,
             steering.Range,
             steering.PathfindToken.Token,
             flags);
+        */
+        var result = await KsGetPathOn(uid, steering, xform.Coordinates, ksDestination, targetDistance, flags, ksToken.Token); // KS14
 
         // KS14 start: cancelling a request does not stop it. It may have been sent elsewhere while the path was worked out,
         //      and this one is not to there; it may even be waiting for another by now

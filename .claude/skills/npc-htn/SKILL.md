@@ -312,6 +312,14 @@ coordinates are on does not count, so an anchored goal is not in its own way). O
 Climbing costs `PathfindingSystem.ClimbCost` on top of walking, so climbers walk round anything short; operatives have
 `NavClimb`. `KsNpcRailingTest` covers railings at every rotation.
 
+### Waiting for a line is not arriving
+
+A move with `ArriveOnLineOfSight` (`stopOnLineOfSight`) that is in range without its line is still moving: it asks for a path
+all the way there (`NPCSteeringSystem.KsGetPathOn`), or to next to something solid, and stops wherever it gets the line. A path
+to within range would end on its own tile, be done with at once and be asked for again. So being done with a path only counts
+as progress for the stuck check on a new tile (`KsHasLeftStuckTile`), and any such loop ends in `NoPath`.
+`KsNpcSteeringLineOfSightTest`.
+
 ### Steering allows for how slowly a mob turns
 
 A free path node is reached only from inside its tile. Weightless (no gravity on the grid, which includes every test grid
