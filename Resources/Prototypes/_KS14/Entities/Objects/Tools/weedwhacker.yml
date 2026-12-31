@@ -1,0 +1,56 @@
+- type: entity
+  name: weedwhacker
+  parent: BaseItem
+  id: KsWeedwhacker
+  description: A botanist's best friend; or a gigachad's.
+  suffix: KS14
+  components:
+  - type: Item
+    size: Large
+  - type: Sprite
+    sprite: _KS14/Objects/Tools/weedwhacker.rsi
+    state: icon
+  - type: MeleeWeapon
+    autoAttack: true
+    angle: 0
+    wideAnimationRotation: 225
+    soundHit:
+      path: "/Audio/Items/drill_hit.ogg"
+    attackRate: 10
+    damage:
+      types:
+        Slash: 1
+  - type: Wieldable
+  - type: IncreaseDamageOnWield
+    damage:
+      types:
+        Slash: 1 # 2
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/tools/rpd_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/tools/rpd_drop.ogg
+
+- type: entity
+  name: syndicate weedwhacker
+  parent: KsWeedwhacker
+  id: KsWeedwhackerSyndicate
+  description: A weedwhacker with the flexible plastic blade swapped for a sharp, fixed blade.
+  components:
+  - type: Item
+    sprite: _KS14/Objects/Tools/weedwhacker.rsi
+    heldPrefix: red
+  - type: Sprite
+    sprite: _KS14/Objects/Tools/weedwhacker.rsi
+    state: red
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 3
+  - type: Wieldable
+    wieldedInhandPrefix: red-wielded
+  - type: IncreaseDamageOnWield
+    damage:
+      types:
+        Slash: 5 # 8
