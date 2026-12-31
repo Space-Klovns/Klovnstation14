@@ -61,6 +61,7 @@ public abstract partial class SharedDisposalUnitSystem : EntitySystem
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedPowerStateSystem _powerState = default!;
 
     protected static TimeSpan ExitAttemptDelay = TimeSpan.FromSeconds(0.5);
 
@@ -549,23 +550,29 @@ public abstract partial class SharedDisposalUnitSystem : EntitySystem
         UpdateVisualState(uid, component);
         Dirty(uid, component, metadata);
 
-        if (state == DisposalsPressureState.Ready)
+        switch (state)
         {
-            component.NextPressurized = TimeSpan.Zero;
+            case DisposalsPressureState.Ready:
+                component.NextPressurized = TimeSpan.Zero;
+                _powerState.SetWorkingState(uid, false);
 
-            // Manually engaged
-            if (component.Engaged)
-            {
-                component.NextFlush = GameTiming.CurTime + component.ManualFlushTime;
-            }
-            else if (component.Container.ContainedEntities.Count > 0)
-            {
-                component.NextFlush = GameTiming.CurTime + component.AutomaticEngageTime;
-            }
-            else
-            {
-                component.NextFlush = null;
-            }
+                // Manually engaged
+                if (component.Engaged)
+                {
+                    component.NextFlush = GameTiming.CurTime + component.ManualFlushTime;
+                }
+                else if (component.Container.ContainedEntities.Count > 0)
+                {
+                    component.NextFlush = GameTiming.CurTime + component.AutomaticEngageTime;
+                }
+                else
+                {
+                    component.NextFlush = null;
+                }
+                break;
+            case DisposalsPressureState.Pressurizing:
+                _powerState.SetWorkingState(uid, true);
+                break;
         }
     }
 
