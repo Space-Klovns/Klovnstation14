@@ -1,6 +1,10 @@
+using System.Threading;
+using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Pathfinding;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.Interaction;
+using Content.Shared.NPC;
 using Robust.Shared.Map;
 
 namespace Content.Server.NPC.Systems;
@@ -24,6 +28,11 @@ public sealed partial class NPCSteeringSystem
     ///         it goes.
     /// </summary>
     public const float KsPlannedRangeMargin = 0.25f;
+
+    /// <summary>
+    ///     How near a path gets to something solid, a turret say, which it can go up to and not into.
+    /// </summary>
+    public const float KsNextToRange = 1.5f;
 
     /// <summary>
     ///     Has it walk <paramref name="path"/>, which was planned to get near enough to where it is going, wherever that
@@ -86,7 +95,8 @@ public sealed partial class NPCSteeringSystem
         if (steering.CurrentPath.Count != 1)
             return false;
 
-        if (steering.KsPlannedGoal != null)
+        // The same for one that waits for a line to its target: it may only be there from the middle.
+        if (steering.KsPlannedGoal != null || steering.ArriveOnLineOfSight)
             return distance > KsPlannedEndTolerance;
 
         // Too far to walk straight at the target, or with something in the way, it would ask for a path once done with this
@@ -96,5 +106,78 @@ public sealed partial class NPCSteeringSystem
             _ksPlanetWrap.TryDistance(node.Coordinates, steering.Coordinates, out var endDistance) &&
             endDistance <= steering.Range &&
             (targetDistance >= steering.RepathRange || !KsIsBeelineClear(uid, steering, targetDistance));
+    }
+
+    /// <summary>
+    ///     Whether it has the line it is moving for (<see cref="NPCSteeringComponent.ArriveOnLineOfSight"/>), of fire or of sight.
+    ///         What it is going to is not in the way of itself, solid as a turret may be.
+    /// </summary>
+    private bool KsHasLineToGoal(EntityUid uid, NPCSteeringComponent steering, float range)
+    {
+        if (steering.KsArriveOnLineOfFire)
+            return _npcLineOfFireSystem.HasLineOfFire(uid, steering.Coordinates, range);
+
+        _ksBeelineGoalUid = steering.Coordinates.EntityId;
+        return _interaction.InRangeUnobstructed(uid, steering.Coordinates, range, predicate: _ksIsGoal);
+    }
+
+    /// <summary>
+    ///     Whether something is <see cref="_ksBeelineGoalUid"/>, for <see cref="KsHasLineToGoal"/>. Made once, not per call.
+    /// </summary>
+    private SharedInteractionSystem.Ignored _ksIsGoal = default!;
+
+    /// <summary>
+    ///     A path on towards where it is going. In range already, and only short of a line of sight or of fire
+    ///         (<see cref="NPCSteeringComponent.ArriveOnLineOfSight"/>), that is all the way there: one to within range ended on
+    ///         the tile it stood on, was done with at once and asked for again, and it stood there for good.
+    /// </summary>
+    /// <remarks>
+    ///     It stops wherever it gets its line, so up to something solid, which there is no path into, does as well. Only then is a
+    ///         second search worth its cost: a goal it could stand on and has no path to has none to next to it either. With no line
+    ///         from there either, the stuck check gives the move up.
+    /// </remarks>
+    private async Task<PathResultEvent> KsGetPathOn(EntityUid uid,
+        NPCSteeringComponent steering,
+        EntityCoordinates start,
+        EntityCoordinates destination,
+        float targetDistance,
+        PathFlags flags,
+        CancellationToken cancelToken)
+    {
+        var range = steering.ArriveOnLineOfSight && targetDistance <= steering.Range ? 0f : steering.Range;
+        var mayEndNextTo = steering.ArriveOnLineOfSight && range < KsNextToRange;
+
+        var result = await _pathfindingSystem.GetPathSafe(uid, start, destination, range, cancelToken, flags);
+        if (result.Result != PathResult.NoPath ||
+            !mayEndNextTo ||
+            cancelToken.IsCancellationRequested ||
+            TerminatingOrDeleted(uid) ||
+            TerminatingOrDeleted(destination.EntityId) ||
+            _pathfindingSystem.KsCanStandAt(uid, destination, flags))
+            return result;
+
+        return await _pathfindingSystem.GetPathSafe(uid, start, destination, KsNextToRange, cancelToken, flags);
+    }
+
+    /// <summary>
+    ///     Whether it is on another tile than when it last counted as getting anywhere. Going from one end of its own tile to the
+    ///         other, as a path that ends where it began has it do, is not.
+    /// </summary>
+    private static bool KsHasLeftStuckTile(NPCSteeringComponent steering, EntityCoordinates ourCoordinates)
+    {
+        var lastCoordinates = steering.LastStuckCoordinates;
+
+        return lastCoordinates.EntityId != ourCoordinates.EntityId ||
+            lastCoordinates.Position.Floored() != ourCoordinates.Position.Floored();
+    }
+
+    /// <summary>
+    ///     Whether it has got nowhere for as long as the stuck check in <see cref="TrySeek"/> takes to give a move up.
+    /// </summary>
+    private bool KsIsStuckForGood(NPCSteeringComponent steering, float moveSpeed)
+    {
+        var maxStuckTime = MathF.Max(1f, NPCSteeringComponent.StuckDistance / moveSpeed * 1.2f);
+
+        return AntiStuck && (_timing.CurTime - steering.LastStuckTime).TotalSeconds > maxStuckTime * 3f;
     }
 }

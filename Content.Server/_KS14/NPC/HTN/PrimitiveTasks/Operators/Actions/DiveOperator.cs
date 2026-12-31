@@ -30,12 +30,14 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Actions;
 ///             the shooter to allow for, so the diver does. Nor across anyone else's if there is a way round. Straight at
 ///             the destination if that is clear; otherwise turned off it by each of <see cref="SideTurns"/> in turn, to
 ///             whichever side lands nearer the destination. With no way clear of hostile fire, the same again minding
-///             only friendly fire. Asked when planning, and again as it goes: someone may have opened fire since.
+///             only friendly fire, unless all it would escape is a danger not worth being shot for (it stands in one, and
+///             none of <see cref="WorthCrossingFire"/>). Asked when planning, and again as it goes: someone may have
+///             opened fire since.
 ///     </para>
 ///     <para>
 ///         Nor does it land on a tile posing a danger the owner avoids, or where there is no floor; it may pass over either.
 ///             With no such landing, kinds of danger it is already standing in no longer count, or it could never dive within
-///             a big blast; before that it would sooner cross hostile fire than stay in one. Ways are turned off as for
+///             a big blast; before that it would sooner cross hostile fire than stay in a fire or a blast. Ways are turned off as for
 ///             fire, and asked again as it goes: a grenade may have come to rest there since.
 ///     </para>
 /// </remarks>
@@ -72,6 +74,11 @@ public sealed partial class DiveOperator : KsBaseActionOperator
     /// </summary>
     [DataField] public List<Angle> SideTurns = new() { Angle.FromDegrees(30), Angle.FromDegrees(60) };
 
+    /// <summary>
+    ///     The kinds of danger worth crossing hostile fire to get out of, when there is no way clear of it.
+    /// </summary>
+    [DataField] public NpcTileDangerKind WorthCrossingFire = NpcTileDangerKind.Fire | NpcTileDangerKind.Blast;
+
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
     {
         if (!TryGetValidAction(blackboard, out var ownerUid, out _) ||
@@ -93,12 +100,13 @@ public sealed partial class DiveOperator : KsBaseActionOperator
         // Someone has opened fire across it, or its end has become dangerous, since it was planned: another way, if there is one.
         var ownerUid = blackboard.GetOwner();
         var landingRules = GetLandingRules(ownerUid);
+        var minimumClear = GetMinimumClear(ownerUid);
         var diveCoordinates = plannedCoordinates;
-        if (!IsStillClear(ownerUid, plannedCoordinates, landingRules) &&
+        if (!IsStillClear(ownerUid, plannedCoordinates, landingRules, minimumClear) &&
             !(blackboard.TryGetCoordinates(DestinationKey, EntityManager, out var destinationCoordinates) &&
               TryGetDivePoint(ownerUid, destinationCoordinates, out diveCoordinates)))
         {
-            if (!IsStillClear(ownerUid, plannedCoordinates, IgnoreUnderfoot(ownerUid, landingRules)))
+            if (!IsStillClear(ownerUid, plannedCoordinates, IgnoreUnderfoot(ownerUid, landingRules), minimumClear))
                 return HTNOperatorStatus.Failed;
 
             diveCoordinates = plannedCoordinates;
@@ -160,7 +168,7 @@ public sealed partial class DiveOperator : KsBaseActionOperator
             return false;
 
         var landingRules = GetLandingRules(ownerUid);
-        var search = new DiveSearch(ownerUid, ownerMapCoordinates, destinationMapCoordinates.Position, straight, distance, landingRules);
+        var search = new DiveSearch(ownerUid, ownerMapCoordinates, destinationMapCoordinates.Position, straight, distance, landingRules, GetMinimumClear(ownerUid));
 
         // Out of what it is standing in if it can be; failing that, no worse off.
         if (!TryFindDive(search, out var landing))
@@ -175,12 +183,12 @@ public sealed partial class DiveOperator : KsBaseActionOperator
     }
 
     /// <summary>
-    ///     A dive clear of all fire if it can be; failing that, clear of its friends' at least.
+    ///     A dive clear of all fire if it can be; failing that, of what it must be at least.
     /// </summary>
     private bool TryFindDive(in DiveSearch search, out MapCoordinates landing)
     {
         return TryFindDive(search, NpcFireSide.Any, out landing) ||
-            TryFindDive(search, NpcFireSide.Friendly, out landing);
+            search.MinimumClear != NpcFireSide.Any && TryFindDive(search, search.MinimumClear, out landing);
     }
 
     /// <summary>
@@ -256,21 +264,36 @@ public sealed partial class DiveOperator : KsBaseActionOperator
     /// </summary>
     private LandingRules IgnoreUnderfoot(EntityUid ownerUid, LandingRules rules)
     {
-        if (rules.Dangers == NpcTileDangerKind.None ||
-            !TryGetFloor(_transformSystem.GetMapCoordinates(ownerUid), out var gridUid, out var tile))
-            return rules;
+        return rules with { Dangers = rules.Dangers & ~GetDangersUnderfoot(ownerUid) };
+    }
 
-        return rules with { Dangers = rules.Dangers & ~_pathfindingSystem.GetDangersAt(_mapSystem.ToCoordinates(gridUid, tile)).Posed };
+    private NpcTileDangerKind GetDangersUnderfoot(EntityUid ownerUid)
+    {
+        return TryGetFloor(_transformSystem.GetMapCoordinates(ownerUid), out var gridUid, out var tile)
+            ? _pathfindingSystem.GetDangersAt(_mapSystem.ToCoordinates(gridUid, tile)).Posed
+            : NpcTileDangerKind.None;
     }
 
     /// <summary>
-    ///     Whether a dive already worked out is still clear of friendly fire, and still safe to land.
+    ///     Whose fire a dive must be clear of whatever happens: everyone's when all it gets <paramref name="ownerUid"/> out of
+    ///         is a danger milder than being shot, else only its friends'.
     /// </summary>
-    private bool IsStillClear(EntityUid ownerUid, EntityCoordinates diveCoordinates, LandingRules rules)
+    private NpcFireSide GetMinimumClear(EntityUid ownerUid)
+    {
+        var underfoot = GetDangersUnderfoot(ownerUid) & _pathfindingSystem.GetAvoidedDangers(ownerUid);
+        return underfoot == NpcTileDangerKind.None || (underfoot & WorthCrossingFire) != 0
+            ? NpcFireSide.Friendly
+            : NpcFireSide.Any;
+    }
+
+    /// <summary>
+    ///     Whether a dive already worked out is still clear of <paramref name="avoided"/>'s fire, and still safe to land.
+    /// </summary>
+    private bool IsStillClear(EntityUid ownerUid, EntityCoordinates diveCoordinates, LandingRules rules, NpcFireSide avoided)
     {
         var landing = _transformSystem.ToMapCoordinates(diveCoordinates);
         return IsSafeLanding(landing, rules) &&
-            !CrossesFire(ownerUid, _transformSystem.GetMapCoordinates(ownerUid), landing, NpcFireSide.Friendly);
+            !CrossesFire(ownerUid, _transformSystem.GetMapCoordinates(ownerUid), landing, avoided);
     }
 
     private bool IsSafeLanding(MapCoordinates landing, LandingRules rules)
@@ -309,7 +332,8 @@ public sealed partial class DiveOperator : KsBaseActionOperator
 
     /// <summary>
     ///     What stays the same for every way tried: <paramref name="Straight"/> is the way to the destination, and
-    ///         <paramref name="Distance"/> as far as the dive may go.
+    ///         <paramref name="Distance"/> as far as the dive may go. See <see cref="GetMinimumClear"/> for
+    ///         <paramref name="MinimumClear"/>.
     /// </summary>
     private readonly record struct DiveSearch(
         EntityUid OwnerUid,
@@ -317,5 +341,6 @@ public sealed partial class DiveOperator : KsBaseActionOperator
         Vector2 Destination,
         Vector2 Straight,
         float Distance,
-        LandingRules LandingRules);
+        LandingRules LandingRules,
+        NpcFireSide MinimumClear);
 }

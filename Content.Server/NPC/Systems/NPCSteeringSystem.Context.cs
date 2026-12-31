@@ -119,10 +119,8 @@ public sealed partial class NPCSteeringSystem
         if (!steering.ForceMove && steering.ArriveOnLineOfSight)
         {
             // TODO: use vision range
-            // KS14: or a clear shot
-            inLos = steering.KsArriveOnLineOfFire
-                ? _npcLineOfFireSystem.HasLineOfFire(uid, steering.Coordinates, 10f)
-                : _interaction.InRangeUnobstructed(uid, steering.Coordinates, 10f);
+            /* inLos = _interaction.InRangeUnobstructed(uid, steering.Coordinates, 10f); */
+            inLos = KsHasLineToGoal(uid, steering, 10f); // KS14: or a clear shot
 
             if (inLos)
             {
@@ -232,7 +230,7 @@ public sealed partial class NPCSteeringSystem
         {
             // What's our tolerance for arrival.
             // If it's a pathfinding node it might be different to the destination.
-            arrived = direction.Length() <= steering.Range;
+            arrived = inLos /* KS14: added, or one waiting for a line to its target never counted as stuck */ && direction.Length() <= steering.Range;
         }
         // If next node is a free tile then get within its bounds.
         // This is to avoid popping it too early
@@ -314,7 +312,18 @@ public sealed partial class NPCSteeringSystem
 
                 // Gonna resume now business as usual
                 direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position
-                ResetStuck(steering, ourCoordinates);
+                // KS14 start: a path that ends on the tile it began on gets it nowhere, and the check below never sees it, as it is
+                //      done with each one the moment it has it
+                if (KsHasLeftStuckTile(steering, ourCoordinates))
+                {
+                    ResetStuck(steering, ourCoordinates);
+                }
+                else if (KsIsStuckForGood(steering, moveSpeed))
+                {
+                    steering.Status = SteeringStatus.NoPath;
+                    return false;
+                }
+                // KS14 end
             }
             else
             {

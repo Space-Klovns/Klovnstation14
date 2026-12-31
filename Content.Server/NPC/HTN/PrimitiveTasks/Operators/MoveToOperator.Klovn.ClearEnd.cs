@@ -9,11 +9,6 @@ namespace Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 public sealed partial class MoveToOperator
 {
     /// <summary>
-    ///     How near a path gets to something solid, a turret say, which it can go up to and not into.
-    /// </summary>
-    private const float KsNextToRange = 1.5f;
-
-    /// <summary>
     ///     Whether there is nobody left to plan for, or nothing to walk to: either may be deleted while a path is worked out.
     /// </summary>
     private bool KsIsGone(EntityUid ownerUid, EntityCoordinates targetCoordinates)
@@ -23,11 +18,11 @@ public sealed partial class MoveToOperator
 
     /// <summary>
     ///     How near to ask for a path, to be within <paramref name="range"/> at the end of it. Not nearer than
-    ///         <see cref="KsNextToRange"/>, which there may be no way to be.
+    ///         <see cref="NPCSteeringSystem.KsNextToRange"/>, which there may be no way to be.
     /// </summary>
     private static float KsGetPathRange(float range)
     {
-        return range <= KsNextToRange ? range : MathF.Max(KsNextToRange, range - NPCSteeringSystem.KsPlannedRangeMargin);
+        return range <= NPCSteeringSystem.KsNextToRange ? range : MathF.Max(NPCSteeringSystem.KsNextToRange, range - NPCSteeringSystem.KsPlannedRangeMargin);
     }
 
     /// <summary>
@@ -65,7 +60,7 @@ public sealed partial class MoveToOperator
         var flags = _pathfind.GetFlags(blackboard);
 
         // With no path to within as far as next to it or further, there is none any nearer either.
-        if (path.Result != PathResult.Path && pathRange >= KsNextToRange)
+        if (path.Result != PathResult.Path && pathRange >= NPCSteeringSystem.KsNextToRange)
             return path;
 
         if (path.Result == PathResult.Path)
@@ -75,10 +70,10 @@ public sealed partial class MoveToOperator
                 return path;
         }
 
-        if (range < KsNextToRange)
+        if (range < NPCSteeringSystem.KsNextToRange)
             return path;
 
-        var nextToPath = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, KsNextToRange, cancelToken, flags);
+        var nextToPath = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, NPCSteeringSystem.KsNextToRange, cancelToken, flags);
         return nextToPath.Result == PathResult.Path && !KsIsGone(ownerUid, targetCoordinates) && KsEndsClear(ownerUid, nextToPath.Path, targetCoordinates, range)
             ? nextToPath
             : path;

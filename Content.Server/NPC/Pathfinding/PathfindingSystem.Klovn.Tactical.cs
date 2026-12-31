@@ -92,7 +92,7 @@ public sealed partial class PathfindingSystem
 
     private PathResult UpdateTacticalPath(TacticalPathRequest request)
     {
-        if (request.Task.IsCanceled)
+        if (request.KsIsCancelled)
         {
             return PathResult.NoPath;
         }

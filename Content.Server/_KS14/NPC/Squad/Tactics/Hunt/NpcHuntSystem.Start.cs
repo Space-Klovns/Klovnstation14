@@ -45,6 +45,9 @@ public sealed partial class NpcHuntSystem
         hunt = CreateHunt(group, targetUid, latest.LastKnownCoordinates, predictedCoordinates, lostAt: latest.LastSeen);
         hunt.SpotterUid = spotter;
 
+        // Noted now: by the next update it may have worn off already.
+        NoteAggro(group, hunt, targetUid);
+
         EnsureComp<NpcHuntComponent>(group.IssuerUid).Hunt = hunt;
         return true;
     }

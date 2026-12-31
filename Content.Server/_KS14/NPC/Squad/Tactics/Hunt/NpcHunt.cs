@@ -43,6 +43,12 @@ public sealed class NpcHunt
     /// </summary>
     public EntityUid? SpotterUid;
 
+    /// <summary>
+    ///     Those that have turned on the hostile over something it did (<see cref="Content.Shared.NPC.Systems.NpcFactionSystem.AggroEntity"/>)
+    ///         at any time in this hunt, for the hunt to end once that has worn off for all of them.
+    /// </summary>
+    public readonly HashSet<EntityUid> AggroedUids = new();
+
     public required TimeSpan StartedAt;
 
     /// <summary>

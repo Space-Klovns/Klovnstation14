@@ -11,6 +11,8 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Standing;
 using Content.Shared.Throwing;
+using Content.Shared.Weapons.Ranged;
+using Content.Shared.Weapons.Ranged.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -33,6 +35,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
     private const string Diver = "KsDiveLandingTestDiver";
     private const string DiveAction = "KsDiveLandingTestDiveAction";
     private const string Fire = "KsDiveLandingTestFire";
+    private const string MildDanger = "KsDiveLandingTestMildDanger";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -47,7 +50,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
     canCollide: false
     punishKnockdown: null
   - type: NpcAvoidsTileDanger
-    dangers: Fire
+    dangers: Fire, Blast, Flash
 
 - type: entity
   parent: BaseAction
@@ -63,6 +66,12 @@ public sealed class KsNpcDiveLandingTest : GameTest
   components:
   - type: NpcTileDanger
     dangers: Fire
+
+- type: entity
+  id: KsDiveLandingTestMildDanger
+  components:
+  - type: NpcTileDanger
+    dangers: Flash
 ";
 
     public enum Ahead
@@ -145,6 +154,57 @@ public sealed class KsNpcDiveLandingTest : GameTest
 
         await Server.WaitAssertion(() =>
             Assert.That(diveOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "it dived into the fire"));
+    }
+
+    /// <summary>
+    ///     With hostile fire across every way it could dive, it dives through it out of a fire, but not out of a danger milder
+    ///         than being shot. With nobody shooting, it dives out of either.
+    /// </summary>
+    [TestCase(Fire, true, true)]
+    [TestCase(MildDanger, true, false)]
+    [TestCase(MildDanger, false, true)]
+    [TestCase(null, true, true)]
+    public async Task TestDivesThroughHostileFireOnlyOutOfWorseDanger(string? underfoot, bool shotAcross, bool dives)
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+        var diveOperator = new DiveOperator { Id = DiveAction };
+        var blackboard = await SpawnDiver(entManager, gridUid, diveOperator);
+        EntityUid shooterUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            shooterUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 2, -5);
+            if (underfoot != null)
+                SpawnAt(entManager, underfoot, gridUid, 0, 0);
+        });
+
+        if (underfoot != null)
+            await WaitForDanger(entManager, gridUid, Vector2i.Zero, underfoot == Fire ? NpcTileDangerKind.Fire : NpcTileDangerKind.Flash);
+        else
+            await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var planned = PlanDive(diveOperator, blackboard);
+            Assert.That(planned, Is.Not.Null, "nobody is shooting yet");
+            blackboard.SetValue(diveOperator.Key, planned!.Value);
+
+            if (shotAcross)
+            {
+                // North, a little way in front of it: every way it could turn, it would land in this or go through it.
+                var ev = new GunShotEvent(shooterUid,
+                    new List<(EntityUid?, IShootable)>(),
+                    new EntityCoordinates(gridUid, new Vector2(2.2f, -4.5f)),
+                    new EntityCoordinates(gridUid, new Vector2(2.2f, 5f)));
+                entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            }
+
+            Assert.That(PlanDive(diveOperator, blackboard), dives ? Is.Not.Null : Is.Null, "planned with the shot fired");
+
+            // One already planned when it was fired.
+            var status = diveOperator.Update(blackboard, 0f);
+            Assert.That(status, Is.EqualTo(dives ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed), "planned before it");
+        });
     }
 
     /// <summary>
@@ -250,7 +310,12 @@ public sealed class KsNpcDiveLandingTest : GameTest
     /// <summary>
     ///     Dangers are only swept for so often.
     /// </summary>
-    private async Task WaitForFire(IEntityManager entManager, EntityUid gridUid, Vector2i tile)
+    private Task WaitForFire(IEntityManager entManager, EntityUid gridUid, Vector2i tile)
+    {
+        return WaitForDanger(entManager, gridUid, tile, NpcTileDangerKind.Fire);
+    }
+
+    private async Task WaitForDanger(IEntityManager entManager, EntityUid gridUid, Vector2i tile, NpcTileDangerKind danger)
     {
         var coordinates = new EntityCoordinates(gridUid, tile + new Vector2(0.5f, 0.5f));
 
@@ -258,7 +323,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
         {
             var burning = false;
             await Server.WaitPost(() =>
-                burning = (entManager.System<PathfindingSystem>().GetDangersAt(coordinates, sweep: true).Posed & NpcTileDangerKind.Fire) != 0);
+                burning = (entManager.System<PathfindingSystem>().GetDangersAt(coordinates, sweep: true).Posed & danger) != 0);
 
             if (burning)
                 return;
@@ -266,7 +331,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
             await Pair.RunTicksSync(1);
         }
 
-        Assert.Fail($"the fire at {tile} never became a danger");
+        Assert.Fail($"the {danger} at {tile} never became a danger");
     }
 
     private async Task<NPCBlackboard> SpawnDiver(IEntityManager entManager, EntityUid gridUid, DiveOperator diveOperator)

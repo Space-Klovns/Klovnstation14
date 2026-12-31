@@ -99,6 +99,13 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
 - type: entity
   parent: KsSquadPlanTestMob
+  id: KsSquadPlanTestMobFirelockPrier
+  components:
+  - type: NpcDoorUser
+    priesLockedFirelocks: true
+
+- type: entity
+  parent: KsSquadPlanTestMob
   id: KsSquadPlanTestMobPatient
   components:
   - type: NpcSquadMember
@@ -636,6 +643,44 @@ public sealed class KsNpcSquadPlanTest : GameTest
                 Assert.That(watch.Kind, Is.EqualTo(NpcOrderKind.Watch));
                 Assert.That(watch.OverCombat);
             });
+        });
+    }
+
+    /// <summary>
+    ///     The door refuses whoever was to lead, and there is no other way in: the way in is given up, not the fight. The squad
+    ///         still knows where its threat is.
+    /// </summary>
+    [Test]
+    public async Task TestAPlanShutOutKeepsItsThreat()
+    {
+        var scene = await SetUp();
+        EntityUid toolUid = default;
+
+        await Pair.Server.WaitPost(() => toolUid = GiveInHand(scene, scene.MemberUid, TestJawsOfLife));
+        await Step(scene);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var hunt = GetPlan(scene)!.Hunt!;
+            // As one that took the door for one that opens for it.
+            hunt.StagedMembers[scene.MemberUid].Method = NpcBreachMethod.None;
+            scene.EntManager.DeleteEntity(toolUid);
+
+            var doorSystem = scene.EntManager.System<NpcDoorSystem>();
+            doorSystem.ReportRefused(scene.LeaderUid, scene.DoorUid);
+            doorSystem.ReportRefused(scene.MemberUid, scene.DoorUid);
+
+            scene.EntManager.System<NpcSquadSystem>().ReportContact(scene.LeaderUid,
+                scene.EntManager.GetComponent<TransformComponent>(scene.TargetUid).Coordinates);
+
+            // They find out as they go in, past the steps before that.
+            for (var i = 0; i < 5 && hunt.Phase != NpcHuntPhase.Exhausted; i++)
+            {
+                scene.TacticsSystem.UpdateNow();
+            }
+
+            Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "the test needs them shut out");
+            Assert.That(scene.EntManager.GetComponent<NpcSquadComponent>(scene.SquadUid).ThreatCoordinates, Is.Not.Null, "it forgot where its threat is");
         });
     }
 
@@ -2522,20 +2567,25 @@ public sealed class KsNpcSquadPlanTest : GameTest
     }
 
     /// <summary>
-    ///     A firelock shut against vacuum or fire is not a way in, even for one with the tool to force it.
+    ///     A firelock shut against vacuum or fire is not a way in, even for one with the tool to force it, unless it is one that
+    ///         pries them.
     /// </summary>
-    [Test]
-    public async Task TestFirelockHoldingBackDangerIsLeftShut()
+    [TestCase(PlannerMob, false)]
+    [TestCase("KsSquadPlanTestMobFirelockPrier", true)]
+    public async Task TestFirelockHoldingBackDangerIsLeftShut(string mob, bool forced)
     {
-        var scene = await SetUp(glass: ArmouredGlass, door: "KsSquadPlanTestFirelock");
+        var scene = await SetUp(mob, glass: ArmouredGlass, door: "KsSquadPlanTestFirelock");
 
         await Pair.Server.WaitPost(() => GiveInHand(scene, scene.MemberUid, TestJawsOfLife));
         await Step(scene);
 
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(GetPlan(scene)?.State, Is.EqualTo(NpcSquadPlanState.Cooldown));
-            AssertNoOrders(scene);
+            Assert.That(GetPlan(scene)?.State, Is.EqualTo(forced ? NpcSquadPlanState.Running : NpcSquadPlanState.Cooldown),
+                forced ? "those that pry locked firelocks have a way in" : "there is no way in through a locked firelock");
+
+            if (!forced)
+                AssertNoOrders(scene);
         });
     }
 

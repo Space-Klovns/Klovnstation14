@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Numerics;
+using System.Threading;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Components;
@@ -15,7 +16,7 @@ using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
-///     What may happen to an NPC while steering's path for it is being worked out. Cancelling the request does not stop it.
+///     What may happen to an NPC while steering's path for it is being worked out. A cancelled request still ends, as no path.
 /// </summary>
 public sealed class KsNpcSteeringPathRequestTest : GameTest
 {
@@ -56,6 +57,48 @@ public sealed class KsNpcSteeringPathRequestTest : GameTest
 
             Assert.That(steeringComponent.CurrentPath.Count == 0, Is.EqualTo(sentElsewhere), "it should take the path to where it was going only if it still is");
         });
+    }
+
+    /// <summary>
+    ///     A search nobody wants any more ends without finding the path it would have.
+    /// </summary>
+    [TestCase(true, PathResult.NoPath)]
+    [TestCase(false, PathResult.Path)]
+    public async Task TestACancelledSearchIsNotCarriedOut(bool cancelled, PathResult expected)
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+        var min = new Vector2i(-10, -10);
+        var max = new Vector2i(10, 10);
+        EntityUid gridUid = default;
+
+        await server.WaitPost(() => gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner);
+        await WaitForNavmesh(Pair, gridUid, min, max);
+
+        using var tokenSource = new CancellationTokenSource();
+        Task<PathResultEvent> search = null!;
+        await server.WaitPost(() =>
+        {
+            var walkerUid = SpawnAt(entManager, "MobHuman", gridUid, -8, 0);
+            search = entManager.System<PathfindingSystem>().GetPath(walkerUid,
+                new EntityCoordinates(gridUid, new Vector2(-7.5f, 0.5f)),
+                new EntityCoordinates(gridUid, new Vector2(8.5f, 0.5f)),
+                0f,
+                tokenSource.Token);
+
+            if (cancelled)
+                tokenSource.Cancel();
+        });
+
+        for (var i = 0; i < 100 && !search.IsCompleted; i++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(search.IsCompletedSuccessfully, "the search never ended");
+        Assert.That((await search).Result, Is.EqualTo(expected));
     }
 
     /// <param name="action">Given the entity manager, the walker and its grid.</param>

@@ -6,6 +6,7 @@ using System.Text;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server.NPC;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared.DoAfter;
@@ -33,6 +34,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
 
     private const string Firelock = "KsDoorFirelockTestFirelock";
     private const string Walker = "KsDoorFirelockTestMobWalker";
+    private const string FirelockPrier = "KsDoorFirelockTestMobFirelockPrier";
     private const string CounterWindoor = "Windoor";
     private const string CounterTable = "TableReinforced";
 
@@ -58,6 +60,13 @@ public sealed class KsNpcDoorFirelockTest : GameTest
   - type: NpcDoorUser
     breachWhenBlocked: true
     maxDetourExtraDistance: 0
+
+- type: entity
+  parent: KsDoorFirelockTestMobWalker
+  id: KsDoorFirelockTestMobFirelockPrier
+  components:
+  - type: NpcDoorUser
+    priesLockedFirelocks: true
 ";
 
     private sealed class Scene
@@ -85,7 +94,8 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         Angle airlockRotation = default,
         string? table = null,
         bool tableFirst = true,
-        bool firelockPowered = true)
+        bool firelockPowered = true,
+        string walker = FirelockPrier)
     {
         var server = Pair.Server;
         var scene = new Scene { EntManager = server.ResolveDependency<IEntityManager>() };
@@ -116,7 +126,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
             //      would put the staged value right: without its airtight body, it leaves the firelock alone.
             entManager.RemoveComponent<Content.Server.Atmos.Components.AirtightComponent>(scene.FirelockUid);
 
-            SpawnWalker(scene);
+            SpawnWalker(scene, walker);
         });
 
         await Pair.RunTicksSync(120);
@@ -160,11 +170,11 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     /// <summary>
     ///     The walker, holding a pistol, with jaws of life on its belt.
     /// </summary>
-    private static void SpawnWalker(Scene scene)
+    private static void SpawnWalker(Scene scene, string walker)
     {
         var entManager = scene.EntManager;
 
-        scene.WalkerUid = SpawnAt(entManager, Walker, scene.GridUid, 0, 0);
+        scene.WalkerUid = SpawnAt(entManager, walker, scene.GridUid, 0, 0);
 
         var handsSystem = entManager.System<SharedHandsSystem>();
         handsSystem.AddHand(scene.WalkerUid, "right", HandLocation.Right);
@@ -266,6 +276,86 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         }
 
         Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X, Is.GreaterThan(3f), "it should have got through");
+    }
+
+    /// <summary>
+    ///     A locked firelock is left shut by one that is not set to pry them, jaws of life or not: it does not so much as take them
+    ///         out, and its move ends rather than go on at the door for good.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestLockedFirelockIsLeftShut(bool airlockFirst)
+    {
+        var scene = await SetUp(lockedFirelock: true, airlockFirst, walker: Walker);
+        var entManager = scene.EntManager;
+        await SendWalker(scene);
+
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var (handChanges, breachStarts, log) = await Watch(scene, 10 * tickRate);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(breachStarts, Is.Zero, $"it should not force a firelock its lights warn it off: {log}");
+            Assert.That(handChanges, Is.Zero, $"nor take anything out for it: {log}");
+            Assert.That(entManager.GetComponent<DoorComponent>(scene.FirelockUid).State, Is.EqualTo(DoorState.Closed), "the firelock should still be shut");
+            Assert.That(entManager.GetComponent<NPCSteeringComponent>(scene.WalkerUid).Status, Is.EqualTo(SteeringStatus.NoPath), "it should have given the move up");
+        });
+    }
+
+    /// <summary>
+    ///     With another way, much longer than walking through the firelock is, one that leaves locked firelocks shut takes it,
+    ///         and one that pries them and goes on no detours does not.
+    /// </summary>
+    [Test]
+    public async Task TestPathsGoRoundALockedFirelockForThoseThatLeaveItShut([Values] bool pries)
+    {
+        var scene = await SetUp(lockedFirelock: true, airlockFirst: true, walker: pries ? FirelockPrier : Walker);
+        var entManager = scene.EntManager;
+        await Pair.Server.WaitPost(() => OpenALongWayRound(scene));
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var breachStarts = 0;
+
+        // Sent again whenever it gives up, as a plan would.
+        for (var i = 0; i < 90 && transformSystem.GetWorldPosition(scene.WalkerUid).X <= 3f; i++)
+        {
+            if (!entManager.TryGetComponent<NPCSteeringComponent>(scene.WalkerUid, out var steeringComponent) || steeringComponent.Status == SteeringStatus.NoPath)
+            {
+                await Pair.Server.WaitPost(() => entManager.System<NPCSteeringSystem>().Unregister(scene.WalkerUid));
+                await SendWalker(scene);
+            }
+
+            breachStarts += (await Watch(scene, tickRate)).BreachStarts;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X, Is.GreaterThan(3f), "it should have got to the other side");
+            Assert.That(breachStarts > 0, Is.EqualTo(pries), "only one that pries locked firelocks goes through it");
+        });
+    }
+
+    /// <summary>
+    ///     Opens the top end of the wall, with a wall along the way there to go to the far end of first, and another beyond it.
+    /// </summary>
+    private static void OpenALongWayRound(Scene scene)
+    {
+        var entManager = scene.EntManager;
+        var topOfWall = new EntityCoordinates(scene.GridUid, new Vector2(2.5f, 6.5f));
+
+        foreach (var uid in entManager.System<EntityLookupSystem>().GetEntitiesInRange(topOfWall, 0.1f))
+        {
+            if (uid != scene.GridUid)
+                entManager.DeleteEntity(uid);
+        }
+
+        for (var x = -5; x <= 5; x++)
+        {
+            if (x != 2)
+                SpawnAt(entManager, TestWall, scene.GridUid, x, 3);
+        }
     }
 
     /// <summary>

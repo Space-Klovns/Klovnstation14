@@ -24,6 +24,15 @@ public sealed partial class NpcDoorUserComponent : Component
     public bool BreachWhenBlocked = DefaultBreachWhenBlocked;
 
     /// <summary>
+    ///     Whether it pries open a powered firelock that its warning lights show to be holding back vacuum or fire, and that it has
+    ///         no access to open. Off, that firelock is as good as a wall to it, whatever it carries: it goes round, or gives up.
+    ///         On, it is a door like any other it can force. Only for prying with a tool: a creature that pries with its own claws
+    ///         takes no notice of the lights.
+    /// </summary>
+    [DataField]
+    public bool PriesLockedFirelocks;
+
+    /// <summary>
     ///     How long a door stays a no-go once found to be one.
     /// </summary>
     [DataField]

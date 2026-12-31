@@ -71,6 +71,25 @@ public sealed partial class PathfindingSystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="entity"/> could step onto the tile at <paramref name="coordinates"/>, from wherever that is
+    ///         reached: false for something solid, a turret say, for a door it knows not to open for it, and off the navmesh.
+    /// </summary>
+    public bool KsCanStandAt(EntityUid entity, EntityCoordinates coordinates, PathFlags flags)
+    {
+        if (GetPoly(coordinates) is not { } poly)
+            return false;
+
+        if (GetAvoidedTiles(entity) is { } avoidedTiles && IsAvoided(avoidedTiles, poly))
+            return false;
+
+        var (layer, mask) = _fixturesQuery.TryComp(entity, out var fixturesComponent)
+            ? _physics.GetHardCollision(entity, fixturesComponent)
+            : (0, 0);
+
+        return GetTileModifier(flags, layer, mask, poly) > 0f;
+    }
+
+    /// <summary>
     ///     Whether <paramref name="poly"/> lies on one of <paramref name="avoidedTiles"/>. Read on the worker threads.
     /// </summary>
     private static bool IsAvoided(HashSet<(EntityUid Grid, Vector2i Tile)> avoidedTiles, PathPoly poly)

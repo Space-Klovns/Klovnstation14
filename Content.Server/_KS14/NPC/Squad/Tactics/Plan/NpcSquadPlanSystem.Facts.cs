@@ -203,7 +203,7 @@ public sealed partial class NpcSquadPlanSystem
     {
         var facts = NpcSquadFact.None;
 
-        foreach (var staging in hunt.StagedMembers.Values)
+        foreach (var (memberUid, staging) in hunt.StagedMembers)
         {
             facts |= NpcSquadFact.HasWayIn;
 
@@ -212,8 +212,8 @@ public sealed partial class NpcSquadPlanSystem
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
 
-            // Not a way in at all, however it would be opened.
-            if (entrance.DoorUid is { } doorUid && _npcDoorSystem.HoldsBackDanger(doorUid))
+            // Not a way in at all, however it would be opened, but for one that pries such a door open.
+            if (entrance.DoorUid is { } doorUid && _npcDoorSystem.HoldsBackDanger(doorUid) && !_npcDoorSystem.PriesLockedFirelocks(memberUid))
                 continue;
 
             var standingDoor = false;

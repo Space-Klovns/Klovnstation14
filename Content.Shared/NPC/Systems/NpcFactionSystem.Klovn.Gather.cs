@@ -155,6 +155,15 @@ public sealed partial class NpcFactionSystem
             !AnyIn(otherComponent.Factions, entity.Comp1.FriendlyFactions);
     }
 
+    /// <summary>
+    ///     Whether <paramref name="entity"/> has it in for <paramref name="otherUid"/> in particular, whatever their factions make
+    ///         of each other (<see cref="AggroEntity"/>): retaliation, say. Unlike a faction's quarrels, that wears off.
+    /// </summary>
+    public bool HasAggroOn(Entity<FactionExceptionComponent?> entity, EntityUid otherUid)
+    {
+        return _exceptionQuery.Resolve(ref entity, logMissing: false) && entity.Comp!.Hostiles.Contains(otherUid);
+    }
+
     private static bool AnyIn<T>(HashSet<T> items, HashSet<T> set)
     {
         foreach (var item in items)

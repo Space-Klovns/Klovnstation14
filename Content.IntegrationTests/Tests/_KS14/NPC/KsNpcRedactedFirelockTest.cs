@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Content.IntegrationTests.Fixtures;
@@ -22,8 +23,8 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
 ///     Live, real Redacted through the real HTN: an airlock and a firelock on one tile between them and a noise they go to
-///         look at. They get through it, and do not swap their rifle
-///         and the jaws of life every tick at the firelock.
+///         look at. They get through it, unless the firelock is holding something back: that they leave shut. They do not swap
+///         their rifle and the jaws of life at it either way.
 /// </summary>
 public sealed class KsNpcRedactedFirelockTest : GameTest
 {
@@ -79,7 +80,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
             entManager.GetComponent<FirelockComponent>(firelockUid).Pressure = locked;
             entManager.RemoveComponent<Content.Server.Atmos.Components.AirtightComponent>(firelockUid);
 
-            // Their access must not override a locked firelock: it has to be forced.
+            // Their access must not override a locked firelock.
             if (locked)
             {
                 var reader = entManager.GetComponent<Content.Shared.Access.Components.AccessReaderComponent>(firelockUid);
@@ -132,6 +133,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
         var breaches = new int[mobs.Count];
         var lastBreaches = new NpcBreachingComponent?[mobs.Count];
         var crossed = new bool[mobs.Count];
+        var furthest = float.MinValue;
         var log = new StringBuilder();
 
         // Watching their hands for six seconds, and each for as long as it takes to get through.
@@ -171,6 +173,7 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
                     }
 
                     lastBreaches[i] = breachingComponent;
+                    furthest = MathF.Max(furthest, transformSystem.GetWorldPosition(mobs[i]).X);
                     crossed[i] |= transformSystem.GetWorldPosition(mobs[i]).X > 1f;
                 }
             });
@@ -179,10 +182,10 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
         var state = $"{log} firelock {entManager.GetComponent<DoorComponent>(firelockUid).State} x {transformSystem.GetWorldPosition(mobs[0]).X} {transformSystem.GetWorldPosition(mobs[1]).X}";
         Assert.Multiple(() =>
         {
-            // One that never got to the firelock, or never did anything about it, swaps nothing either.
-            Assert.That(crossed, Is.All.True, $"both should get through the firelock: {state}");
-            Assert.That(breaches[0] + breaches[1], locked ? Is.Positive : Is.Zero, $"a locked firelock has to be forced, and an unlocked one does not: {state}");
-            Assert.That(breaches, Is.All.LessThanOrEqualTo(2), $"nor is it forced over and over: {state}");
+            Assert.That(crossed, Is.All.EqualTo(!locked), $"both should get through an unlocked firelock, and neither through a locked one: {state}");
+            // One that never got to the firelock leaves it shut too.
+            Assert.That(furthest, Is.GreaterThan(-2f), $"one of them should walk up to the firelock: {state}");
+            Assert.That(breaches, Is.All.Zero, $"an unlocked firelock needs no forcing, and a locked one is left shut: {state}");
             Assert.That(changes[0], Is.LessThanOrEqualTo(4), $"mob 0 swapped hands: {state}");
             Assert.That(changes[1], Is.LessThanOrEqualTo(4), $"mob 1 swapped hands: {state}");
         });

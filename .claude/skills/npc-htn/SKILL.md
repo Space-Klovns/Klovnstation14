@@ -103,7 +103,8 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
 
   `DiveOperator` uses it now:
   - it never dives across friendly fire;
-  - it avoids hostile fire when it can;
+  - it avoids hostile fire when it can, and never crosses it just to get out of a danger that isn't in
+    `WorthCrossingFire` (a flash, say);
   - when straight ahead is blocked by fire (not by a wall), it turns aside to whichever side lands nearer the
     destination.
 
@@ -312,6 +313,14 @@ coordinates are on does not count, so an anchored goal is not in its own way). O
 Climbing costs `PathfindingSystem.ClimbCost` on top of walking, so climbers walk round anything short; operatives have
 `NavClimb`. `KsNpcRailingTest` covers railings at every rotation.
 
+### Waiting for a line is not arriving
+
+A move with `ArriveOnLineOfSight` (`stopOnLineOfSight`) that is in range without its line is still moving: it asks for a path
+all the way there (`NPCSteeringSystem.KsGetPathOn`), or to next to something solid, and stops wherever it gets the line. A path
+to within range would end on its own tile, be done with at once and be asked for again. So being done with a path only counts
+as progress for the stuck check on a new tile (`KsHasLeftStuckTile`), and any such loop ends in `NoPath`.
+`KsNpcSteeringLineOfSightTest`.
+
 ### Steering allows for how slowly a mob turns
 
 A free path node is reached only from inside its tile. Weightless (no gravity on the grid, which includes every test grid
@@ -329,6 +338,10 @@ and the guess at where it went (`PredictedCoordinates`) is worked out again ever
 contact. Only the hunt's own timeout counts from `StartedAt`. Callouts pass on when the caller saw it
 (`NpcContactCalloutEvent.LastSeen`), and a listener keeps a sighting of its own that is as fresh. A hostile suspected in a
 locker beside where it vanished starts a hunt like a lost one. `KsNpcHuntTimingTest` covers all of this.
+
+A hunt also ends once nobody is after the hostile any more: a member turned on it for hitting it (aggro), that has worn off
+for all of them and for the spotter, and nobody has a reason of their own (`NpcHuntSystem.Interest.cs`). Only aggro counts,
+as a hostile can belong to no faction for other reasons, and hearing of it from a squadmate is no reason. `KsNpcHuntInterestTest`.
 
 ### Navmesh flags are per point, and door avoidance is per tile
 
@@ -672,7 +685,9 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   (`AccessReaderComponent.AccessListsOriginal`, what examining shows), emergency access, bolts, a weld, power. So a
   door whose access was changed behind the NPC's back fools it.
 - **Forcing** (`TryGetBreachTool`) uses the game's own checks: `BeforePryEvent` raised on the door for prying tools,
-  and the access breaker's charges and cooldown.
+  and the access breaker's charges and cooldown. The one thing the NPC refuses by itself is prying a powered firelock whose
+  lights show it is holding something back and that it has no access to: `NpcDoorUser.priesLockedFirelocks`, off by default,
+  lets it. Steering, `Breach` orders, hunts and squad plans all go by it; prying with claws does not.
 - **Being fooled** is noticed where it happens: steering's door handling (`NPCSteeringSystem.Obstacles.cs`) asks for
   the belief before `TryOpen`, and reports a failure on a door it believed `Openable` (`ReportRefused`). The door
   becomes a no-go in each squad member's own `NpcDoorUserComponent`, never on the squad.
