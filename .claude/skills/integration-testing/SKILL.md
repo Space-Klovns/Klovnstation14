@@ -58,10 +58,11 @@ public sealed class KsSomethingTest : GameTest
 - **Advance time** with `await Pair.RunTicksSync(n)`, which ticks both sides and lets state reach the client. A
   client assertion straight after a server change, with no ticks between, reads stale state.
 - **A test map:** `var testMap = await Pair.CreateTestMap();`. Spawn on `testMap.MapId`, or on `testMap.Grid` for
-  anything that needs floor. Deleted when the pair is recycled, as is what `SSpawn` and its variants made. **Nothing else is**: a test that
-  makes another map, or spawns off the test map by other means, deletes it itself or sets `Dirty = true`.
-- **An empty planet pauses itself** shortly after it is loaded (`KsPlanetSystem.Pausing.cs`), and `EntityQueryEnumerator`
-  then finds nothing on it. Turn off its `PauseWhenEmpty`, or put a player there.
+  anything that needs floor. Deleted when the pair is recycled, as is what `SSpawn` and its variants made. **Nothing else is**: not a
+  `LoadTestMap` map, nor the first of two `CreateTestMap` maps. A test that makes those, or spawns off the test map by
+  other means, deletes them itself or sets `Dirty = true`.
+- **An empty planet pauses itself**, usually as soon as it is made (`KsPlanetSystem.Pausing.cs`), and `EntityQueryEnumerator`
+  then finds nothing on it. Pass `pauseWhenEmpty: false` to `CreatePlanet` or `MakePlanet` (setting it later unpauses nothing), or put a player there.
 - **Read client state** with `client.WaitPost`, and use `AllEntityQueryEnumerator` unless you mean to skip paused
   entities (CONTRIBUTING §4). Client-only entities, such as stand-in lights or effects, exist only there.
 
@@ -110,10 +111,10 @@ local uid number, as in the `component-state` skill (*`[Access]` and ViewVariabl
 
 ### CVars
 
-- `await OverrideCVar(Side.Server, KsCCVars.Something, true)` for a `SERVER | REPLICATED` cvar. It reaches the
-  client after a tick.
+- `await OverrideCVar(Side.Server, KsCCVars.Something, true)` for a `SERVER | REPLICATED` cvar. The call
+  returns once the client has it.
 - A `CLIENT` cvar can only be set with `Side.Client`. Setting it on the server is silently ignored (CONTRIBUTING §6).
-- `OverrideCVar` runs ticks until the client has synced. Set cvars before the moment you measure from, not between setting
+- That means `OverrideCVar` runs ticks (unless passed `sync: false`). Set cvars before the moment you measure from, not between setting
   up a state and asserting on it.
 - Toggle the feature within the test and assert both ways. "Nothing happens while it's off" is half of the proof.
 - **A recycled pair turns changed defaults into explicit values.** Before reuse, the pool resets every cvar a test

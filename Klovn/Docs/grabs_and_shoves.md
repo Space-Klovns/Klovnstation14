@@ -574,7 +574,7 @@ removes it or deletes either side cleans up the same way. Triggers:
   without `CanWriggle` that let crit people wriggle free.
 
 While someone is carried, the client lays their draw depth against the carrier's (`KsFiremanCarryVisualsSystem` answers
-`KsGetDrawDepthEvent`). Nothing is stored to restore: on `KsCarryEndedEvent` `KsDrawDepthSystem` works the depth out again without it.
+`KsGetDrawDepthEvent`). On `KsCarryEndedEvent` it has `KsDrawDepthSystem` work the depth out again without that.
 
 ### Throw mode
 

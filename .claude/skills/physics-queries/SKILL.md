@@ -85,7 +85,7 @@ if (!KsSegmentBounds.Touches(start, end, worldBounds.Enlarged(0.01f)))
 
 The engine puts a thin skin around polygons (`PhysicsConstants.PolygonRadius`), and `ComputeAABB` includes it. Two bodies
 placed exactly side by side therefore overlap by their bounds, and a size read from bounds is a little too large. Take
-`shape.Radius` off where the exact size matters (`NpcLineOfFireSystem.GetBackReach`), but not off a circle's, where it is the size
+`shape.Radius` off each side where the exact size matters (`NpcLineOfFireSystem.GetBackReach`), but not off a circle's, where it is the size
 itself.
 
 ## A tile's air: ask the grid, then the map

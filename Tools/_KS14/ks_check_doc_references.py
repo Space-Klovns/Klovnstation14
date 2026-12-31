@@ -116,7 +116,7 @@ def main():
     for doc, number, kind, token in references:
         if kind == "name":
             # A component may be cited by its YAML name.
-            ok = all(part in found or part + "Component" in found for part in token.split("."))
+            ok = token + "Component" in found or all(part in found for part in token.split("."))
         else:
             if token not in path_cache:
                 path_cache[token] = path_exists(token, tracked)
