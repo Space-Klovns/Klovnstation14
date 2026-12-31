@@ -4587,3 +4587,11 @@ Entries:
       message: Operatives pick fuller magazines over emptier ones.
   id: 376
   time: '2026-12-31T01:35:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Disposal units use very little power unless they are repressurizing, and
+        light tubes use less.
+  id: 377
+  time: '2026-12-31T02:21:56.0000000+00:00'
