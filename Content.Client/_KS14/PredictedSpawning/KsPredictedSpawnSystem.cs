@@ -50,6 +50,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         public int ShotOrdinal;
         public MapCoordinates Coordinates;
         public TimeSpan GoneTime;
+        public GameTick GoneTick;
         public NetEntity? ServerCopyNetEntity;
         public List<(EntityUid Target, MapCoordinates Coordinates, int Reflections)> PlayedImpacts = new();
         public int Reflections;
@@ -78,7 +79,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         {
             _lastFirstTimeTick = GameTiming.CurTick;
             ShowPendingReflections();
-            TakeOverFromMisreflected();
+            TakeOverFromGone();
+            TakeOverUnpaired();
             _goneShots.RemoveAll(gone => GameTiming.CurTime > gone.GoneTime + UnpairedLifetime);
         }
 
@@ -147,6 +149,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         var offset = serverCoordinates.Position - keptCoordinates.Position;
         if (offset.LengthSquared() > 1e-8f)
             _transformSystem.SetWorldPosition((uid, transformComponent), keptCoordinates.Position + offset * fraction);
+
+        TurnTowardsServerCopy(uid, serverUid, fraction);
 
         if (!_physicsQuery.TryComp(uid, out var physicsComponent))
             return;
@@ -314,6 +318,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
                !(_hiddenQuery.TryComp(entity.Owner, out var hiddenComponent) && hiddenComponent.TakenOver);
     }
 
+    /// <summary>
+    ///     Whether an entity is the server's copy of a shot this client shows its own copy of instead. For whatever draws
+    ///         entities by other means than their sprite and light, which are switched off here.
+    /// </summary>
+    public bool IsHiddenHere(EntityUid uid) => _predictedSpawnQuery.TryComp(uid, out var component) && IsHiddenHere((uid, component));
+
     [SubscribeLocalEvent]
     private void OnUpdateIsPredicted(Entity<KsPredictedSpawnComponent> entity, ref UpdateIsPredictedEvent args)
     {
@@ -370,6 +380,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             ShotOrdinal = entity.Comp.ShotOrdinal,
             Coordinates = _transformSystem.GetMapCoordinates(entity.Owner),
             GoneTime = GameTiming.CurTime,
+            GoneTick = _lastFirstTimeTick,
             ServerCopyNetEntity = entity.Comp.ServerCopyNetEntity,
             PlayedImpacts = entity.Comp.PlayedImpacts,
             Reflections = GetReflections(entity.Owner),

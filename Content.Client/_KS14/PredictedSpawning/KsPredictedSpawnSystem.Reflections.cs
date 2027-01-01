@@ -17,8 +17,8 @@ public sealed partial class KsPredictedSpawnSystem
     [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
 
     /// <summary>
-    ///     How much further than where a kept copy was reflected the server's may get before it is decided that it never will
-    ///         be. The two are not in quite the same place, so where both are reflected they are a few ticks apart; undone
+    ///     How much further than where a kept copy was reflected, or hit something, the server's may get before it is decided
+    ///         that it never will. The two are not in quite the same place, so where both are reflected they are a few ticks apart; undone
     ///         too soon, the kept copy would be turned round to one about to come its way.
     /// </summary>
     private static readonly TimeSpan ReflectionMargin = TimeSpan.FromSeconds(0.2);
@@ -143,34 +143,75 @@ public sealed partial class KsPredictedSpawnSystem
     }
 
     /// <summary>
-    ///     Shows the server's copy of a shot whose kept one hit something after a reflection that only this client saw (its
-    ///         shooter, say), and so cannot be put back on course.
+    ///     Shows the server's copy of a reflected shot whose kept one is gone, and so cannot be put back on course: it hit
+    ///         something the server's has flown well past, or after a reflection that only this client saw (its shooter, say).
     /// </summary>
-    private void TakeOverFromMisreflected()
+    private void TakeOverFromGone()
     {
         foreach (var gone in _goneShots)
         {
+            // Where the server's was reflected more often, TakeOverIfReflected has shown it already.
             if (gone.Reflections == 0 ||
                 !TryGetEntity(gone.ServerCopyNetEntity, out var serverUid) ||
                 !_predictedSpawnQuery.TryComp(serverUid, out var serverComponent) ||
-                gone.Reflections <= serverComponent.Reflections ||
-                !IsHiddenHere((serverUid.Value, serverComponent)) ||
-                !IsPastReflection(serverComponent, gone.SpawnTick, gone.LastReflectedTick))
+                gone.Reflections < serverComponent.Reflections ||
+                !IsHiddenHere((serverUid.Value, serverComponent)))
                 continue;
 
-            TakeOver(serverUid.Value);
+            var partedTick = gone.Reflections == serverComponent.Reflections ? gone.GoneTick : gone.LastReflectedTick;
+            if (IsWellPast(serverComponent, gone.SpawnTick, partedTick))
+                TakeOver(serverUid.Value);
         }
     }
 
     /// <summary>
-    ///     Whether the server's copy has flown well past where this client's own was last reflected. By how long each had flown,
-    ///         as the server may have taken the shot late.
+    ///     Shows a reflected server's copy that has gone unmatched for so long that there is no kept one to show instead.
     /// </summary>
-    private bool IsPastReflection(KsPredictedSpawnComponent serverComponent, GameTick keptSpawnTick, GameTick keptReflectedTick)
+    private void TakeOverUnpaired()
     {
-        var keptFlownTicks = (int)keptReflectedTick.Value - (int)keptSpawnTick.Value;
-        var serverFlownTicks = (int)_clientGameTiming.LastRealTick.Value - (int)serverComponent.SpawnTick.Value;
-        return (serverFlownTicks - keptFlownTicks) * GameTiming.TickPeriod > ReflectionMargin;
+        foreach (var serverUid in _unpairedServerCopies)
+        {
+            if (!_predictedSpawnQuery.TryComp(serverUid, out var serverComponent) ||
+                serverComponent.Reflections == 0 ||
+                GetFlownTicks(serverComponent) * GameTiming.TickPeriod <= UnpairedLifetime ||
+                !IsHiddenHere((serverUid, serverComponent)))
+                continue;
+
+            TakeOver(serverUid);
+        }
+    }
+
+    /// <summary>
+    ///     Whether the server's copy has flown well past where this client's own was on <paramref name="keptTick"/>. By how long
+    ///         each had flown, as the server may have taken the shot late.
+    /// </summary>
+    private bool IsWellPast(KsPredictedSpawnComponent serverComponent, GameTick keptSpawnTick, GameTick keptTick)
+    {
+        var keptFlownTicks = (int)keptTick.Value - (int)keptSpawnTick.Value;
+        return (GetFlownTicks(serverComponent) - keptFlownTicks) * GameTiming.TickPeriod > ReflectionMargin;
+    }
+
+    /// <summary>
+    ///     How many ticks the server's copy had flown as of its last state.
+    /// </summary>
+    private int GetFlownTicks(KsPredictedSpawnComponent serverComponent)
+    {
+        return (int)_clientGameTiming.LastRealTick.Value - (int)serverComponent.SpawnTick.Value;
+    }
+
+    /// <summary>
+    ///     Turns a reflected kept copy by <paramref name="fraction"/> of the way to face as the server's does: the two may have
+    ///         been turned away by different things, or differently. Until it is reflected it faces the way it was fired.
+    /// </summary>
+    private void TurnTowardsServerCopy(EntityUid keptUid, EntityUid serverUid, float fraction)
+    {
+        if (GetReflections(keptUid) == 0)
+            return;
+
+        var keptRotation = _transformSystem.GetWorldRotation(keptUid);
+        var serverRotation = _transformSystem.GetWorldRotation(serverUid);
+        if (!keptRotation.EqualsApprox(serverRotation))
+            _transformSystem.SetWorldRotation(keptUid, Angle.Lerp(keptRotation, serverRotation, fraction));
     }
 
     /// <summary>
@@ -182,7 +223,7 @@ public sealed partial class KsPredictedSpawnSystem
         if (!_predictedSpawnQuery.TryComp(entity.Owner, out var keptSpawnComponent) ||
             !_predictedSpawnQuery.TryComp(serverUid, out var serverComponent) ||
             keptSpawnComponent.Reflections < serverComponent.Reflections ||
-            !IsPastReflection(serverComponent, entity.Comp.SpawnTick, entity.Comp.LastReflectedTick))
+            !IsWellPast(serverComponent, entity.Comp.SpawnTick, entity.Comp.LastReflectedTick))
             return false;
 
         keptSpawnComponent.Reflections = serverComponent.Reflections;

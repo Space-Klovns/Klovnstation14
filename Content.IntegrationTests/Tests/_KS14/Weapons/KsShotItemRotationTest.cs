@@ -64,14 +64,21 @@ public sealed class KsShotItemRotationTest : InteractionTest
 ";
 
     [Test]
-    [TestCase(Item, 0f)]
-    [TestCase(OffsetItem, OffsetDegrees)] // as a sprite drawn pointing elsewhere says it is
-    public async Task ShotItemPointsWhereItIsShot(string item, float offsetDegrees)
+    [TestCase(Item, 0f, 0f)]
+    [TestCase(OffsetItem, OffsetDegrees, 0f)] // as a sprite drawn pointing elsewhere says it is
+    [TestCase(Item, 0f, 37f)]
+    [TestCase(OffsetItem, OffsetDegrees, 37f)]
+    public async Task ShotItemPointsWhereItIsShot(string item, float offsetDegrees, float gridDegrees)
     {
+        await Server.WaitPost(() => Transform.SetWorldRotation(MapData.Grid, Angle.FromDegrees(gridDegrees)));
+        await RunTicks(5);
+
         var itemUid = EntityUid.Invalid;
         await Server.WaitAssertion(() =>
         {
             var origin = Transform.GetMapCoordinates(SPlayer);
+            Assert.That(SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid, Is.EqualTo(MapData.Grid.Owner), "precondition: the shooter stands on the grid");
+
             var gunUid = SEntMan.SpawnEntity($"{item}Gun", origin);
             var target = Transform.ToCoordinates(MapData.MapUid, origin.Offset(Direction));
             Assert.That(SEntMan.System<SharedGunSystem>().AttemptShoot(SPlayer, (gunUid, SEntMan.GetComponent<GunComponent>(gunUid)), target), "the gun failed to fire");

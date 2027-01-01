@@ -5,6 +5,7 @@ using Content.Client._KS14.Particles;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Particles;
 using Content.Shared._KS14.PredictedSpawning;
+using Content.Shared._KS14.Projectiles;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -137,6 +138,41 @@ public sealed class KsParticlesNetworkTest : GameTest
 
         await Client.WaitAssertion(() =>
             Assert.That(ClientSystem.IsHiddenHere(ownClientUid), Is.False, "the particles of a released copy stay hidden from its user"));
+    }
+
+    /// <summary>
+    ///     A server's copy shown in place of the user's own (here one reflected, and never matched to any) shows its particles too.
+    /// </summary>
+    [Test]
+    public async Task TakenOverServerCopyShowsItsParticles()
+    {
+        var testMap = await Pair.CreateTestMap();
+
+        EntityUid viewerUid = default, shotUid = default;
+        await Server.WaitPost(() =>
+        {
+            viewerUid = SEntMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, testMap.MapId));
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
+        });
+        await RunTicksSync(10); // the client is the viewer before the shot arrives
+
+        await Server.WaitPost(() =>
+        {
+            shotUid = ServerSystem.SpawnPredicted(_flood, new EntityCoordinates(viewerUid, Vector2.Zero), user: viewerUid)!.Value;
+            var reflectedEvent = new KsProjectileReflectedEvent(viewerUid);
+            SEntMan.EventBus.RaiseLocalEvent(shotUid, ref reflectedEvent);
+        });
+
+        await RunTicksSync(10);
+        var clientUid = ToClientUid(shotUid);
+        await Client.WaitAssertion(() => Assert.That(ClientSystem.IsHiddenHere(clientUid), "precondition: the server's copy is hidden at first"));
+
+        await Pair.RunSeconds(3f);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(ClientSystem.IsHiddenHere(clientUid), Is.False, "the copy is shown, but not its particles");
+            Assert.That(CEntMan.GetComponent<KsParticleEmitterComponent>(clientUid).Alive, Is.EqualTo(10), "its particles do not run");
+        });
     }
 
     /// <summary>
