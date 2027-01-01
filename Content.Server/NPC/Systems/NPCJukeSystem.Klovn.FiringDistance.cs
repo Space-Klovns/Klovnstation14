@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC.Components;
 using Content.Server.Examine;
 using Content.Server.Interaction;
@@ -15,6 +16,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
 {
     [Dependency] private GunSystem _gunSystem = default!;
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
+    [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
 
     /// <summary>
     ///     The whole cone <paramref name="gunEntity"/>'s next shot can land in, at the widest the gun's spread ever gets, and how

@@ -16,4 +16,11 @@ public sealed partial class NPCRangedCombatComponent
     /// </summary>
     [ViewVariables]
     public Vector2 KsStillWithoutShotPosition;
+
+    /// <summary>
+    ///     Whether the target has been in its line of fire (<see cref="TargetInLOS"/>) at any time since it took to shooting. One
+    ///         moving about with none yet is on its way to a shot, not trading them.
+    /// </summary>
+    [ViewVariables]
+    public bool KsHasHadShot;
 }

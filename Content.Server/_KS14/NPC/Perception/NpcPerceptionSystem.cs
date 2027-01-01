@@ -55,6 +55,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
     [Dependency] private EntityQuery<StealthComponent> _stealthQuery = default!;
     [Dependency] private EntityQuery<NPCSteeringComponent> _steeringQuery = default!;
     [Dependency] private EntityQuery<NPCJukeComponent> _jukeQuery = default!;
+    [Dependency] private EntityQuery<NPCRangedCombatComponent> _rangedCombatQuery = default!;
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
 
     /// <summary>

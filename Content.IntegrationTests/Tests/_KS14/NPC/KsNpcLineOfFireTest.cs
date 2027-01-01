@@ -338,7 +338,11 @@ public sealed partial class KsNpcLineOfFireTest : GameTest
         await Pair.RunTicksSync(LookTicks);
 
         await Pair.Server.WaitAssertion(() =>
-            Assert.That(entManager.GetComponent<NPCRangedCombatComponent>(shooterUid).TargetInLOS, Is.EqualTo(inLineOfFire)));
+        {
+            var rangedComponent = entManager.GetComponent<NPCRangedCombatComponent>(shooterUid);
+            Assert.That(rangedComponent.TargetInLOS, Is.EqualTo(inLineOfFire));
+            Assert.That(rangedComponent.KsHasHadShot, Is.EqualTo(inLineOfFire));
+        });
     }
 
     /// <summary>

@@ -3,6 +3,8 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.Squad;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.Events;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -268,6 +270,65 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
             fireLaneSystem.NoteClearShot(aUid);
             Assert.That(fireLaneSystem.IsHoldingFire(aUid), Is.False, "a clear shot ends it");
         });
+    }
+
+    /// <summary>
+    ///     A juke moves an NPC about instead of the walk it is on, backing it off a target it can shoot. One that holds fire for
+    ///         a squadmate is given a new spot to shoot from, and walks there: the juke leaves it alone.
+    /// </summary>
+    [Test]
+    public async Task TestNoJukeWhileHoldingFire()
+    {
+        var (entManager, gridUid, shooterUid) = await SetUpShooter(StraightGun);
+        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
+        EntityUid targetUid = default;
+
+        await Pair.Server.WaitPost(() => targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 3, 0));
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
+            var jukeComponent = entManager.EnsureComponent<NPCJukeComponent>(shooterUid);
+            jukeComponent.JukeType = JukeType.Away;
+            jukeComponent.KsMaxFiringDistance = 9f; // a dead straight gun would have it back off for ever
+            Assert.That(JukesInstead(entManager, shooterUid), Is.True, "this near its target it should back off");
+
+            fireLaneSystem.NoteHeldFire(shooterUid);
+            Assert.That(JukesInstead(entManager, shooterUid), Is.True, "a shot held just now is no reason to go elsewhere");
+
+            // Left to fight, it would find its shot clear and stop holding: there is no friend in its way here.
+            entManager.RemoveComponent<NPCRangedCombatComponent>(shooterUid);
+        });
+
+        await Pair.RunSeconds((float) NpcSquadFireLaneSystem.HoldFireTime.TotalSeconds + 0.1f);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
+            fireLaneSystem.NoteHeldFire(shooterUid);
+            Assert.That(JukesInstead(entManager, shooterUid), Is.False, "it should be let walk to its new spot");
+
+            fireLaneSystem.NoteClearShot(shooterUid);
+            Assert.That(JukesInstead(entManager, shooterUid), Is.True, "with a clear shot again it should back off again");
+        });
+    }
+
+    /// <summary>
+    ///     Whether a juke steers <paramref name="uid"/> in place of the walk it is on.
+    /// </summary>
+    private static bool JukesInstead(IEntityManager entManager, EntityUid uid)
+    {
+        var steeringComponent = entManager.EnsureComponent<NPCSteeringComponent>(uid);
+        steeringComponent.CanSeek = true;
+        System.Array.Clear(steeringComponent.Interest);
+
+        var steeringEvent = new NPCSteeringEvent(steeringComponent,
+            entManager.GetComponent<TransformComponent>(uid),
+            entManager.System<SharedTransformSystem>().GetWorldPosition(uid),
+            Angle.Zero);
+        entManager.EventBus.RaiseLocalEvent(uid, ref steeringEvent);
+        return !steeringComponent.CanSeek;
     }
 
     private const string StraightGun = "KsFireLaneTestStraightGun";

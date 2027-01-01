@@ -194,11 +194,16 @@ public sealed class KsNpcCombatReactionTest : GameTest
 
     /// <summary>
     ///     Whether the NPC was going somewhere when it lost sight of a target is remembered with it: one on the move
-    ///         carries on after it, one holding still waits for it to show itself again.
+    ///         carries on after it, one holding still waits for it to show itself again. One juking about in a firefight is
+    ///         holding, however it moves, unless it has had no shot yet: then it is on its way to one.
     /// </summary>
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TestLosingSightRecordsWhetherObserverWasMoving(bool moving)
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(true, false, true)]
+    [TestCase(true, false, true, true, true)]
+    [TestCase(true, true, true, true)]
+    [TestCase(false, false, true, true)]
+    public async Task TestLosingSightRecordsWhetherObserverWasMoving(bool moving, bool recordsMoving, bool juking = false, bool shooting = false, bool hasHadShot = false)
     {
         var (entManager, npcUid, targetUid) = await SetUpLoner();
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
@@ -212,12 +217,18 @@ public sealed class KsNpcCombatReactionTest : GameTest
             if (moving)
                 entManager.EnsureComponent<NPCSteeringComponent>(npcUid);
 
+            if (juking)
+                entManager.EnsureComponent<NPCJukeComponent>(npcUid);
+
+            if (shooting)
+                entManager.EnsureComponent<NPCRangedCombatComponent>(npcUid).KsHasHadShot = hasHadShot;
+
             transformSystem.SetCoordinates(targetUid, entManager.GetComponent<TransformComponent>(targetUid).Coordinates.Offset(new System.Numerics.Vector2(0f, 20f)));
             perceptionSystem.UpdateNow(npcUid);
 
             perceptionSystem.TryGetContact(npcUid, targetUid, out var contact);
             Assert.That(contact.State, Is.EqualTo(NpcContactState.Lost));
-            Assert.That(contact.ObserverWasMoving, Is.EqualTo(moving));
+            Assert.That(contact.ObserverWasMoving, Is.EqualTo(recordsMoving));
         });
     }
 

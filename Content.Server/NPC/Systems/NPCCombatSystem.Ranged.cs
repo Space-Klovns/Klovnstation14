@@ -178,6 +178,8 @@ public sealed partial class NPCCombatSystem
                 continue;
             }
 
+            comp.KsHasHadShot = true; // KS14: NPCRangedCombatComponent.Klovn.NoShot.cs
+
             if (!oldInLos && comp.SoundTargetInLOS != null)
             {
                 _audio.PlayPvs(comp.SoundTargetInLOS, uid);

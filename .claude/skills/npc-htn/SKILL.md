@@ -664,6 +664,11 @@ give the ranged `JukeOperator`s `minFiringDistanceKey: PreferredRangeMin`: the j
 the two (`NPCJukeSystem.KsGetBandedJukeWeight`), and pushes off only inside the near edge. Without the key it is the
 single-distance spring it always was, which would fight any spot in the band but its centre.
 
+A juking NPC counts as holding its spot, so one that loses sight of its hostile watches where it was. Until it has had a
+line of fire (`NPCRangedCombatComponent.KsHasHadShot`) it counts as on its way instead (`NpcPerceptionSystem.IsAdvancing`)
+and goes on round. A juke also overrides steering, so it yields to one that has to walk off: an NPC holding fire for a
+squadmate (`NpcSquadFireLaneSystem.IsHoldingFire`) doesn't juke.
+
 `MeleeLastResortRange` makes melee a last resort (`melee.yml`): the first branch, hand to hand, plans only for a target
 within it, and the second falls back to cover through `KsOperativeTryRetreatCompound`.
 

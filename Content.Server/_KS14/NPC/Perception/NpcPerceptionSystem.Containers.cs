@@ -72,13 +72,14 @@ public sealed partial class NpcPerceptionSystem
 
     /// <summary>
     ///     Whether the NPC is going somewhere: steering towards a destination, rather than standing, or juking about
-    ///         one spot in a firefight.
+    ///         one spot in a firefight. One that jukes as it walks, but has had no shot yet, is on its way to one: what it
+    ///         sees is behind glass, say, and the way round takes it out of sight.
     /// </summary>
     private bool IsAdvancing(EntityUid uid)
     {
         return _steeringQuery.TryComp(uid, out var steeringComponent) &&
             steeringComponent.Status == SteeringStatus.Moving &&
-            !_jukeQuery.HasComp(uid);
+            (!_jukeQuery.HasComp(uid) || _rangedCombatQuery.TryComp(uid, out var combatComponent) && !combatComponent.KsHasHadShot);
     }
 
     /// <summary>
