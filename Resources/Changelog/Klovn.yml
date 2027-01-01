@@ -4645,3 +4645,15 @@ Entries:
       message: Guns that eject their empty magazine play the sound once.
   id: 380
   time: '2027-01-01T18:19:47.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Elevators clear the floor they arrive at again on maps with locked
+        floors.
+    - type: Fix
+      message: You can no longer see through walls on the far side of a view portal.
+    - type: Tweak
+      message: Windows can be resized from all edges and corners.
+  id: 381
+  time: '2027-01-01T19:55:51.0000000+00:00'
