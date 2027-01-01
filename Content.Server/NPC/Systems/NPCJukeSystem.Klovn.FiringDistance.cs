@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC.Components;
 using Content.Server.Examine;
 using Content.Server.Interaction;
@@ -15,6 +16,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
 {
     [Dependency] private GunSystem _gunSystem = default!;
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
+    [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
 
     /// <summary>
     ///     The whole cone <paramref name="gunEntity"/>'s next shot can land in, at the widest the gun's spread ever gets, and how
@@ -24,6 +26,18 @@ public sealed partial class NPCJukeSystem : EntitySystem
     {
         var cone = _npcLineOfFireSystem.GetShotCone(gunEntity, worstCase: true);
         return (cone.Spread, cone.Projectiles);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> is on its way to a spot, with a friend in the way of its shots: juking would keep it
+    ///         from getting there, and two squadmates on top of each other stood where they were, neither shooting. One with no
+    ///         spot to go to, or only walking up to its target, still jukes: that may be all that clears its shot.
+    /// </summary>
+    private bool KsIsWalkingOutOfTheWay(EntityUid uid, NPCSteeringComponent steeringComponent, NPCRangedCombatComponent rangedCombatComponent)
+    {
+        return steeringComponent.Status == SteeringStatus.Moving &&
+            steeringComponent.Coordinates.EntityId != rangedCombatComponent.Target &&
+            _npcSquadFireLaneSystem.HasJustHeldFire(uid);
     }
 
     /// <summary>

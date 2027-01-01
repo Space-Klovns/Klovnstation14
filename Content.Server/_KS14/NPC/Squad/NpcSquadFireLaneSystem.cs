@@ -779,11 +779,18 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     /// </summary>
     public bool IsHoldingFire(EntityUid uid)
     {
-        if (!_holdingFireQuery.TryComp(uid, out var holdingFireComponent))
-            return false;
-
-        var now = _gameTiming.CurTime;
-        return now - holdingFireComponent.LastHeldAt <= HoldFireMemory &&
+        return _holdingFireQuery.TryComp(uid, out var holdingFireComponent) &&
+            HasJustHeldFire((uid, holdingFireComponent)) &&
             holdingFireComponent.LastHeldAt - holdingFireComponent.Since >= HoldFireTime;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="entity"/> has just held a shot for a friend, with no clear one since, for however long and
+    ///         wherever it has gone meanwhile: unlike <see cref="IsHoldingFire"/>, it stays so on the move.
+    /// </summary>
+    public bool HasJustHeldFire(Entity<NpcHoldingFireComponent?> entity)
+    {
+        return _holdingFireQuery.Resolve(ref entity, logMissing: false) &&
+            _gameTiming.CurTime - entity.Comp!.LastHeldAt <= HoldFireMemory;
     }
 }

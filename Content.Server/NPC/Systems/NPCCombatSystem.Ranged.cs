@@ -160,6 +160,10 @@ public sealed partial class NPCCombatSystem
                             predicate: _npcLineOfFireSystem.IsLyingMob)
                         : _npcLineOfFireSystem.HasLineOfFire(uid, comp.Target, distance + 0.1f);
                 }
+
+                // Only when looked at anew: until then, the answer may be the last target's
+                if (comp.TargetInLOS)
+                    comp.KsLastTargetInLos = comp.Target;
                 // KS14 end
             }
 
