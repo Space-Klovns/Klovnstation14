@@ -18,9 +18,15 @@ public sealed partial class NPCRangedCombatComponent
     public Vector2 KsStillWithoutShotPosition;
 
     /// <summary>
-    ///     Whether the target has been in its line of fire (<see cref="TargetInLOS"/>) at any time since it took to shooting. One
-    ///         moving about with none yet is on its way to a shot, not trading them.
+    ///     The last target found in its line of fire (<see cref="TargetInLOS"/>) since it took to shooting, if any.
     /// </summary>
     [ViewVariables]
-    public bool KsHasHadShot;
+    public EntityUid? KsLastTargetInLos;
+
+    /// <summary>
+    ///     Whether its target is one it has had in its line of fire. One moving about with no shot at it yet is on its way to
+    ///         one, not trading them.
+    /// </summary>
+    [ViewVariables]
+    public bool KsHasHadShot => KsLastTargetInLos == Target;
 }

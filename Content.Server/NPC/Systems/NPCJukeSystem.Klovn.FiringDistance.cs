@@ -29,6 +29,18 @@ public sealed partial class NPCJukeSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="uid"/> is on its way to a spot, with a friend in the way of its shots: juking would keep it
+    ///         from getting there, and two squadmates on top of each other stood where they were, neither shooting. One with no
+    ///         spot to go to, or only walking up to its target, still jukes: that may be all that clears its shot.
+    /// </summary>
+    private bool KsIsWalkingOutOfTheWay(EntityUid uid, NPCSteeringComponent steeringComponent, NPCRangedCombatComponent rangedCombatComponent)
+    {
+        return steeringComponent.Status == SteeringStatus.Moving &&
+            steeringComponent.Coordinates.EntityId != rangedCombatComponent.Target &&
+            _npcSquadFireLaneSystem.HasJustHeldFire(uid);
+    }
+
+    /// <summary>
     ///     The ranged juke's <paramref name="weight"/> for a target <paramref name="targetDistance"/> away, once a band is
     ///         taken into account (<see cref="NPCJukeComponent.KsMinFiringDistance"/>): none between its near edge and
     ///         <paramref name="idealDistance"/>, so the NPC holds there; nearer than the near edge, pushed off in

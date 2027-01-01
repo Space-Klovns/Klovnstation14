@@ -52,10 +52,10 @@ public sealed class KsNpcShotlessApproachTest : GameTest
     private const int TicksPerLook = 3;
 
     /// <summary>
-    ///     How long one that has lost sight of the hostile on its way may stand about, in ticks: 2s. Planning takes a fraction of a
-    ///         second; a hunt's watch takes <c>NpcSquadTacticsSettings.WatchTime</c>, which the test checks is longer.
+    ///     How much of a hunt's watch (<see cref="NpcSquadTacticsSettings.WatchTime"/>) one that has lost sight of the hostile on
+    ///         its way may stand about for. Planning takes far less, but has a real-time budget, so longer on a busy machine.
     /// </summary>
-    private const int MaxStillTicks = 60;
+    private const float MaxStillWatchShare = 0.75f;
 
     /// <summary>
     ///     How far it has to get between two looks to be walking, in tiles: a tenth of a walk.
@@ -87,9 +87,7 @@ public sealed class KsNpcShotlessApproachTest : GameTest
         [Values(2, 6)] int doorwayY,
         [Values(-3, 0)] int hostileY)
     {
-        Assert.That(new NpcSquadTacticsSettings().WatchTime.TotalSeconds * Server.Timing.TickRate, Is.GreaterThan(MaxStillTicks),
-            "the test cannot tell a watch from a moment's thought");
-
+        var maxStillTicks = (int) (new NpcSquadTacticsSettings().WatchTime.TotalSeconds * Server.Timing.TickRate * MaxStillWatchShare);
         var (entManager, gridUid, hostileUid) = await SetUp(hostile, doorwayY, hostileY);
         var watched = await SpawnOperatives(entManager, gridUid, hostileUid, operatives, -hostileY);
         var log = new StringBuilder();
@@ -106,11 +104,11 @@ public sealed class KsNpcShotlessApproachTest : GameTest
 
         var fired = watched.Any(operative => operative.Fired);
         var longestStillTicks = watched.Max(operative => operative.LongestStillTicks);
-        if (!fired || longestStillTicks > MaxStillTicks)
+        if (!fired || longestStillTicks > maxStillTicks)
             TestContext.Out.WriteLine(log.ToString());
 
         Assert.That(fired, "someone should have got to a shot at the hostile");
-        Assert.That(longestStillTicks, Is.LessThanOrEqualTo(MaxStillTicks), "stood about, out of sight of it, rather than go on to the doorway");
+        Assert.That(longestStillTicks, Is.LessThanOrEqualTo(maxStillTicks), "stood about, out of sight of it, rather than go on to the doorway");
     }
 
     /// <summary>

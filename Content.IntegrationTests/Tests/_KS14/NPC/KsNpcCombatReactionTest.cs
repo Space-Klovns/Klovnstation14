@@ -221,7 +221,11 @@ public sealed class KsNpcCombatReactionTest : GameTest
                 entManager.EnsureComponent<NPCJukeComponent>(npcUid);
 
             if (shooting)
-                entManager.EnsureComponent<NPCRangedCombatComponent>(npcUid).KsHasHadShot = hasHadShot;
+            {
+                var rangedComponent = entManager.EnsureComponent<NPCRangedCombatComponent>(npcUid);
+                rangedComponent.Target = targetUid;
+                rangedComponent.KsLastTargetInLos = hasHadShot ? targetUid : null;
+            }
 
             transformSystem.SetCoordinates(targetUid, entManager.GetComponent<TransformComponent>(targetUid).Coordinates.Offset(new System.Numerics.Vector2(0f, 20f)));
             perceptionSystem.UpdateNow(npcUid);

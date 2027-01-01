@@ -198,9 +198,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
             // KS14: ANK start: ranged juking
             else if (_npcRangedQuery.TryGetComponent(uid, out var rangedCombatComponent))
             {
-                // Holding fire for a squadmate in its way, or on top of it: the juke would keep it from walking to the new spot it
-                //      is given for that, and the two of them stood where they were, neither shooting.
-                if (_npcSquadFireLaneSystem.IsHoldingFire(uid))
+                if (KsIsWalkingOutOfTheWay(uid, args.Steering, rangedCombatComponent))
                     return;
 
                 if (!TryComp(rangedCombatComponent.Target, out TransformComponent? targetTransformComponent) ||

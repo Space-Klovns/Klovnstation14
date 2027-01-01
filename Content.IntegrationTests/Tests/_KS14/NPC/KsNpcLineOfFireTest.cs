@@ -346,6 +346,49 @@ public sealed partial class KsNpcLineOfFireTest : GameTest
     }
 
     /// <summary>
+    ///     A shot at one target is none at the next, which its gun cannot get to: not at once, while what it last saw was the
+    ///         first one in its line of fire, nor once it has looked.
+    /// </summary>
+    [Test]
+    public async Task TestAShotAtOneTargetIsNoneAtTheNext()
+    {
+        var (entManager, lanes) = await SetUpLanes((Rifle, null), (Rifle, Glass));
+        var shooterUid = lanes[0].ShooterUid;
+
+        await Pair.Server.WaitPost(() =>
+            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = lanes[0].TargetUid);
+        await Pair.RunTicksSync(LookTicks);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var rangedComponent = entManager.GetComponent<NPCRangedCombatComponent>(shooterUid);
+            Assert.That(rangedComponent.KsHasHadShot, "nothing is between it and the first");
+
+            rangedComponent.Target = lanes[1].TargetUid;
+            rangedComponent.LOSAccumulator = NPCCombatSystem.UnoccludedCooldown; // it has only just looked
+            Assert.That(rangedComponent.KsHasHadShot, Is.False, "it has had no shot at the second");
+        });
+
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var rangedComponent = entManager.GetComponent<NPCRangedCombatComponent>(shooterUid);
+            Assert.That(rangedComponent.TargetInLOS, "the test needs it yet to look at the second");
+            Assert.That(rangedComponent.KsHasHadShot, Is.False, "what it saw was the first");
+        });
+
+        await Pair.RunTicksSync(LookTicks);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var rangedComponent = entManager.GetComponent<NPCRangedCombatComponent>(shooterUid);
+            Assert.That(rangedComponent.TargetInLOS, Is.False, "the glass stops its gun");
+            Assert.That(rangedComponent.KsHasHadShot, Is.False);
+        });
+    }
+
+    /// <summary>
     ///     Live, for every NPC on the shared gun tasks and not only operatives: sealed off behind glass that stops its gun,
     ///         there is no shot to wait for and nowhere to walk to get one. With a gun the glass does not stop, it fires.
     /// </summary>
