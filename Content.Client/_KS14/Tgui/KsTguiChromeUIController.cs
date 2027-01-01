@@ -222,6 +222,7 @@ public sealed partial class KsTguiChromeUIController : UIController
         chrome.StockCloseButton.Visible = false;
         chrome.StockCloseButton.Parent?.AddChild(chrome.CloseButton);
         chrome.CloseButton.OnPressed += _ => window.Close();
+        chrome.CloseButton.RightEdgeInset = () => window.Resizable ? KsTguiWindowZones.RightHandle : 0f;
 
         if (window is FancyWindow chromedFancyWindow)
             chromedFancyWindow.KsChromed = true;

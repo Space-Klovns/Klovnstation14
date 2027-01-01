@@ -23,7 +23,7 @@ namespace Content.Server._KS14.ZLevel.Elevators;
 public sealed partial class ZLevelElevatorCutTilesComponent : Component
 {
     /// <summary>
-    ///     What was removed, and from where.
+    ///     What was removed, by the grid it was removed from.
     /// </summary>
     /// <remarks>
     ///     Anchored entities that were on those tiles are <em>not</em> recorded: they were deleted, and
@@ -32,12 +32,9 @@ public sealed partial class ZLevelElevatorCutTilesComponent : Component
     ///     Restoring is best effort. A grid whose last tile the elevator cut is deleted outright by the
     ///         engine, so there is nothing left to put a floor back on - map a shaft pit as part of the
     ///         station grid rather than as a grid of its own, which is the ordinary way round anyway.
+    ///     A floor the cut severed stays in two: the larger piece is still the grid it was and gets the tiles back, and
+    ///         the other lies against them as a grid of its own.
     /// </remarks>
     [ViewVariables]
-    public readonly List<ZLevelElevatorCutTile> CutTiles = [];
+    public readonly Dictionary<EntityUid, List<(Vector2i GridIndices, Tile Tile)>> CutTiles = [];
 }
-
-/// <summary>
-///     One tile an elevator removed to make room for itself.
-/// </summary>
-public readonly record struct ZLevelElevatorCutTile(EntityUid GridUid, Vector2i Indices, Tile Tile);

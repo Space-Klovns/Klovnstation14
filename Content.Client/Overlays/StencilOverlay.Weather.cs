@@ -21,7 +21,7 @@ public sealed partial class StencilOverlay
         var mapId = args.MapId;
         var worldAABB = args.WorldAABB;
         var worldBounds = args.WorldBounds;
-        var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
+        var position = Content.Client._KS14.Portal.KsPortalRenderSystem.GetBackdropCentre(args.Viewport.Eye); // KS14: args.Viewport.Eye?.Position.Position ?? Vector2.Zero -> this, right in a portal's view too
 
         // Cut out the irrelevant bits via stencil
         // This is why we don't just use parallax; we might want specific tiles to get drawn over
