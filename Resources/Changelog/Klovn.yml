@@ -4657,3 +4657,15 @@ Entries:
       message: Windows can be resized from all edges and corners.
   id: 381
   time: '2027-01-01T19:55:51.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer stop and stare when they lose sight of a target on their
+        way round to shoot it.
+    - type: Fix
+      message: >-
+        NPCs blocking each other's shots move out of the way instead of both
+        holding fire.
+  id: 382
+  time: '2027-01-01T20:04:44.0000000+00:00'
