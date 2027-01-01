@@ -15,6 +15,7 @@ namespace Content.Shared._Trauma.Projectiles;
 
 public sealed partial class PredictedProjectileSystem
 {
+    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
     [Dependency] private IConfigurationManager _config = default!;

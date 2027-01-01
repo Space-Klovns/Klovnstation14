@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.PredictedSpawning;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Particles;
 using Content.Shared._KS14.PredictedSpawning;
@@ -7,7 +8,6 @@ using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
 using Robust.Shared.Utility;
 using Robust.Shared.Map;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using DependencyAttribute = Robust.Shared.IoC.DependencyAttribute;
@@ -43,10 +43,9 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
 
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
-    [Dependency] private ISharedPlayerManager _playerManager = default!;
+    [Dependency] private KsPredictedSpawnSystem _predictedSpawnSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private EntityQuery<KsParticleEmitterComponent> _emitterQuery = default!;
-    [Dependency] private EntityQuery<KsPredictedSpawnComponent> _predictedSpawnQuery = default!;
 
     /// <summary>
     ///     The most simulation steps one emitter runs in one frame. A hitch drops time rather than catching up on it.
@@ -338,7 +337,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     /// <summary>
     ///     Whether this is the server's copy of something this client already shows its own copy of, so its
     ///         particles would double the local ones: a spawn this client's player made and keeps a copy of
-    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), until it is released, or a predicted effect (<see cref="SpawnPredictedEffect"/>).
+    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), unless the server's is the one shown after all, or a predicted effect (<see cref="SpawnPredictedEffect"/>).
     /// </summary>
     public bool IsHiddenHere(EntityUid uid)
     {
@@ -348,11 +347,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     private bool IsHidden(EntityUid uid, KsParticleEmitterComponent emitterComponent)
     {
         return emitterComponent.SupersededByPrediction ||
-               (_predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
-                !predictedSpawnComponent.Released &&
-                predictedSpawnComponent.PredictingUser is { } predictingUser &&
-                predictingUser == _playerManager.LocalEntity &&
-                !IsClientSide(uid));
+               _predictedSpawnSystem.IsHiddenHere(uid);
     }
 
     #endregion

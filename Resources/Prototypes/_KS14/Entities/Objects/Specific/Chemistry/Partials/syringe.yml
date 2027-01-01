@@ -1,0 +1,7 @@
+# Drawn with the needle to the bottom left. For guns that throw what they are loaded with; thrown by hand it still spins.
+- type: !PartialOnly entity
+  id: BaseSyringe
+  components:
+  - type: ThrowingAngle
+    angularVelocity: true
+    angle: 45
