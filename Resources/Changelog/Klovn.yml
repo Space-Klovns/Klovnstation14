@@ -4629,3 +4629,19 @@ Entries:
         bleeding.
   id: 379
   time: '2026-12-31T03:17:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Your own bullets no longer turn into two when they are reflected.
+    - type: Fix
+      message: >-
+        Bullets are no longer reflected back and forth between two walls side by
+        side.
+    - type: Fix
+      message: >-
+        Syringes and other items shot from guns fly pointing where they were
+        shot.
+    - type: Fix
+      message: Guns that eject their empty magazine play the sound once.
+  id: 380
+  time: '2027-01-01T18:19:47.0000000+00:00'

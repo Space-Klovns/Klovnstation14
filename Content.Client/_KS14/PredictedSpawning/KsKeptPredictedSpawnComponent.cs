@@ -89,10 +89,10 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     public int ShotId;
 
     /// <summary>
-    ///     The impacts this copy has played: what it hit, and where.
+    ///     The impacts this copy has played: what it hit, where, and after how many reflections.
     /// </summary>
     [ViewVariables]
-    public List<(EntityUid Target, MapCoordinates Coordinates)> PlayedImpacts = new();
+    public List<(EntityUid Target, MapCoordinates Coordinates, int Reflections)> PlayedImpacts = new();
 
     /// <summary>
     ///     Whether the server's copy played this shot's impact before this one hit anything; this one then plays none.
@@ -101,11 +101,15 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     public bool ServerImpactPlayed;
 
     /// <summary>
-    ///     The tick this copy was left to the server's on (it was reflected), if it was. It flies on only until the server's
-    ///         copy, once released, takes its place: it hits nothing, and is not steered towards a server copy that has yet to
-    ///         get as far. Null again if the server's copy gets well past that point without being released.
+    ///     The tick this copy was last reflected on. The server's copy getting well past that point without being reflected
+    ///         means that only this client saw it happen.
     /// </summary>
-    /// <seealso cref="KsPredictedSpawnSystem.ReleaseToServer"/>
     [ViewVariables]
-    public GameTick? HandedOverTick;
+    public GameTick LastReflectedTick;
+
+    /// <summary>
+    ///     How many of the shot's reflections have been shown here, this copy's or the server's.
+    /// </summary>
+    [ViewVariables]
+    public int ShownReflections;
 }

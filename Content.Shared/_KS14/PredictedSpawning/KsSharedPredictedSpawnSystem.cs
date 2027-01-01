@@ -4,6 +4,7 @@ using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
 using Content.Shared.Random.Helpers;
+using Robust.Shared.Audio;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
@@ -180,14 +181,16 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     }
 
     /// <summary>
-    ///     <see cref="GetShotSeed"/> for whether, and which way, the shot is reflected. Null once it is released, as a
-    ///         reflection releases it: nothing has to agree with the rolls after that, and the same seed would turn it
-    ///         away from the same reflector the same way every time it came back.
+    ///     <see cref="GetShotSeed"/> for whether, and which way, the shot is reflected. Another for each of its reflections, or
+    ///         the same reflector would turn it away the same way every time it came back. Null once it is released: nothing
+    ///         has to agree with the rolls after that.
     /// </summary>
     public int? GetReflectionSeed(EntityUid uid)
     {
-        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && !predictedSpawnComponent.Released
-            ? GetShotSeed(uid)
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) &&
+               !predictedSpawnComponent.Released &&
+               GetShotSeed(uid) is { } shotSeed
+            ? SharedRandomExtensions.HashCodeCombine(shotSeed, predictedSpawnComponent.Reflections)
             : null;
     }
 
@@ -238,32 +241,39 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     /// <summary>
     ///     Hands a user-mode spawn over to the server's copy: its user's client shows that one from then on, as everyone
     ///         else's does, and deletes its own. For when what becomes of it is the server's to say (it stays where it
-    ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else.
-    ///
-    ///     On that client, where it can be predicted first, the kept copy hits nothing more (<see cref="IsHandedOver"/>),
-    ///         and is only there to be seen until the server's takes its place.
+    ///         hit), which a kept copy never hears. Does nothing to anything else, nor on a client.
     /// </summary>
     public virtual void ReleaseToServer(EntityUid uid)
     {
     }
 
     /// <summary>
-    ///     Whether <paramref name="uid"/> is this client's kept copy of a shot it has left to the server's
-    ///         (<see cref="ReleaseToServer"/>), and so hits nothing. Never true on the server.
+    ///     Called as a projectile is turned away. A user-mode shot's reflection is its user's client's to show, once: on the
+    ///         server this tells that client of it (<see cref="KsPredictedSpawnReflectedEvent"/>), and on that client it has
+    ///         the kept copy's shown, unless it has been already.
     /// </summary>
-    /// <remarks>
-    ///     Asked where a hit is dealt, and not only of new contacts: those it already has, and hits put off to the next
-    ///         update, are not filtered again.
-    /// </remarks>
-    public virtual bool IsHandedOver(EntityUid uid) => false;
+    /// <param name="userUid">On the server, that user; everyone else is still to be shown it.</param>
+    /// <returns>Whether it is a user-mode shot, so that nothing else may show its user the reflection.</returns>
+    public virtual bool TryShareReflection(EntityUid projectileUid, EntityUid reflectorUid, SoundSpecifier? sound, out EntityUid? userUid)
+    {
+        userUid = null;
+        return false;
+    }
 
     /// <summary>
-    ///     A reflected shot can be on its way back to its shooter, whose own copy may have hit the reflector instead.
+    ///     The kept copy flies on as the server's does, turned the same way (<see cref="GetReflectionSeed"/>); which leg of the
+    ///         shot each is on is counted, for the user's client to find out if the two part here.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnProjectileReflected(Entity<KsPredictedSpawnComponent> entity, ref KsProjectileReflectedEvent args)
     {
-        ReleaseToServer(entity.Owner);
+        CountReflection(entity);
+    }
+
+    protected virtual void CountReflection(Entity<KsPredictedSpawnComponent> entity)
+    {
+        entity.Comp.Reflections++;
+        Dirty(entity);
     }
 
     /// <summary>

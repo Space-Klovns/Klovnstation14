@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._KS14.PredictedSpawning;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
+using Robust.Shared.Audio;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 
@@ -92,6 +93,28 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             SetReleased((uid, predictedSpawnComponent));
     }
 
+    public override bool TryShareReflection(EntityUid projectileUid, EntityUid reflectorUid, SoundSpecifier? sound, out EntityUid? userUid)
+    {
+        userUid = null;
+        if (!_predictedSpawnQuery.TryComp(projectileUid, out var predictedSpawnComponent) ||
+            predictedSpawnComponent is not { PredictingUser: { } predictingUid, Released: false })
+            return false;
+
+        userUid = predictingUid;
+        RaiseNetworkEvent(new KsPredictedSpawnReflectedEvent
+            {
+                Projectile = GetNetEntity(projectileUid),
+                Prototype = MetaData(projectileUid).EntityPrototype?.ID,
+                SpawnTick = predictedSpawnComponent.SpawnTick,
+                ShotOrdinal = predictedSpawnComponent.ShotOrdinal,
+                Reflection = predictedSpawnComponent.Reflections + 1,
+                Reflector = GetNetEntity(reflectorUid),
+                Sound = sound,
+            },
+            predictingUid);
+        return true;
+    }
+
     public override void OnProjectileHit(Entity<ProjectileComponent> projectile, EntityUid target, DamageSpecifier? damage, DamageSpecifier? rawDamage, Vector2 direction)
     {
         _predictedSpawnQuery.TryComp(projectile.Owner, out var predictedSpawnComponent);
@@ -111,6 +134,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             Direction = direction,
             ToPredictingUser = toPredictingUser,
             Released = released,
+            Reflections = predictedSpawnComponent?.Reflections ?? 0,
         };
 
         // The one client that predicted this shot, if any: it played the hit itself, or reconciles it with its own copy.

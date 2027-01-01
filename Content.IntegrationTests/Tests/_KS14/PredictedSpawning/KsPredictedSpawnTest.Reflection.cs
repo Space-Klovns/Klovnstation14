@@ -18,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -59,8 +60,8 @@ public sealed partial class KsPredictedSpawnTest
 
     /// <summary>
     ///     A shot both sides reflect, back into a wall that came up behind it, which the shooter's own bullet gets to before the
-    ///         server's is even reflected: one bullet is seen throughout, the hit is played once, and the damage shown is the
-    ///         server's alone.
+    ///         server's is even reflected: one bullet is seen throughout, the hit is played once, and the damage it shows is never
+    ///         more than the server deals.
     /// </summary>
     [Test]
     public async Task ShotReflectedOnBothSidesHitsOnce()
@@ -87,7 +88,7 @@ public sealed partial class KsPredictedSpawnTest
         var wallUid = EntityUid.Invalid;
         var impacts = new HashSet<EntityUid>();
         var visibleBullets = new List<int>();
-        var keptFlewBackPastWall = false;
+        var keptCameBack = false;
         FixedPoint2 mostShown = FixedPoint2.Zero, mostPending = FixedPoint2.Zero, dealt = FixedPoint2.Zero;
 
         await Shoot(gunNetEntity, new Vector2(shooterX + 40f, shooterY));
@@ -118,9 +119,7 @@ public sealed partial class KsPredictedSpawnTest
 
                 mostShown = FixedPoint2.Max(mostShown, CEntMan.System<DamageableSystem>().GetTotalDamage(clientWallUid.Value));
                 mostPending = FixedPoint2.Max(mostPending, CEntMan.System<KsPendingDamageSystem>().GetPendingDamage(clientWallUid.Value));
-                keptFlewBackPastWall |= TryGetKeptCopy() is { } keptUid &&
-                                        GetVelocity(CEntMan, keptUid).X < 0f &&
-                                        CEntMan.System<SharedTransformSystem>().GetWorldPosition(keptUid).X < wallX;
+                keptCameBack |= TryGetKeptCopy() is { } keptUid && GetVelocity(CEntMan, keptUid).X < 0f;
             });
         }
 
@@ -130,10 +129,10 @@ public sealed partial class KsPredictedSpawnTest
         Assert.Multiple(() =>
         {
             Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
-            Assert.That(mostPending, Is.EqualTo(FixedPoint2.Zero), "the shooter's own reflected bullet dealt damage of its own");
+            Assert.That(mostPending, Is.EqualTo(dealt), "the shooter's own bullet did not show what it would deal as it came back");
             Assert.That(mostShown, Is.EqualTo(dealt), "the shooter was shown more damage than the server dealt");
             Assert.That(seen, Is.Not.Empty.And.All.EqualTo(1), $"the shooter did not see one bullet throughout: {string.Join(", ", visibleBullets)}");
-            Assert.That(keptFlewBackPastWall, "the shooter's own bullet did not fly on back, over where the wall is, until the server's took over");
+            Assert.That(keptCameBack, "the shooter's own bullet did not fly back itself");
         });
     }
 
@@ -226,17 +225,18 @@ public sealed partial class KsPredictedSpawnTest
     }
 
     /// <summary>
-    ///     The shooter's own bullet, reflected, hits nothing more, whatever it was touching already: contacts it has are not
-    ///         filtered again, and hits found by the state reset are dealt an update later.
+    ///     The shooter's own bullet, reflected, hits what it flies on into, as the server's will, and not what it is flying
+    ///         away from: turned round on the spot, it overlaps what stands beside its reflector.
     /// </summary>
     [Test]
-    public async Task ReflectedKeptBulletDealsNoHitItAlreadyHad()
+    public async Task ReflectedKeptBulletHitsOnlyWhatIsAheadOfIt()
     {
-        EntityUid reflectorUid = default, wallUid = default;
+        EntityUid reflectorUid = default, wallUid = default, wallBehindUid = default;
         await Server.WaitPost(() =>
         {
             reflectorUid = SEntMan.SpawnEntity(_testReflector, SpaceCoordinates(5f));
-            wallUid = SEntMan.SpawnEntity(_testInjurableWall, SpaceCoordinates(10f));
+            wallUid = SEntMan.SpawnEntity(_testInjurableWall, SpaceCoordinates(-10f));
+            wallBehindUid = SEntMan.SpawnEntity(_testInjurableWall, SpaceCoordinates(10f));
         });
         await RunTicks(5);
 
@@ -246,15 +246,21 @@ public sealed partial class KsPredictedSpawnTest
             var keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(0f), user: CPlayer);
             var projectileComponent = CEntMan.GetComponent<ProjectileComponent>(keptUid);
 
+            CEntMan.System<SharedPhysicsSystem>().SetLinearVelocity(keptUid, new Vector2(40f, 0f));
+
             projectileSystem.DoHit(keptUid, ToClient(reflectorUid));
             Assert.That(projectileComponent.Shooter, Is.EqualTo(ToClient(reflectorUid)), "precondition: the kept bullet was reflected");
+
+            var pendingDamageSystem = CEntMan.System<KsPendingDamageSystem>();
+            projectileSystem.DoHit(keptUid, ToClient(wallBehindUid));
+            Assert.That(projectileComponent.ProjectileSpent, Is.False, "the reflected bullet hit what it was flying away from");
 
             projectileSystem.DoHit(keptUid, ToClient(wallUid));
             Assert.Multiple(() =>
             {
-                Assert.That(projectileComponent.ProjectileSpent, Is.False, "the reflected kept bullet was spent on what it touched next");
-                Assert.That(CEntMan.System<KsPendingDamageSystem>().GetPendingDamage(ToClient(wallUid)), Is.EqualTo(FixedPoint2.Zero), "it showed damage of its own");
-                Assert.That(CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).PlayedImpacts, Is.Empty, "it played an impact of its own");
+                Assert.That(projectileComponent.ProjectileSpent, "the reflected bullet flew through what it came to next");
+                Assert.That(pendingDamageSystem.GetPendingDamage(ToClient(wallUid)), Is.GreaterThan(FixedPoint2.Zero), "it did not show its damage");
+                Assert.That(CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).PlayedImpacts, Has.Count.EqualTo(1), "it did not play its impact");
             });
         });
     }
@@ -336,8 +342,8 @@ public sealed partial class KsPredictedSpawnTest
     }
 
     /// <summary>
-    ///     A shot only the shooter's client sees reflected: the server's flies on, is never released, and stays hidden. Once
-    ///         that is clear the shooter's own bullet joins it, is theirs again, and hits what it hits.
+    ///     A shot only the shooter's client sees reflected: the server's flies on, and stays hidden. Once that is clear the
+    ///         shooter's own bullet, which has not got back to them yet, joins it, is theirs again, and hits what it hits.
     /// </summary>
     [Test]
     public async Task ShotOnlyTheClientSeesReflectedRejoinsTheServers()
@@ -352,11 +358,11 @@ public sealed partial class KsPredictedSpawnTest
         {
             shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
             stepLength = SEntMan.GetComponent<GunComponent>(SEntMan.GetEntity(gunNetEntity)).ProjectileSpeedModified * TickPeriod;
-            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(60f * stepLength, 0f), MapData.MapId));
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(80f * stepLength, 0f), MapData.MapId));
         });
         await RunTicks(ReflectionTickBias);
         await Client.WaitPost(() =>
-            CEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(5f * stepLength, 0f), MapData.MapId)));
+            CEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(40f * stepLength, 0f), MapData.MapId)));
 
         var impacts = new HashSet<EntityUid>();
         bool wasReflected = false, rejoined = false;
@@ -391,6 +397,42 @@ public sealed partial class KsPredictedSpawnTest
         {
             Assert.That(rejoined, "the shooter's own bullet flew off instead of joining the server's");
             Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+        });
+    }
+
+    /// <summary>
+    ///     The same, but the shooter's own bullet comes back at them and hits them before it is clear that the server's never
+    ///         will: they see the server's from then on, and where it hits.
+    /// </summary>
+    [Test]
+    public async Task ShotOnlyTheClientSeesReflectedIntoItsShooterIsShownAgain()
+    {
+        var (gunNetEntity, shooterPosition, stepLength) = await PrepareReflectedShot(ReflectionTickBias);
+        await Server.WaitPost(() => SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(80f * stepLength, 0f), MapData.MapId)));
+        await RunTicks(ReflectionTickBias);
+        await Client.WaitPost(() =>
+            CEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(5f * stepLength, 0f), MapData.MapId)));
+
+        var watch = new ReflectionWatch();
+        var impacts = new HashSet<EntityUid>();
+        var shownAhead = false;
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(100f * stepLength, 0f));
+        for (var tick = 0; tick < 130; tick++)
+        {
+            await WatchTick(watch);
+            await Client.WaitPost(() =>
+            {
+                CollectImpacts(impacts);
+                shownAhead |= TryGetKeptCopy() == null && FindVisibleBulletPosition() is { } position && position.X > shooterPosition.X + 40f * stepLength;
+            });
+        }
+
+        Assert.That(watch.KeptReflections, Is.EqualTo(1), "precondition: the shooter's own bullet was reflected");
+        Assert.That(watch.ServerReflections, Is.Zero, "precondition: the server's bullet was not");
+        Assert.Multiple(() =>
+        {
+            Assert.That(shownAhead, "the shooter never saw the bullet that flew on");
+            Assert.That(impacts, Has.Count.EqualTo(2), "the shooter was not shown the hit on them and the one on the wall");
         });
     }
 }

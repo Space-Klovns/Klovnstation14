@@ -8,7 +8,7 @@
   id: KsBaseSyringeAmmo
   components:
   - type: EmbeddableProjectile
-    offset: "0,-0.1"
+    offset: "-0.1,0" # 0.1 in, along the needle: turned by the flight and, twice, by the syringe's ThrowingAngle
     minimumSpeed: 3
     removalTime: 0.25
     embedOnThrow: false
@@ -33,13 +33,15 @@
         friction: 0.2
       projectile:
         shape:
-          !type:PhysShapeAabb
-          bounds: "-0.1,-0.3,0.1,0.3"
+          !type:PhysShapeCircle # the needle's end, 0.3 ahead of the middle
+          radius: 0.1
+          position: -0.14,-0.14
         hard: false
         mask:
         - Impassable
         - BulletImpassable
   - type: Projectile
+    angle: 45 # drawn with the needle to the bottom left
     deleteOnCollide: false
     onlyCollideWhenShot: true
     damage:

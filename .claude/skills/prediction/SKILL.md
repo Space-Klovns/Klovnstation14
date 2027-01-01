@@ -32,28 +32,46 @@ predicting client ends up showing**. Pick by that.
     verb, action or test sprays the server's vapors alone.
 - **The kept copy never hears from the server again**, so it can't follow anything done to the real one. That's why
   gameplay-relevant entities don't use this mode. Where the server's copy goes on to do something the kept one can't
-  follow (it stays where it hit, it is reflected), call `ReleaseToServer`: the user's client shows the server's copy and
-  deletes its own.
+  follow (it stays where it hit), call `ReleaseToServer` on the server: the user's client shows the server's copy and
+  deletes its own. On a client it does nothing.
   - **Decide it once the tick's hits are dealt with, not in the hit handler**: a later handler can have the shot go on.
     `GatherableSystem` makes a plasma cutter's bolt unspent again after its hit, and released at its first rock it vanished
     for its shooter and played every later rock twice.
-  - **A kept copy that predicts the release itself** (it was reflected first) **hits nothing more and is not steered**
-    (`IsHandedOver`): the server's released copy makes those hits, and they are not matched to the kept one's, so the
-    impact and the damage showed twice. Ask it where the hit is dealt (`DoHit`) as well as in `PreventCollideEvent`:
-    contacts already made, and hits put off by a state reset, are not filtered again.
-  - **It can be wrong about the release.** Once the server's state is well past where it was handed over and the server's
-    copy still isn't released, it is taken back (`TryTakeBack`): put straight on the server's copy, not steered there
-    through whatever turned it away.
+  - **A reflection is not a release**: both copies are turned the same way by the same roll (`GetReflectionSeed`), so the
+    kept one flies on, and hits and is steered as before. Each side counts its own copy's reflections
+    (`KsPredictedSpawnComponent.Reflections`). Equal counts mean the two are on the same leg of the shot: only then is the
+    kept copy steered towards the server's, and only hits of the same leg are matched
+    (`KsPredictedSpawnImpactEvent.Reflections`).
+  - **Where the counts differ, the client settles it** (`KsPredictedSpawnSystem.Reflections.cs`). The server's copy
+    reflected more often: it is shown in place of the kept one (`TakeOverIfReflected`). The kept one reflected more often,
+    and the server's state is well past that point (`ReflectionMargin`): only this client saw it, so the reflection is
+    undone and the kept copy put straight on the server's (`TryUndoReflection`), or the server's is shown if the kept one is
+    already gone (`TakeOverFromGone`). Until then it is left alone: the kept copy is ahead, and the server's may
+    be about to follow.
+  - **Equal counts don't mean the same way.** The two can be turned away by different things: once reflected, the kept copy
+    is turned towards the server's rotation too, not only its position and velocity (`TurnTowardsServerCopy`). If it was
+    spent on something the server's has flown well past, the server's is shown (`TakeOverFromGone`). A reflected server's
+    copy that no kept one was ever matched to is shown once none can turn up any more (`TakeOverUnpaired`).
+  - **The user is shown each reflection once, by its number, not by tick or place**: `TryShareReflection` shows the kept
+    copy's at once, and the server sends its own to the user alone (`KsPredictedSpawnReflectedEvent`), which shows only if
+    that number has not been. A popup or sound sent to them any other way comes twice, as the copies are reflected on
+    different ticks. Everyone else gets the server's, with the user filtered out.
+  - **Where it was reflected, a projectile hits nothing it is flying away from** (`KsIsLeavingBehind`, on both sides):
+    turned round on the spot, it overlaps what stands beside its reflector, and the next wall along turned it back into
+    the first. Only there: a reflected round leaving a vehicle holes the hull it comes out of.
   - **A shot released and spent on the tick it was spawned is never sent**, so its hit is all the client hears of it.
     `KsPredictedSpawnImpactEvent` names the shot to its user, released or not; the client ends the live copy of the
     same `ShotOrdinal`, and never takes another live one, whose own server copy is still to come.
   - **The tick a kept copy does something on is not `CurTick`** in its handler, which may be a re-predicted tick or
     state application: use the last first-time predicted tick (`_lastFirstTimeTick`).
-  - Whatever hides the server's copy checks `Released` as well as `PredictingUser` (`KsParticlesSystem.IsHidden`).
+  - **Whatever else draws the server's copy asks the client's `KsPredictedSpawnSystem.IsHiddenHere(uid)`** whether to, as
+    `KsParticlesSystem` does, and never works it out from `PredictingUser`: a copy that is `Released`, or that this client
+    took over (`KsHiddenServerCopyComponent.TakenOver`), is shown here after all.
 - **What a kept copy rolls comes from `GetShotSeed`**, never the tick: it is the same on both sides, and different for each
   pellet of a shell (`ShotOrdinal`, counted per user and tick by the server and their client alike). It outlives a release,
-  as the kept copy may have rolled hits before it heard. Only a reflection uses `GetReflectionSeed`, null once released: with
-  one seed, a shot back at the same reflector would be turned the same way every time.
+  as the kept copy may have rolled hits before it heard. Only a reflection uses `GetReflectionSeed`, which also takes in
+  how many there have been (with one seed, a shot back at the same reflector would be turned the same way every time) and is
+  null once released.
 - **Gate a kept copy's one-off effects on `KsSharedPredictedSpawnSystem.IsFirstTimePredicted(uid)`**, not
   `IGameTiming.IsFirstTimePredicted`. Its physics steps only on first-time ticks, but its contacts are found by the next
   pass, usually a re-predicted tick, so the timing gate drops its impact effect.

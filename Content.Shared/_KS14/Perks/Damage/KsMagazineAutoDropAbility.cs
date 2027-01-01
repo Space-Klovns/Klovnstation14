@@ -43,7 +43,7 @@ public sealed partial class KsMagazineAutoDropSystem : EntitySystem
             _perkGunSystem.GetAmmoCount(magazineUid) > 0)
             return;
 
-        if (_itemSlotsSystem.TryEject(gunUid, SharedGunSystem.MagazineSlot, null, out _, excludeUserAudio: true))
+        if (_itemSlotsSystem.KsTryEjectByItself(gunUid, SharedGunSystem.MagazineSlot, entity.Owner, out _))
             _audioSystem.PlayPredicted(entity.Comp.Sound, gunUid, entity.Owner);
     }
 }
