@@ -78,7 +78,8 @@ public partial class FancyWindow
     private void KsAddEdgeGrip()
     {
         AddChild(new KsWindowEdgeGrip(
-            point => (GetDragModeFor(point) & ~DragMode.Move) != DragMode.None && (_ksChromed || KsInEdgeStrip(point)),
+            point => (GetDragModeFor(point) & ~DragMode.Move) != DragMode.None
+                     && (_ksChromed ? !KsOnTitleBarButton(point) : KsInEdgeStrip(point)),
             point =>
             {
                 var mode = GetDragModeFor(point) & ~DragMode.Move;
@@ -105,13 +106,37 @@ public partial class FancyWindow
             || point.X >= Size.X - stripWidth || point.Y >= Size.Y - stripWidth;
     }
 
+    /// <summary>
+    ///     Whether a button in the tgui title bar is under the top handle here. The button keeps the press, but for the right
+    ///         handle's column, which is the window's all the way up.
+    /// </summary>
+    private bool KsOnTitleBarButton(Vector2 point)
+    {
+        if (point.Y >= KsTguiWindowZones.TopHandle || point.X > Size.X - KsTguiWindowZones.RightHandle)
+            return false;
+
+        foreach (var child in CloseButton.Parent!.Children)
+        {
+            if (child is BaseButton { Visible: true } &&
+                UIBox2.FromDimensions(child.GlobalPosition - GlobalPosition, child.Size).Contains(point))
+                return true;
+        }
+
+        return false;
+    }
+
     private DragMode KsTguiDragMode(Vector2 relativeMousePos)
     {
         return KsTguiWindowZones.Classify(relativeMousePos, Size, Resizable) switch
         {
             KsTguiDragZone.Move => DragMode.Move,
+            KsTguiDragZone.Top => DragMode.Top,
             KsTguiDragZone.Bottom => DragMode.Bottom,
+            KsTguiDragZone.Left => DragMode.Left,
             KsTguiDragZone.Right => DragMode.Right,
+            KsTguiDragZone.TopLeft => DragMode.Top | DragMode.Left,
+            KsTguiDragZone.TopRight => DragMode.Top | DragMode.Right,
+            KsTguiDragZone.BottomLeft => DragMode.Bottom | DragMode.Left,
             KsTguiDragZone.BottomRight => DragMode.Bottom | DragMode.Right,
             _ => DragMode.None,
         };

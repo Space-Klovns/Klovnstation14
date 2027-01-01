@@ -9,7 +9,8 @@ namespace Content.Shared.Tiles;
 /// <summary>
 ///     Locked tiles (<see cref="ProtectedGridComponent.TilesLocked"/>): every tile change on such a grid is undone where
 ///         it happens, so prying, cutting, RCDs, explosions, singularities, anomalies and anything written later all
-///         fail alike, with no list of routes to keep up to date.
+///         fail alike, with no list of routes to keep up to date. The one way past is to ask for it, with
+///         <see cref="SetTilePastLock"/>.
 /// </summary>
 /// <remarks>
 ///     Undone inside the engine's <see cref="TileChangedEvent"/>, before the engine regenerates the grid's collision,
@@ -38,6 +39,9 @@ public sealed partial class ProtectedGridSystem
     // Transient: the tiles being put back, and whether this system is the one changing them right now.
     private readonly List<(Vector2i GridIndices, Tile Tile)> _restoredTiles = new();
     private EntityUid? _restoringGridUid;
+
+    // Transient: the grid whose tile is being changed past its lock right now.
+    private EntityUid? _pastLockGridUid;
 
     // Transient, server only: the newest entities, oldest first, each with the tick it was made on.
     private readonly Queue<(EntityUid Uid, GameTick Tick)> _newestEntities = new();
@@ -86,6 +90,25 @@ public sealed partial class ProtectedGridSystem
         Dirty(gridUid, protectedGridComponent);
     }
 
+    /// <summary>
+    ///     Changes a tile whether or not the grid's tiles are locked, and leaves them as locked as they were. For what the
+    ///         grid itself is built to do, such as a lift making room for itself, and never for what a player does to it.
+    /// </summary>
+    public void SetTilePastLock(Entity<MapGridComponent> gridEntity, Vector2i gridIndices, Tile tile)
+    {
+        // Put back to what it was rather than to null: changing a tile can have another changed from inside its event.
+        var previousGridUid = _pastLockGridUid;
+        _pastLockGridUid = gridEntity.Owner;
+        try
+        {
+            _map.SetTile(gridEntity.Owner, gridEntity.Comp, gridIndices, tile);
+        }
+        finally
+        {
+            _pastLockGridUid = previousGridUid;
+        }
+    }
+
     [SubscribeLocalEvent]
     private void OnTileChanged(Entity<ProtectedGridComponent> entity, ref TileChangedEvent args)
     {
@@ -101,7 +124,7 @@ public sealed partial class ProtectedGridSystem
         }
 
         // A client applying the server's state is shown what the server already allowed.
-        if (!entity.Comp.TilesLocked || _timing.ApplyingState)
+        if (!entity.Comp.TilesLocked || _timing.ApplyingState || _pastLockGridUid == entity.Owner)
             return;
 
         _restoredTiles.Clear();

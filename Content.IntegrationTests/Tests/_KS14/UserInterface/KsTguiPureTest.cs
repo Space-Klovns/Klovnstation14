@@ -216,12 +216,24 @@ public sealed class KsTguiPureTest
     }
 
     /// <summary>
-    ///     tgui's handles: south 6, east 3, a 20 corner, and none to the north or west.
+    ///     tgui's handles: south 6, east 3, a 20 corner. Ours to the north (4, so the title bar still moves the window) and
+    ///         west (3), whose corners are only the ends of the edges.
     /// </summary>
     [TestCase(200f, 10f, true, KsTguiDragZone.Move)]
     [TestCase(200f, 31f, true, KsTguiDragZone.Move)]
     [TestCase(200f, 33f, true, KsTguiDragZone.None)]
-    [TestCase(1f, 200f, true, KsTguiDragZone.None)]
+    [TestCase(200f, 3f, true, KsTguiDragZone.Top)]
+    [TestCase(200f, 5f, true, KsTguiDragZone.Move)]
+    [TestCase(1f, 200f, true, KsTguiDragZone.Left)]
+    [TestCase(5f, 200f, true, KsTguiDragZone.None)]
+    [TestCase(1f, 1f, true, KsTguiDragZone.TopLeft)]
+    [TestCase(15f, 2f, true, KsTguiDragZone.TopLeft)]
+    [TestCase(10f, 10f, true, KsTguiDragZone.Move)]
+    [TestCase(399f, 10f, true, KsTguiDragZone.TopRight)]
+    [TestCase(385f, 2f, true, KsTguiDragZone.TopRight)]
+    [TestCase(1f, 390f, true, KsTguiDragZone.BottomLeft)]
+    [TestCase(15f, 398f, true, KsTguiDragZone.BottomLeft)]
+    [TestCase(15f, 385f, true, KsTguiDragZone.None)]
     [TestCase(200f, 395f, true, KsTguiDragZone.Bottom)]
     [TestCase(398f, 200f, true, KsTguiDragZone.Right)]
     [TestCase(395f, 200f, true, KsTguiDragZone.None)]
@@ -229,6 +241,8 @@ public sealed class KsTguiPureTest
     [TestCase(385f, 385f, false, KsTguiDragZone.None)]
     [TestCase(200f, 395f, false, KsTguiDragZone.None)]
     [TestCase(200f, 10f, false, KsTguiDragZone.Move)]
+    [TestCase(200f, 2f, false, KsTguiDragZone.Move)]
+    [TestCase(1f, 200f, false, KsTguiDragZone.None)]
     public void WindowZones(float x, float y, bool resizable, KsTguiDragZone expected)
     {
         var zone = KsTguiWindowZones.Classify(new Vector2(x, y), new Vector2(400f, 400f), resizable);

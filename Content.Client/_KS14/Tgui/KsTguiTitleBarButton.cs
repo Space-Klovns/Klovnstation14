@@ -31,6 +31,12 @@ public sealed class KsTguiTitleBarButton : BaseButton
     /// </summary>
     public static readonly Color NeutralHoverColor = KsTguiPalettes.Translucent(Color.White, 0.1f, KsTguiPalettes.Base);
 
+    /// <summary>
+    ///     How much of the right of this, while the window can be resized, is the window's corner and not the button's. For the
+    ///         last button in the bar, which otherwise covers that corner.
+    /// </summary>
+    public Func<float>? RightEdgeInset;
+
     private readonly Texture _icon;
     private readonly Color _hoverColor;
 
@@ -44,6 +50,11 @@ public sealed class KsTguiTitleBarButton : BaseButton
         _icon = icon;
         _hoverColor = hoverColor;
         MinSize = new Vector2(ButtonWidth, KsTguiGeometry.TitleBarHeight);
+    }
+
+    protected override bool HasPoint(Vector2 point)
+    {
+        return base.HasPoint(point) && point.X <= Width - (RightEdgeInset?.Invoke() ?? 0f);
     }
 
     protected override void FrameUpdate(FrameEventArgs args)

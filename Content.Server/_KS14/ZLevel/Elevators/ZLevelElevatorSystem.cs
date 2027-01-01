@@ -4,6 +4,7 @@ using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Elevators;
 using Content.Shared._KS14.ZLevel.Transit;
+using Content.Shared.Tiles;
 using Robust.Server.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -26,6 +27,7 @@ namespace Content.Server._KS14.ZLevel.Elevators;
 public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
 {
     [Dependency] private KsZLevelGapSystem _gapSystem = default!;
+    [Dependency] private ProtectedGridSystem _protectedGridSystem = default!;
     [Dependency] private ShuttleSystem _shuttleSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
@@ -234,7 +236,8 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
                     _mapSystem.GetTileRef(otherGridEntity.Owner, otherGridEntity.Comp, tileIndices).Tile
                 ));
 
-                _mapSystem.SetTile(otherGridEntity.Owner, otherGridEntity.Comp, tileIndices, Tile.Empty);
+                // A speczone's or raid's floor is locked against everything else, but its own lift has to fit.
+                _protectedGridSystem.SetTilePastLock(otherGridEntity, tileIndices, Tile.Empty);
             }
         }
     }
@@ -248,27 +251,12 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     /// </remarks>
     private void RestoreCutTiles(EntityUid elevatorUid)
     {
-        if (!TryComp<ZLevelElevatorCutTilesComponent>(elevatorUid, out var cutComponent))
-            return;
-
-        foreach (var (gridUid, tileIndices, tile) in cutComponent.CutTiles)
-        {
-            if (TerminatingOrDeleted(gridUid) ||
-                !_mapGridQuery.TryGetComponent(gridUid, out var gridComponent))
-                continue;
-
-            if (!_mapSystem.GetTileRef(gridUid, gridComponent, tileIndices).Tile.IsEmpty)
-                continue;
-
-            _mapSystem.SetTile(gridUid, gridComponent, tileIndices, tile);
-        }
-
-        cutComponent.CutTiles.Clear();
         RemComp<ZLevelElevatorCutTilesComponent>(elevatorUid);
     }
 
     /// <summary>
-    ///     An elevator destroyed where it stood still has to leave the floor it cut behind it intact.
+    ///     Here rather than where the elevator leaves, as one destroyed where it stood still has to leave the floor it cut
+    ///         behind it intact.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnCutTilesShutdown(Entity<ZLevelElevatorCutTilesComponent> entity, ref ComponentShutdown args)
@@ -280,7 +268,7 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
                 !_mapSystem.GetTileRef(gridUid, gridComponent, tileIndices).Tile.IsEmpty)
                 continue;
 
-            _mapSystem.SetTile(gridUid, gridComponent, tileIndices, tile);
+            _protectedGridSystem.SetTilePastLock((gridUid, gridComponent), tileIndices, tile);
         }
 
         entity.Comp.CutTiles.Clear();

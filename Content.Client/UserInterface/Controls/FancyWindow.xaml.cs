@@ -82,7 +82,7 @@ namespace Content.Client.UserInterface.Controls
 
         protected override DragMode GetDragModeFor(Vector2 relativeMousePos)
         {
-            // KS14 start: tgui moves from the title bar only, and resizes from the south and east only
+            // KS14 start: tgui moves from the title bar only, and has edges of its own
             if (KsChromed)
                 return KsTguiDragMode(relativeMousePos);
             // KS14 end
