@@ -50,8 +50,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         public int ShotOrdinal;
         public MapCoordinates Coordinates;
         public TimeSpan GoneTime;
+        public GameTick GoneTick;
         public NetEntity? ServerCopyNetEntity;
-        public List<(EntityUid Target, MapCoordinates Coordinates)> PlayedImpacts = new();
+        public List<(EntityUid Target, MapCoordinates Coordinates, int Reflections)> PlayedImpacts = new();
+        public int Reflections;
+        public int ShownReflections;
+        public GameTick LastReflectedTick;
     }
 
     public override void Initialize()
@@ -74,6 +78,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         if (firstTimePredicted)
         {
             _lastFirstTimeTick = GameTiming.CurTick;
+            ShowPendingReflections();
+            TakeOverFromGone();
+            TakeOverUnpaired();
             _goneShots.RemoveAll(gone => GameTiming.CurTime > gone.GoneTime + UnpairedLifetime);
         }
 
@@ -115,8 +122,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Pulls a kept copy towards where its server copy is now, and its velocity towards the server copy's, so a
     ///         shot the server fired differently (lag compensation, a reflection) ends up with the real one over a
-    ///         few frames, instead of flying on apart from it or jumping to it. One that was handed over is left alone,
-    ///         unless it turns out that only this client saw it reflected.
+    ///         few frames, instead of flying on apart from it or jumping to it. One that has been reflected where the server's
+    ///         has yet to get is left alone, unless it turns out that only this client saw it reflected.
     /// </summary>
     private void FollowServerCopy(Entity<KsKeptPredictedSpawnComponent, TransformComponent> entity)
     {
@@ -130,9 +137,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             return;
 
         var fraction = 1f - MathF.Exp(-(float)GameTiming.TickPeriod.TotalSeconds / CorrectionTime);
-        if (IsHandedOver(uid))
+        if (GetReflections(uid) != GetReflections(serverUid))
         {
-            if (!TryTakeBack((uid, keptComponent), serverUid))
+            if (!TryUndoReflection((uid, keptComponent), serverUid))
                 return;
 
             // Straight there: what lies between the two, which only this client's was reflected by, is not to be hit again.
@@ -142,6 +149,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         var offset = serverCoordinates.Position - keptCoordinates.Position;
         if (offset.LengthSquared() > 1e-8f)
             _transformSystem.SetWorldPosition((uid, transformComponent), keptCoordinates.Position + offset * fraction);
+
+        TurnTowardsServerCopy(uid, serverUid, fraction);
 
         if (!_physicsQuery.TryComp(uid, out var physicsComponent))
             return;
@@ -304,8 +313,16 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// </summary>
     private bool IsHiddenHere(Entity<KsPredictedSpawnComponent> entity)
     {
-        return !entity.Comp.Released && IsOwnServerCopy(entity);
+        return !entity.Comp.Released &&
+               IsOwnServerCopy(entity) &&
+               !(_hiddenQuery.TryComp(entity.Owner, out var hiddenComponent) && hiddenComponent.TakenOver);
     }
+
+    /// <summary>
+    ///     Whether an entity is the server's copy of a shot this client shows its own copy of instead. For whatever draws
+    ///         entities by other means than their sprite and light, which are switched off here.
+    /// </summary>
+    public bool IsHiddenHere(EntityUid uid) => _predictedSpawnQuery.TryComp(uid, out var component) && IsHiddenHere((uid, component));
 
     [SubscribeLocalEvent]
     private void OnUpdateIsPredicted(Entity<KsPredictedSpawnComponent> entity, ref UpdateIsPredictedEvent args)
@@ -363,8 +380,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             ShotOrdinal = entity.Comp.ShotOrdinal,
             Coordinates = _transformSystem.GetMapCoordinates(entity.Owner),
             GoneTime = GameTiming.CurTime,
+            GoneTick = _lastFirstTimeTick,
             ServerCopyNetEntity = entity.Comp.ServerCopyNetEntity,
             PlayedImpacts = entity.Comp.PlayedImpacts,
+            Reflections = GetReflections(entity.Owner),
+            ShownReflections = entity.Comp.ShownReflections,
+            LastReflectedTick = entity.Comp.LastReflectedTick,
         });
     }
 }

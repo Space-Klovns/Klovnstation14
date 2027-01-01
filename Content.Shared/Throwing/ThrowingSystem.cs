@@ -110,7 +110,8 @@ public sealed partial class ThrowingSystem : EntitySystem
         ThrowingUnanchorStrength unanchor = ThrowingUnanchorStrength.None,
         // <Trauma>
         bool throwInAir = true,
-        bool predicted = true)
+        bool predicted = true,
+        bool ksPointAlongThrow = false /* KS14: added param, points where it goes rather than spin */)
     // </Trauma>
     {
         if (!_physicsQuery.TryComp(uid, out var physics))
@@ -125,7 +126,7 @@ public sealed partial class ThrowingSystem : EntitySystem
             user,
             pushbackRatio,
             friction, compensateFriction: compensateFriction, recoil: recoil, animated: animated, playSound: playSound, doSpin: doSpin,
-            throwInAir: throwInAir, predicted: predicted); // Trauma
+            throwInAir: throwInAir, predicted: predicted /* Trauma */, ksPointAlongThrow: ksPointAlongThrow /* KS14: added arg */);
     }
 
     /// <summary>
@@ -155,7 +156,8 @@ public sealed partial class ThrowingSystem : EntitySystem
         ThrowingUnanchorStrength unanchor = ThrowingUnanchorStrength.None,
         // <Trauma>
         bool throwInAir = true,
-        bool predicted = true)
+        bool predicted = true,
+        bool ksPointAlongThrow = false /* KS14: added param, points where it goes rather than spin */)
     // </Trauma>
     {
         if (baseThrowSpeed <= 0 || direction == Vector2Helpers.Infinity || direction == Vector2Helpers.NaN || direction == Vector2.Zero || friction < 0)
@@ -207,7 +209,7 @@ public sealed partial class ThrowingSystem : EntitySystem
         // Give it a l'il spin.
         if (doSpin)
         {
-            if (physics.InvI > 0f && (!TryComp(uid, out throwingAngle) || throwingAngle.AngularVelocity))
+            if (!ksPointAlongThrow /* KS14: added */ && physics.InvI > 0f && (!TryComp(uid, out throwingAngle) || throwingAngle.AngularVelocity))
             {
                 _physics.ApplyAngularImpulse(uid, ThrowAngularImpulse / physics.InvI, body: physics);
             }

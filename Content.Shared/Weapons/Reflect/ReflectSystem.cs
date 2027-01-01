@@ -135,15 +135,16 @@ public sealed partial class ReflectSystem : EntitySystem
         var newRot = rotation.RotateVec(locRot.ToVec());
         _transform.SetLocalRotation(projectile, newRot.ToAngle());
 
-        KsPlayReflected(reflector.Comp, user, _ksPredictedSpawnSystem.GetHitPredictingUser(projectile), _ksPredictedSpawnSystem.IsFirstTimePredicted(projectile)); // KS14: was PlayAudioAndPopup, heard by its shooter only
+        KsPlayProjectileReflected(reflector.Comp, user, projectile); // KS14: was PlayAudioAndPopup, heard by its shooter only
 
         if (Resolve(projectile, ref projectile.Comp, false))
         {
             _adminLogger.Add(LogType.BulletHit, LogImpact.Medium, $"{ToPrettyString(user)} reflected {ToPrettyString(projectile)} from {ToPrettyString(projectile.Comp.Weapon)} shot by {projectile.Comp.Shooter}");
 
-            // KS14 start: remember the gun
+            // KS14 start: remember the gun, and where
             projectile.Comp.KsReflectedGun = TerminatingOrDeleted(projectile.Comp.KsGun) ? null : projectile.Comp.KsGun;
             projectile.Comp.KsReflector = user;
+            projectile.Comp.KsReflectedAt = _transform.GetMapCoordinates(projectile);
             // KS14 end
             projectile.Comp.Shooter = user;
             projectile.Comp.Weapon = user;

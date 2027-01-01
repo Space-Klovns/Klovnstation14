@@ -51,6 +51,9 @@ public sealed class KsPredictedSpawnImpactEvent : EntityEventArgs
     /// </summary>
     public bool Released;
 
+    /// <inheritdoc cref="KsPredictedSpawnComponent.Reflections"/>
+    public int Reflections;
+
     /// <summary>
     ///     Where the server's copy was when it hit.
     /// </summary>
