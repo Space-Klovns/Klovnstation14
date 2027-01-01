@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Portal;
 using Content.Shared._KS14.FieldCommander;
 using Robust.Client.Graphics;
 using Robust.Shared.Utility;
@@ -34,7 +35,7 @@ public sealed partial class StencilOverlay
 
         var worldAABB = args.WorldAABB;
         var worldBounds = args.WorldBounds;
-        var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
+        var position = KsPortalRenderSystem.GetBackdropCentre(args.Viewport.Eye);
         var localAABB = invMatrix.TransformBox(worldAABB);
 
         worldHandle.RenderInRenderTarget(res.Blep!, () =>

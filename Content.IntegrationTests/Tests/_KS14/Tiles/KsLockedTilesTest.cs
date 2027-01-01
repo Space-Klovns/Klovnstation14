@@ -241,6 +241,70 @@ public sealed class KsLockedTilesTest : GameTest
                 Assert.That(after, Is.Not.EquivalentTo(before), "the control: an explosion breaks unlocked tiles");
         });
     }
+
+    /// <summary>
+    ///     A piece that splits off a locked floor is protected just as the floor is: locked, and with the same tiles to
+    ///         its name, which it numbers afresh. A piece of an unlocked one isn't.
+    /// </summary>
+    [Test]
+    public async Task PiecesOfALockedGridAreLocked([Values] bool locked)
+    {
+        var grid = await MakeFloor(locked);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mapSystem = Server.System<SharedMapSystem>();
+            var transformSystem = Server.System<SharedTransformSystem>();
+            transformSystem.SetWorldPositionRotation(grid.Owner, new Vector2(20f, -10f), Angle.FromDegrees(90));
+
+            // A floor of a map's own, unlike a test's, has its original tiles noted by now.
+            SEntMan.RunMapInit(grid.Owner, SEntMan.GetComponent<MetaDataComponent>(grid.Owner));
+
+            // Down a column right of the middle: the left part is the larger, and stays the grid it was.
+            var cut = new List<(Vector2i GridIndices, Tile Tile)>();
+            for (var y = -Half; y <= Half; y++)
+                cut.Add((new Vector2i(1, y), Tile.Empty));
+
+            Server.System<ProtectedGridSystem>().SetTilesPastLock(grid, cut);
+
+            var onPiece = transformSystem.ToMapCoordinates(mapSystem.GridTileToLocal(grid.Owner, grid.Comp, new Vector2i(Half, 0)));
+            Assert.That(mapSystem.TryFindGridAt(onPiece, out var pieceUid, out var foundGrid), Is.True);
+            var pieceGrid = foundGrid!;
+            Assert.That(pieceUid, Is.Not.EqualTo(grid.Owner), "precondition: the floor should have split");
+
+            var pieceTile = mapSystem.WorldToTile(pieceUid, pieceGrid, onPiece.Position);
+            mapSystem.SetTile(pieceUid, pieceGrid, pieceTile, Tile.Empty);
+            Assert.That(mapSystem.GetTileRef(pieceUid, pieceGrid, pieceTile).Tile.IsEmpty, Is.Not.EqualTo(locked));
+
+            if (!locked)
+                return;
+
+            var pieceBase = new List<Vector2i>();
+            foreach (var indices in BaseTilesOf(pieceUid))
+            {
+                var position = transformSystem.ToMapCoordinates(mapSystem.GridTileToLocal(pieceUid, pieceGrid, indices)).Position;
+                pieceBase.Add(mapSystem.WorldToTile(grid.Owner, grid.Comp, position));
+            }
+
+            Assert.That(pieceBase, Is.Not.Empty.And.EquivalentTo(BaseTilesOf(grid.Owner)), "the piece's original tiles are not where the floor's are");
+        });
+    }
+
+    private List<Vector2i> BaseTilesOf(EntityUid gridUid)
+    {
+        var tiles = new List<Vector2i>();
+        foreach (var (chunk, flags) in SComp<ProtectedGridComponent>(gridUid).BaseIndices)
+        {
+            for (var index = 0; index < 64; index++)
+            {
+                var relative = new Vector2i(index % 8, index / 8);
+                if (SharedMapSystem.FromBitmask(relative, flags))
+                    tiles.Add(chunk * 8 + relative);
+            }
+        }
+
+        return tiles;
+    }
 }
 
 /// <summary>

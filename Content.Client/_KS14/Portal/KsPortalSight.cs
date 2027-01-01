@@ -32,12 +32,16 @@ public static class KsPortalSight
     /// </summary>
     /// <remarks>
     ///     The viewer is not really over there, and what stands behind the far doorway is not in their way: the wall a
-    ///         portal is set against would otherwise black out the whole window. At worst this is the doorway itself.
+    ///         portal is set against would otherwise black out the whole window. At worst this is the doorway itself, and
+    ///         null if that is inside something too.
     /// </remarks>
     /// <param name="viewer">The viewer, carried through the portal.</param>
     /// <param name="doorwayStart">One end of the doorway, carried through the portal.</param>
-    /// <param name="isClear">Whether nothing blocks sight between two points.</param>
-    public static Vector2 FindOrigin<TState>(
+    /// <param name="isClear">
+    ///     Whether nothing blocks sight between two points. Between a point and itself, something does if the point is
+    ///         inside of it.
+    /// </param>
+    public static Vector2? FindOrigin<TState>(
         Vector2 viewer,
         Vector2 doorwayStart,
         Vector2 doorwayEnd,
@@ -80,6 +84,6 @@ public static class KsPortalSight
             return Vector2.Lerp(viewer, centre, clear);
         }
 
-        return centre;
+        return isClear(centre, centre, state) ? centre : null;
     }
 }

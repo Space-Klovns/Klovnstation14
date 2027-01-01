@@ -18,7 +18,7 @@ public sealed partial class KsPortalSightSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     /// <inheritdoc cref="KsPortalSight.FindOrigin{TState}"/>
-    public Vector2 FindOrigin(MapId mapId, Vector2 viewer, Vector2 doorwayStart, Vector2 doorwayEnd)
+    public Vector2? FindOrigin(MapId mapId, Vector2 viewer, Vector2 doorwayStart, Vector2 doorwayEnd)
     {
         return KsPortalSight.FindOrigin(
             viewer,
@@ -34,6 +34,10 @@ public sealed partial class KsPortalSightSystem : EntitySystem
     /// </remarks>
     private bool IsClear(MapId mapId, Vector2 from, Vector2 to)
     {
+        // The engine calls a ray without length clear wherever it is.
+        if (from == to)
+            return !IsInsideOccluder(mapId, to);
+
         return _occluderSystem.InRangeUnoccluded(
             new MapCoordinates(from, mapId),
             new MapCoordinates(to, mapId),
@@ -49,5 +53,19 @@ public sealed partial class KsPortalSightSystem : EntitySystem
 
                 return !KsSegmentBounds.Touches(state.From, state.To, bounds);
             });
+    }
+
+    private bool IsInsideOccluder(MapId mapId, Vector2 point)
+    {
+        var occluders = new HashSet<Entity<OccluderComponent, TransformComponent>>();
+        _occluderSystem.QueryAabb(occluders, mapId, Box2.CenteredAround(point, new Vector2(HitSlack)));
+
+        foreach (var occluder in occluders)
+        {
+            if (_occluderSystem.ContainsPoint(occluder.Comp1, occluder.Comp2, point))
+                return true;
+        }
+
+        return false;
     }
 }

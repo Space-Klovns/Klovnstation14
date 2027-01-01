@@ -11,6 +11,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.ZLevel.Elevators;
 
@@ -40,7 +41,7 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
 
     // Not readonly: FindGridsIntersecting takes it by ref so that it can grow or replace the list itself.
     private List<Entity<MapGridComponent>> _intersectingGrids = [];
-    private readonly List<Vector2i> _obstructingTiles = [];
+    private readonly List<(Vector2i GridIndices, Tile Tile)> _clearedTiles = [];
     private readonly List<EntityUid> _anchoredEntities = [];
 
     /// <summary>
@@ -206,40 +207,43 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
             if (otherGridEntity.Owner == gridEntity.Owner || _splitPieces.Contains(otherGridEntity.Owner))
                 continue;
 
-            // Gathered before anything is removed: SetTile can split a grid, which rewrites the very
-            //      chunks the enumerator is walking.
-            _obstructingTiles.Clear();
-            var tileEnumerator = _mapSystem.GetTilesIntersecting(
-                otherGridEntity.Owner,
-                otherGridEntity.Comp,
-                worldAabb,
-                ignoreEmpty: true
-            );
-
-            while (tileEnumerator.MoveNext(out var tileRef))
-                _obstructingTiles.Add(tileRef.GridIndices);
-
-            foreach (var tileIndices in _obstructingTiles)
-            {
-                _anchoredEntities.Clear();
-                _mapSystem.GetAnchoredEntities(otherGridEntity, tileIndices, _anchoredEntities);
-
-                foreach (var anchoredUid in _anchoredEntities)
-                {
-                    if (!TerminatingOrDeleted(anchoredUid))
-                        QueueDel(anchoredUid);
-                }
-
-                cutComponent.CutTiles.Add(new ZLevelElevatorCutTile(
-                    otherGridEntity.Owner,
-                    tileIndices,
-                    _mapSystem.GetTileRef(otherGridEntity.Owner, otherGridEntity.Comp, tileIndices).Tile
-                ));
-
-                // A speczone's or raid's floor is locked against everything else, but its own lift has to fit.
-                _protectedGridSystem.SetTilePastLock(otherGridEntity, tileIndices, Tile.Empty);
-            }
+            CutFootprint(cutComponent, otherGridEntity, worldAabb);
         }
+    }
+
+    /// <summary>
+    ///     Cuts every tile within the bounds out of one grid, in one go: the engine looks for splits after every change,
+    ///         and a floor joined only by the tile cut first would take the rest of the footprint with it to a new grid.
+    /// </summary>
+    private void CutFootprint(ZLevelElevatorCutTilesComponent cutComponent, Entity<MapGridComponent> gridEntity, Box2 worldAabb)
+    {
+        var cutTiles = cutComponent.CutTiles.GetOrNew(gridEntity.Owner);
+
+        _clearedTiles.Clear();
+        var tileEnumerator = _mapSystem.GetTilesIntersecting(
+            gridEntity.Owner,
+            gridEntity.Comp,
+            worldAabb,
+            ignoreEmpty: true
+        );
+
+        while (tileEnumerator.MoveNext(out var tileRef))
+        {
+            _anchoredEntities.Clear();
+            _mapSystem.GetAnchoredEntities(gridEntity, tileRef.GridIndices, _anchoredEntities);
+
+            foreach (var anchoredUid in _anchoredEntities)
+            {
+                if (!TerminatingOrDeleted(anchoredUid))
+                    QueueDel(anchoredUid);
+            }
+
+            cutTiles.Add((tileRef.GridIndices, tileRef.Tile));
+            _clearedTiles.Add((tileRef.GridIndices, Tile.Empty));
+        }
+
+        // A speczone's or raid's floor is locked against everything else, but its own lift has to fit.
+        _protectedGridSystem.SetTilesPastLock(gridEntity, _clearedTiles);
     }
 
     /// <summary>
@@ -261,14 +265,15 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     [SubscribeLocalEvent]
     private void OnCutTilesShutdown(Entity<ZLevelElevatorCutTilesComponent> entity, ref ComponentShutdown args)
     {
-        foreach (var (gridUid, tileIndices, tile) in entity.Comp.CutTiles)
+        foreach (var (gridUid, cutTiles) in entity.Comp.CutTiles)
         {
-            if (TerminatingOrDeleted(gridUid) ||
-                !_mapGridQuery.TryGetComponent(gridUid, out var gridComponent) ||
-                !_mapSystem.GetTileRef(gridUid, gridComponent, tileIndices).Tile.IsEmpty)
+            if (TerminatingOrDeleted(gridUid) || !_mapGridQuery.TryGetComponent(gridUid, out var gridComponent))
                 continue;
 
-            _protectedGridSystem.SetTilePastLock((gridUid, gridComponent), tileIndices, tile);
+            cutTiles.RemoveAll(cut => !_mapSystem.GetTileRef(gridUid, gridComponent, cut.GridIndices).Tile.IsEmpty);
+
+            // In one go, as they were cut: one put back before the tile that joins it to the floor would split off.
+            _protectedGridSystem.SetTilesPastLock((gridUid, gridComponent), cutTiles);
         }
 
         entity.Comp.CutTiles.Clear();

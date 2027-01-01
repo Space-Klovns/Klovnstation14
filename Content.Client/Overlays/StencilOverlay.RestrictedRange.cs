@@ -36,7 +36,7 @@ public sealed partial class StencilOverlay
 
         var worldAABB = args.WorldAABB;
         var worldBounds = args.WorldBounds;
-        var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
+        var position = Content.Client._KS14.Portal.KsPortalRenderSystem.GetBackdropCentre(args.Viewport.Eye); // KS14: args.Viewport.Eye?.Position.Position ?? Vector2.Zero -> this, right in a portal's view too
         var localAABB = invMatrix.TransformBox(worldAABB);
 
         // Cut out the irrelevant bits via stencil

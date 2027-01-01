@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._KS14.CCVar;
 using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
+using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 
@@ -45,6 +46,19 @@ public sealed partial class KsPortalRenderSystem : EntitySystem
     ///         looking a system up: they have no business running in somebody else's view.
     /// </remarks>
     public static bool PassActive { get; internal set; }
+
+    /// <summary>
+    ///     What a backdrop that shifts with the camera (a parallax) is to follow: the eye's position, or during a portal
+    ///         pass the middle of the picture, as an eye's position there is only where sight starts
+    ///         (<see cref="KsPortalCaptureView.Aim"/>).
+    /// </summary>
+    public static Vector2 GetBackdropCentre(IEye? eye)
+    {
+        if (eye == null)
+            return Vector2.Zero;
+
+        return PassActive ? eye.Position.Position + eye.Offset : eye.Position.Position;
+    }
 
     public float ResolutionScale { get; private set; } = 0.5f;
     public int FarUpdateInterval { get; private set; } = 1;

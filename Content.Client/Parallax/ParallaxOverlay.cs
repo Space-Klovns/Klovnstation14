@@ -57,7 +57,7 @@ public sealed partial class ParallaxOverlay : Overlay
         if (!_configurationManager.GetCVar(CCVars.ParallaxEnabled))
             return;
 
-        var position = args.Viewport.Eye?.Position.Position ?? Vector2.Zero;
+        var position = Content.Client._KS14.Portal.KsPortalRenderSystem.GetBackdropCentre(args.Viewport.Eye); // KS14: args.Viewport.Eye?.Position.Position ?? Vector2.Zero -> this, right in a portal's view too
         var worldHandle = args.WorldHandle;
 
         var layers = _parallax.GetParallaxLayers(args.MapId);

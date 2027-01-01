@@ -369,15 +369,16 @@ namespace Content.Client.Viewport
             {
                 using (_portalProf.Group("KsPortal render"))
                 {
-                    var sightOrigin = captureView.DrawFov
+                    Vector2? sightOrigin = captureView.DrawFov
                         ? _entityManager.System<KsPortalSightSystem>().FindOrigin(
                             captureView.MapId,
                             captureView.Viewer,
                             CarryThrough(candidate.SegmentStart),
                             CarryThrough(candidate.SegmentEnd))
-                        : eyeCentre;
+                        : null;
 
-                    // The engine draws FOV only with light, so a view with it is lit whatever the setting.
+                    // The engine draws FOV only with light, so a viewer with it sees a lit view whatever the setting,
+                    //      also while sight has nowhere to start and FOV is left out.
                     captureView.Aim(_portalEye, sightOrigin, drawLight: eye.DrawLight && (captureView.DrawFov || _portalSystem!.Lighting));
 
                     entry.Viewport.Eye = _portalEye;

@@ -31,16 +31,19 @@ public readonly record struct KsPortalCaptureView(
     ///     Points an eye at this view. The engine works FOV out from an eye's position, and centres the picture on its
     ///         position plus its offset.
     /// </summary>
-    /// <param name="sightOrigin">Where sight starts over there, from <see cref="KsPortalSight"/>. Unused without FOV.</param>
-    public void Aim(Robust.Shared.Graphics.Eye eye, Vector2 sightOrigin, bool drawLight)
+    /// <param name="sightOrigin">
+    ///     Where sight starts over there, from <see cref="KsPortalSight"/>. Without one the picture has no FOV: seeing
+    ///         through the walls over there beats seeing nothing.
+    /// </param>
+    public void Aim(Robust.Shared.Graphics.Eye eye, Vector2? sightOrigin, bool drawLight)
     {
-        var position = DrawFov ? sightOrigin : Centre;
+        var position = sightOrigin ?? Centre;
 
         eye.Position = new MapCoordinates(position, MapId);
         eye.Offset = Centre - position;
         eye.Rotation = Rotation;
         eye.Scale = Scale;
-        eye.DrawFov = DrawFov;
+        eye.DrawFov = sightOrigin != null;
         eye.DrawLight = drawLight;
     }
 }
