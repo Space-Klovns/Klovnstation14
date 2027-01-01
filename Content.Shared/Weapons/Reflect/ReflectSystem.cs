@@ -141,9 +141,10 @@ public sealed partial class ReflectSystem : EntitySystem
         {
             _adminLogger.Add(LogType.BulletHit, LogImpact.Medium, $"{ToPrettyString(user)} reflected {ToPrettyString(projectile)} from {ToPrettyString(projectile.Comp.Weapon)} shot by {projectile.Comp.Shooter}");
 
-            // KS14 start: remember the gun
+            // KS14 start: remember the gun, and where
             projectile.Comp.KsReflectedGun = TerminatingOrDeleted(projectile.Comp.KsGun) ? null : projectile.Comp.KsGun;
             projectile.Comp.KsReflector = user;
+            projectile.Comp.KsReflectedAt = _transform.GetMapCoordinates(projectile);
             // KS14 end
             projectile.Comp.Shooter = user;
             projectile.Comp.Weapon = user;

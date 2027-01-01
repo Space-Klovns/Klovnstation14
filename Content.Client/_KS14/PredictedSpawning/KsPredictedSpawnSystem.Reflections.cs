@@ -240,6 +240,7 @@ public sealed partial class KsPredictedSpawnSystem
             keptProjectileComponent.Weapon = serverProjectileComponent.Weapon;
             keptProjectileComponent.KsReflector = serverProjectileComponent.KsReflector;
             keptProjectileComponent.KsReflectedGun = serverProjectileComponent.KsReflectedGun;
+            keptProjectileComponent.KsReflectedAt = null;
         }
 
         return true;

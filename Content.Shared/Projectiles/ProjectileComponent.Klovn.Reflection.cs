@@ -1,3 +1,5 @@
+using Robust.Shared.Map;
+
 namespace Content.Shared.Projectiles;
 
 // A reflection makes its reflector the Weapon, and what the gun adds to its shots still goes for this one.
@@ -14,6 +16,12 @@ public sealed partial class ProjectileComponent
     /// </summary>
     [DataField, AutoNetworkedField]
     public EntityUid? KsReflectedGun;
+
+    /// <summary>
+    ///     Where <see cref="KsReflector"/> turned this round. Each side's own, as its copy got there by itself.
+    /// </summary>
+    [ViewVariables]
+    public MapCoordinates? KsReflectedAt;
 
     /// <summary>
     ///     The gun that fired this, however often it has been reflected. One that is picked up and fired again has a new

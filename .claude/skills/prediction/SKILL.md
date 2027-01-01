@@ -56,8 +56,9 @@ predicting client ends up showing**. Pick by that.
     copy's at once, and the server sends its own to the user alone (`KsPredictedSpawnReflectedEvent`), which shows only if
     that number has not been. A popup or sound sent to them any other way comes twice, as the copies are reflected on
     different ticks. Everyone else gets the server's, with the user filtered out.
-  - **A reflected projectile hits nothing it is flying away from** (`KsIsLeavingBehind`, on both sides): turned round on
-    the spot, it overlaps what stands beside its reflector, and the next wall along turned it back into the first.
+  - **Where it was reflected, a projectile hits nothing it is flying away from** (`KsIsLeavingBehind`, on both sides):
+    turned round on the spot, it overlaps what stands beside its reflector, and the next wall along turned it back into
+    the first. Only there: a reflected round leaving a vehicle holes the hull it comes out of.
   - **A shot released and spent on the tick it was spawned is never sent**, so its hit is all the client hears of it.
     `KsPredictedSpawnImpactEvent` names the shot to its user, released or not; the client ends the live copy of the
     same `ShotOrdinal`, and never takes another live one, whose own server copy is still to come.

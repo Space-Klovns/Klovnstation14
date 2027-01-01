@@ -28,13 +28,20 @@ public sealed partial class PredictedProjectileSystem
     }
 
     /// <summary>
-    ///     Whether a reflected projectile is flying away from <paramref name="target"/>, which it touches. It is turned round
+    ///     How near to where it was reflected a projectile can still reach into what stands beside its reflector.
+    /// </summary>
+    private const float KsReflectionSpotRadius = 1f;
+
+    /// <summary>
+    ///     Whether a projectile just reflected is flying away from <paramref name="target"/>, which it touches. It is turned round
     ///         on the spot, up against its reflector, and its shape then reaches into what stands beside that: the next wall
-    ///         along reflected it a second time, back into the first.
+    ///         along reflected it a second time, back into the first. Anywhere else what it touches is a hit as ever: a round
+    ///         on its way out of a vehicle starts in the hull it is to hole.
     /// </summary>
     private bool KsIsLeavingBehind(Entity<ProjectileComponent> projectile, EntityUid target)
     {
-        if (projectile.Comp.KsReflector == null)
+        if (projectile.Comp.KsReflectedAt is not { } reflectedAt ||
+            !_transformSystem.GetMapCoordinates(projectile).InRange(reflectedAt, KsReflectionSpotRadius))
             return false;
 
         var position = _transformSystem.GetWorldPosition(projectile);
