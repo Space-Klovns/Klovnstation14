@@ -46,8 +46,14 @@ public sealed partial class KsPredictedSpawnSystem
             : first.Distance.CompareTo(second.Distance));
         foreach (var (_, _, serverUid, keptUid, gone) in _pairCandidates)
         {
-            if (_unpairedServerCopies.Contains(serverUid) && TryPair(serverUid, keptUid, gone))
-                _unpairedServerCopies.Remove(serverUid);
+            if (!_unpairedServerCopies.Contains(serverUid) || !TryPair(serverUid, keptUid, gone))
+                continue;
+
+            _unpairedServerCopies.Remove(serverUid);
+
+            // Reflected before it was matched.
+            if (TryComp(serverUid, out KsPredictedSpawnComponent? serverComponent))
+                TakeOverIfReflected((serverUid, serverComponent));
         }
     }
 

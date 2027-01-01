@@ -149,8 +149,8 @@ public abstract partial class SharedGunSystem
         var ejectMag = component.AutoEject && count == 0;
         if (ejectMag)
         {
-            EjectMagazine(uid, component);
-            Audio.PlayPredicted(component.SoundAutoEject, uid, user);
+            EjectMagazine(uid, component, KsGetPredictingUser(user) /* KS14: added arg */);
+            Audio.PlayPredicted(component.SoundAutoEject, uid, KsGetPredictingUser(user) /* KS14: user -> its predicting user, a mech's pilot */);
         }
 
         UpdateMagazineAppearance(uid, appearance, !ejectMag, count, capacity);
@@ -186,13 +186,13 @@ public abstract partial class SharedGunSystem
         Appearance.SetData(uid, AmmoVisuals.AmmoMax, capacity, appearance);
     }
 
-    private void EjectMagazine(EntityUid uid, MagazineAmmoProviderComponent component)
+    private void EjectMagazine(EntityUid uid, MagazineAmmoProviderComponent component, EntityUid? ksPredictingUid /* KS14: added param */)
     {
         var ent = GetMagazineEntity(uid);
 
         if (ent == null)
             return;
 
-        _slots.TryEject(uid, MagazineSlot, null, out var a, excludeUserAudio: true);
+        _slots.KsTryEjectByItself(uid, MagazineSlot, ksPredictingUid, out _); // KS14: TryEject -> KsTryEjectByItself, its null user had the server play the sound to the shooter too
     }
 }

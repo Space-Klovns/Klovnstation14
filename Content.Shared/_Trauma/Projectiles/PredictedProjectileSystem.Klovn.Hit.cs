@@ -14,8 +14,7 @@ public sealed partial class PredictedProjectileSystem
     /// </summary>
     private bool KsMayHit(Entity<ProjectileComponent, PhysicsComponent> projectile, EntityUid target, bool keptCopy)
     {
-        // A client's kept copy that was reflected leaves what it hits after to the server's.
-        if (_ksPredictedSpawnSystem.IsHandedOver(projectile))
+        if (KsIsLeavingBehind((projectile.Owner, projectile.Comp1), target))
             return false;
 
         // One meant to cross what cannot be damaged (PA particles, the containment field) does not count it as a hit.
@@ -26,6 +25,21 @@ public sealed partial class PredictedProjectileSystem
         //      the server's to resolve: a hit made here dealt damage the next state put back, and the server's hit dealt
         //      again (health flickered), and left the copy spent, which no state undoes.
         return _net.IsServer || keptCopy || IsClientSide(projectile) || projectile.Comp2.Predict;
+    }
+
+    /// <summary>
+    ///     Whether a reflected projectile is flying away from <paramref name="target"/>, which it touches. It is turned round
+    ///         on the spot, up against its reflector, and its shape then reaches into what stands beside that: the next wall
+    ///         along reflected it a second time, back into the first.
+    /// </summary>
+    private bool KsIsLeavingBehind(Entity<ProjectileComponent> projectile, EntityUid target)
+    {
+        if (projectile.Comp.KsReflector == null)
+            return false;
+
+        var position = _transformSystem.GetWorldPosition(projectile);
+        var nearest = _entityLookupSystem.GetWorldAABB(target).ClosestPoint(position);
+        return Vector2.Dot(_physicsSystem.GetMapLinearVelocity(projectile), nearest - position) < 0f;
     }
 
     /// <summary>

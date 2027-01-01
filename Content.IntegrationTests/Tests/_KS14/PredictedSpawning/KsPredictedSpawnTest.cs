@@ -846,8 +846,9 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
 
     /// <summary>
     ///     Whether a user's shot is reflected goes by the shot, not by the tick it gets there, which is not the same on the
-    ///         shooter's client and on the server. Once it is released nothing has to agree, and it goes by the tick again: a shot
-    ///         back at the same reflector is not bound to go the same way. What else its hits roll still goes by the shot.
+    ///         shooter's client and on the server. Each of its reflections has a roll of its own: a shot back at the same reflector
+    ///         is not bound to go the same way. Once it is released nothing has to agree, and it goes by the tick again. What
+    ///         else its hits roll still goes by the shot.
     /// </summary>
     [Test]
     public async Task ReflectionOfAShotDoesNotDependOnTheTick()
@@ -878,6 +879,18 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
         }
 
         Assert.That(await CountOutcomes(), Is.EqualTo(1), "the same shot at the same reflector is reflected on some ticks and not on others");
+
+        var seeds = new HashSet<int?>();
+        await Server.WaitPost(() =>
+        {
+            for (var reflection = 0; reflection < 5; reflection++)
+            {
+                seeds.Add(SEntMan.System<KsSharedPredictedSpawnSystem>().GetReflectionSeed(shotUid));
+                var ev = new Content.Shared._KS14.Projectiles.KsProjectileReflectedEvent(reflectorUid);
+                SEntMan.EventBus.RaiseLocalEvent(shotUid, ref ev);
+            }
+        });
+        Assert.That(seeds, Has.Count.EqualTo(5), "a shot's reflections are all rolled alike");
 
         await Server.WaitAssertion(() =>
         {

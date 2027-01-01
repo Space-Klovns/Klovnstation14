@@ -12,4 +12,10 @@ public sealed partial class KsHiddenServerCopyComponent : Component
 
     [ViewVariables]
     public bool LightDisabled;
+
+    /// <summary>
+    ///     Whether this copy was reflected where this client's own was not, and is shown in its place from then on.
+    /// </summary>
+    [ViewVariables]
+    public bool TakenOver;
 }

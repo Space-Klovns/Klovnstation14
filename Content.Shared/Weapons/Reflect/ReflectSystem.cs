@@ -135,7 +135,7 @@ public sealed partial class ReflectSystem : EntitySystem
         var newRot = rotation.RotateVec(locRot.ToVec());
         _transform.SetLocalRotation(projectile, newRot.ToAngle());
 
-        KsPlayReflected(reflector.Comp, user, _ksPredictedSpawnSystem.GetHitPredictingUser(projectile), _ksPredictedSpawnSystem.IsFirstTimePredicted(projectile)); // KS14: was PlayAudioAndPopup, heard by its shooter only
+        KsPlayProjectileReflected(reflector.Comp, user, projectile); // KS14: was PlayAudioAndPopup, heard by its shooter only
 
         if (Resolve(projectile, ref projectile.Comp, false))
         {

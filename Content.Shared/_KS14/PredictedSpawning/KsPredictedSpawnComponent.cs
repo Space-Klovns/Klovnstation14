@@ -43,4 +43,11 @@ public sealed partial class KsPredictedSpawnComponent : Component
     /// <seealso cref="KsSharedPredictedSpawnSystem.ReleaseToServer"/>
     [ViewVariables, AutoNetworkedField]
     public bool Released;
+
+    /// <summary>
+    ///     How many times this copy has been reflected. Each side counts its own copy's, and while the two agree they are on
+    ///         the same leg of the shot: that is what tells the user's client whether its own copy is still the one to show.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public int Reflections;
 }
