@@ -68,7 +68,7 @@ public abstract class ExplosionTileFlood
                 entryDirection |= AtmosDirection.East;
 
             if (freeDirections.IsFlagSet(AtmosDirection.West) && freeDirectionsW.IsFlagSet(AtmosDirection.NorthEast))
-                entryDirection |= AtmosDirection.West;
+                entryDirection |= AtmosDirection.South; // KS14: West -> South, the side facing the tile it comes by way of
 
             if (entryDirection != AtmosDirection.Invalid)
             {
@@ -91,7 +91,7 @@ public abstract class ExplosionTileFlood
 
             // South West
             if (freeDirections.IsFlagSet(AtmosDirection.South) && freeDirectionsS.IsFlagSet(AtmosDirection.NorthWest))
-                entryDirection |= AtmosDirection.West;
+                entryDirection |= AtmosDirection.East; // KS14: West -> East, the side facing the tile it comes by way of
 
             if (freeDirections.IsFlagSet(AtmosDirection.West) && freeDirectionsW.IsFlagSet(AtmosDirection.SouthEast))
                 entryDirection |= AtmosDirection.North;

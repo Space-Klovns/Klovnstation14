@@ -24,4 +24,20 @@ public sealed partial class KsWallMountPositionSystem : EntitySystem
         var facing = entity.Comp1.Direction + transformComponent.LocalRotation - Math.PI / 2;
         return transformComponent.Coordinates.Offset(facing.ToVec() * distance);
     }
+
+    /// <summary>
+    ///     Which way on its grid the entity faces. False if it has no front, as it isn't wall-mounted or can be reached from
+    ///         all around.
+    /// </summary>
+    public bool TryGetFrontDirection(Entity<WallMountComponent?, TransformComponent?> entity, out Direction direction)
+    {
+        direction = Direction.Invalid;
+        if (!_wallMountQuery.Resolve(entity.Owner, ref entity.Comp1, logMissing: false) ||
+            entity.Comp1.Arc >= Angle.FromDegrees(360))
+            return false;
+
+        var transformComponent = entity.Comp2 ?? Transform(entity.Owner);
+        direction = (entity.Comp1.Direction + transformComponent.LocalRotation).GetCardinalDir();
+        return true;
+    }
 }
