@@ -1,9 +1,9 @@
 - type: entity
-  name: weedwhacker
   parent: BaseItem
   id: KsWeedwhacker
-  description: A botanist's best friend; or a gigachad's.
+  name: weedwhacker
   suffix: KS14
+  description: A botanist's best friend; or a gigachad's.
   components:
   - type: Item
     size: Large
@@ -33,9 +33,9 @@
       path: /Audio/_KS14/Handling/tools/rpd_drop.ogg
 
 - type: entity
-  name: syndicate weedwhacker
   parent: KsWeedwhacker
   id: KsWeedwhackerSyndicate
+  name: syndicate weedwhacker
   description: A weedwhacker with the flexible plastic blade swapped for a sharp, fixed blade.
   components:
   - type: Item
