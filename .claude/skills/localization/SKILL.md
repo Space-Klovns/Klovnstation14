@@ -334,6 +334,10 @@ Resources/Locale/en-US/_KS14/
 - **`ru-RU/_KS14/Localization/Missing/`** holds Russian for upstream strings that upstream's own Russian tree lacks,
   at upstream's path for the English file (`Missing/ghost/ghost-gui.ftl`). It has no English counterpart.
 
+**Fluent files a private module keeps** go in `Resources/Prototypes/_KsModule/Locale/<culture>/`: the game and the
+packaged cache read them as `Locale/<culture>/_KsModule/...` (`KsModuleLocaleContentRoot`, `KsModuleLocalePaths`).
+The rules above for the `_KS14/` trees aren't checked there. `rldloc` re-reads edits; saving a file doesn't by itself.
+
 ## The packaged cache
 
 - `MSBuild/KsLocalizationCache.targets` compiles `Resources/Localization/_KS14/prototype-names.bin` (per-culture name
