@@ -36,7 +36,7 @@ public abstract class KsSpawnReturnTestBase : GameTest
     protected const string BodyPrototype = "KsSpawnReturnTestBody";
     protected const string HatPrototype = "KsSpawnReturnTestHat";
     protected const string ToolPrototype = "KsSpawnReturnTestTool";
-    private const string LateJoinPrototype = "KsSpawnReturnTestLateJoin";
+    protected const string LateJoinPrototype = "KsSpawnReturnTestLateJoin";
 
     protected const float GracePeriodSeconds = 1f;
 
@@ -47,6 +47,7 @@ public abstract class KsSpawnReturnTestBase : GameTest
     private const float DockTime = 8f;
     protected const float BoardingTime = 12f;
     private const float MaxDockTime = 16f;
+    private const float TerminalWaitTime = 5f;
 
     public override PoolSettings PoolSettings => new() { Dirty = true, InLobby = true, Connected = true };
 
@@ -125,12 +126,15 @@ public abstract class KsSpawnReturnTestBase : GameTest
     protected EntityUid ShuttleUid;
     private EntityUid _awayGridUid;
 
-    protected async Task SetUpRound()
+    /// <param name="onDemand">False for arrivals with a terminal.</param>
+    protected async Task SetUpRound(bool onDemand = true)
     {
         await OverrideCVar(Side.Server, CCVars.FTLStartupTime, StartupTime);
         await OverrideCVar(Side.Server, CCVars.FTLTravelTime, TravelTime);
         await OverrideCVar(Side.Server, CCVars.FTLArrivalTime, ArrivalTime);
-        await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemand, true);
+        await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemand, onDemand);
+        await OverrideCVar(Side.Server, CCVars.ArrivalsCooldown, TerminalWaitTime);
+        await OverrideCVar(Side.Server, CCVars.ArrivalsPlanet, false);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandDockTime, DockTime);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandBoardingTime, BoardingTime);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandMaxDockTime, MaxDockTime);
@@ -155,16 +159,7 @@ public abstract class KsSpawnReturnTestBase : GameTest
             StationMapUid = SEntMan.GetComponent<TransformComponent>(StationGridUid).MapUid!.Value;
 
             // The empty map has a single tile.
-            var mapSystem = Server.System<SharedMapSystem>();
-            var grid = SEntMan.GetComponent<MapGridComponent>(StationGridUid);
-            var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
-            for (var x = 0; x < 8; x++)
-            {
-                for (var y = 0; y < 8; y++)
-                {
-                    mapSystem.SetTile(StationGridUid, grid, new Vector2i(x, y), floor);
-                }
-            }
+            LayFloor(StationGridUid, 8);
 
             SpawnOnStation(LateJoinPrototype, 7);
         });
@@ -182,6 +177,23 @@ public abstract class KsSpawnReturnTestBase : GameTest
     protected EntityUid SpawnOnStation(string prototype, int column)
     {
         return SEntMan.SpawnEntity(prototype, new EntityCoordinates(StationGridUid, column + 0.5f, 0.5f));
+    }
+
+    /// <summary>
+    ///     Lays a square of floor from the grid's origin. Call on the server thread.
+    /// </summary>
+    protected void LayFloor(EntityUid gridUid, int side)
+    {
+        var mapSystem = Server.System<SharedMapSystem>();
+        var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+        var floor = new Tile(Server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"].TileId);
+        for (var x = 0; x < side; x++)
+        {
+            for (var y = 0; y < side; y++)
+            {
+                mapSystem.SetTile(gridUid, grid, new Vector2i(x, y), floor);
+            }
+        }
     }
 
     /// <summary>
