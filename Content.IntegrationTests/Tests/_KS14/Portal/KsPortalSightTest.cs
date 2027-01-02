@@ -1,9 +1,11 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._KS14.Portal;
 using Content.Client.Viewport;
 using Content.IntegrationTests.Fixtures;
+using Content.Shared._KS14.Occlusion;
 using Content.Shared._KS14.Portal;
 using Content.Shared.Teleportation.Systems;
 using Robust.Shared.GameObjects;
@@ -50,7 +52,8 @@ public sealed class KsPortalSightTest : GameTest
             DoorwayStart,
             DoorwayEnd,
             (Bottom: wallBottom, Top: wallTop),
-            static (from, to, wall) => MathF.Min(from.Y, to.Y) > wall.Top || MathF.Max(from.Y, to.Y) < wall.Bottom);
+            static (from, to, wall) => MathF.Min(from.Y, to.Y) > wall.Top || MathF.Max(from.Y, to.Y) < wall.Bottom,
+            static (point, margin, wall) => point.Y - margin > wall.Top || point.Y + margin < wall.Bottom);
     }
 
     [Test]
@@ -71,7 +74,7 @@ public sealed class KsPortalSightTest : GameTest
     {
         var origin = FindOriginPastWall(new Vector2(0f, -5f), wallBottom, wallTop)!.Value;
 
-        Assert.That(origin.Y, Is.InRange(wallTop, wallTop + 0.1f), "sight starts right in front of the wall, towards the doorway");
+        Assert.That(origin.Y - wallTop, Is.InRange(KsPortalSight.WallMargin, KsPortalSight.WallMargin + 0.01f), "sight starts right in front of the wall, towards the doorway");
         Assert.That(origin.X, Is.EqualTo(0f).Within(0.001f), "sight starts on the line from the viewer to the doorway");
     }
 
@@ -84,7 +87,7 @@ public sealed class KsPortalSightTest : GameTest
         for (var distance = 4f; distance < 8f; distance += 0.05f)
         {
             var origin = FindOriginPastWall(new Vector2(0f, -distance), wallBottom: -3f, wallTop: -2f)!.Value;
-            Assert.That(origin.Y, Is.InRange(-2f, -1.9f), $"sight jumped with the viewer {distance} away");
+            Assert.That(origin.Y + 2f, Is.InRange(KsPortalSight.WallMargin, KsPortalSight.WallMargin + 0.01f), $"sight jumped with the viewer {distance} away");
         }
     }
 
@@ -93,9 +96,86 @@ public sealed class KsPortalSightTest : GameTest
     {
         // Every spot sees itself only.
         var origin = KsPortalSight.FindOrigin(
-            new Vector2(0f, -5f), DoorwayStart, DoorwayEnd, 0, static (from, to, _) => from == to);
+            new Vector2(0f, -5f), DoorwayStart, DoorwayEnd, 0, static (from, to, _) => from == to, static (_, _, _) => true);
 
         Assert.That(origin, Is.EqualTo(Vector2.Zero));
+    }
+
+    /// <summary>
+    ///     With a wall right behind the doorway, no spot on the way to it is clear of that wall, its middle included.
+    /// </summary>
+    [Test]
+    public void SightStartsPastADoorwayAgainstAWall()
+    {
+        var origin = FindOriginPastWall(new Vector2(0f, -5f), wallBottom: -3f, wallTop: -0.01f)!.Value;
+
+        Assert.That(origin, Is.EqualTo(new Vector2(0f, KsPortalSight.WallMargin * 2f)));
+    }
+
+    /// <summary>
+    ///     A blind alcove one tile wide, whose mouth is ahead of the doorway across its middle: a wall behind, and one on
+    ///         either side.
+    /// </summary>
+    private static readonly Box2[] Alcove =
+    [
+        new(-0.5f, -2.5f, 0.5f, -1.5f),
+        new(-1.5f, -1.5f, -0.5f, -0.5f),
+        new(-1.5f, -0.5f, -0.5f, 0.5f),
+        new(0.5f, -1.5f, 1.5f, -0.5f),
+        new(0.5f, -0.5f, 1.5f, 0.5f),
+    ];
+
+    /// <summary>
+    ///     Wherever the viewer goes, sight starts clear of every wall. The engine's FOV takes a face that spans half a
+    ///         turn, less 0.001 radians at either end, for one that wraps round behind the eye, and the whole window went
+    ///         black for the frames in which one did.
+    /// </summary>
+    [Test]
+    public void SightNeverStartsAgainstAWall()
+    {
+        var narrowestGap = float.MaxValue;
+        var widestFace = 0.0;
+        var hidden = 0;
+
+        for (var x = -6f; x <= 6f; x += 0.037f)
+        {
+            for (var y = -8f; y < -0.3f; y += 0.041f)
+            {
+                var origin = KsPortalSight.FindOrigin(
+                    new Vector2(x, y),
+                    DoorwayStart,
+                    DoorwayEnd,
+                    Alcove,
+                    static (from, to, walls) => !walls.Any(wall => KsSegmentBounds.Touches(from, to, wall)),
+                    static (point, margin, walls) => !walls.Any(wall => wall.Enlarged(margin).Contains(point)))!.Value;
+
+                hidden += Alcove.Any(wall => KsSegmentBounds.Touches(Vector2.Zero, origin, wall)) ? 1 : 0;
+
+                foreach (var wall in Alcove)
+                {
+                    narrowestGap = MathF.Min(narrowestGap, (Vector2.Clamp(origin, wall.BottomLeft, wall.TopRight) - origin).Length());
+
+                    foreach (var (from, to) in new[]
+                             {
+                                 (wall.BottomLeft, wall.BottomRight),
+                                 (wall.BottomRight, wall.TopRight),
+                                 (wall.TopRight, wall.TopLeft),
+                                 (wall.TopLeft, wall.BottomLeft),
+                             })
+                    {
+                        var span = Math.Abs(Angle.ShortestDistance((from - origin).ToAngle(), (to - origin).ToAngle()).Theta);
+                        widestFace = Math.Max(widestFace, span);
+                    }
+                }
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(narrowestGap, Is.GreaterThan(0.05f), "sight started against a wall");
+            Assert.That(widestFace, Is.LessThan(Math.PI - 0.002), "a wall's face would be taken for one behind the eye");
+            Assert.That(hidden, Is.Zero, "a wall hid the doorway");
+        }
     }
 
     [Test]
@@ -132,8 +212,8 @@ public sealed class KsPortalSightTest : GameTest
                     "the walls the doorway is set between hid it from a viewer square to it");
 
                 // Its top is at -2.
-                Assert.That(Find(new(0.5f, -6f)).Y, Is.InRange(-2f, -1.9f), "sight did not start in front of the wall behind the doorway");
-                Assert.That(Find(new(0.5f, -2.5f)).Y, Is.InRange(-2f, -1.8f), "sight started inside a wall");
+                Assert.That(Find(new(0.5f, -6f)).Y, Is.InRange(-1.901f, -1.89f), "sight did not start in front of the wall behind the doorway");
+                Assert.That(Find(new(0.5f, -2.5f)).Y, Is.InRange(-1.901f, -1.89f), "sight started inside a wall");
 
                 // The same doorway, moved into the middle of the wall behind it.
                 var intoWall = new Vector2(0f, -3f);
@@ -264,6 +344,20 @@ public sealed class KsPortalSightTest : GameTest
         }
     }
 
+    /// <summary>
+    ///     A portal is drawn for as long as any of its doorway is in sight, and not only while the middle is.
+    /// </summary>
+    /// <param name="wallX">Of the middle of a wall between the viewer and the doorway, from the doorway's middle.</param>
+    [TestCase(-0.45f, true)]
+    [TestCase(0f, false)]
+    public async Task APortalIsDrawnWhileAnyOfItIsInSight(float wallX, bool drawn)
+    {
+        var eye = await AimPortalEyeAsync(drawFov: true, hasBody: true, wallInFarDoorway: false, wallBefore: new Vector2(wallX, -1.5f));
+
+        // An eye that was never aimed has no offset.
+        Assert.That(eye.Offset != Vector2.Zero, Is.EqualTo(drawn));
+    }
+
     // From the near portal. The camera looks ahead of the body it belongs to, and off to its side.
     private static readonly Vector2 Body = new(0f, -3f);
     private static readonly Vector2 Camera = new(1f, -4f);
@@ -284,7 +378,8 @@ public sealed class KsPortalSightTest : GameTest
     private async Task<(Vector2 Position, Vector2 Offset, bool DrawFov, Vector2 Far)> AimPortalEyeAsync(
         bool drawFov,
         bool hasBody,
-        bool wallInFarDoorway)
+        bool wallInFarDoorway,
+        Vector2? wallBefore = null)
     {
         var testMap = await Pair.CreateTestMap();
         var near = new Vector2(40f, 0f);
@@ -302,6 +397,9 @@ public sealed class KsPortalSightTest : GameTest
             transformSystem.SetWorldRotation(farUid, Angle.FromDegrees(90));
             far = transformSystem.GetWorldPosition(farUid);
             SEntMan.System<LinkedEntitySystem>().TryLink(nearUid, farUid, deleteOnEmptyLinks: false);
+
+            if (wallBefore is { } wallPosition)
+                SEntMan.SpawnEntity(_wallId, new MapCoordinates(near + wallPosition, testMap.MapId));
 
             var bodyUid = hasBody ? SEntMan.SpawnEntity(null, new MapCoordinates(near + Body, testMap.MapId)) : (EntityUid?)null;
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, bodyUid);

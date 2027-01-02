@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.OverlayZIndex;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Graphics;
@@ -31,6 +32,9 @@ public sealed partial class KsPortalOverlay : Overlay
     public KsPortalOverlay()
     {
         IoCManager.InjectDependencies(this);
+
+        // Part of the world, so screen effects have to draw after it to reach it.
+        ZIndex = WorldSpaceZIndex.PortalView.ToZIndex();
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)

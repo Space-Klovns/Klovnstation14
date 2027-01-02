@@ -274,13 +274,6 @@ namespace Content.Client.Viewport
                 if (fraction < MinimumWindowFraction)
                     continue;
 
-                // Walls in front of the portal must not reveal what is behind it. Done before the window is
-                //      built, so a portal behind a wall costs nothing more.
-                var portalCoordinates = new MapCoordinates(position, mapId);
-                if (!_portalExamineSystem.InRangeUnOccluded(
-                        new MapCoordinates(viewerPosition, mapId), portalCoordinates, range: 0f, predicate: null))
-                    continue;
-
                 if (poolIndex == _portalTrianglePool.Count)
                 {
                     _portalTrianglePool.Add([]);
@@ -288,9 +281,7 @@ namespace Content.Client.Viewport
                 }
 
                 var triangles = _portalTrianglePool[poolIndex];
-
-                // A viewer right on the line of the doorway has no shadow to speak of.
-                if (!KsPortalTransform.TryGetVisibleWindow(viewerPosition, segmentStart, segmentEnd, extrusion, triangles))
+                if (!TryGetPortalWindow(new MapCoordinates(viewerPosition, mapId), segmentStart, segmentEnd, extrusion, triangles))
                     continue;
 
                 poolIndex++;

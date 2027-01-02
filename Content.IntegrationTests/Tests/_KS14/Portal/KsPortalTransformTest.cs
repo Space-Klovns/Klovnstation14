@@ -135,6 +135,57 @@ public sealed class KsPortalTransformTest
         Assert.That(Vector2.Dot(end - start, direction), Is.EqualTo(0f).Within(1e-3f));
     }
 
+    /// <summary>
+    ///     The part in sight of a doorway from (0, 0) to (4, 0), of which only what is between the given pairs of X is.
+    /// </summary>
+    private static (float Start, float End)? GetVisiblePart(params (float From, float To)[] visible)
+    {
+        var start = Vector2.Zero;
+        var end = new Vector2(4f, 0f);
+        var any = KsPortalTransform.TryGetVisiblePart(
+            ref start,
+            ref end,
+            visible,
+            static (point, parts) => Array.Exists(parts, part => point.X >= part.From && point.X <= part.To));
+
+        return any ? (start.X, end.X) : null;
+    }
+
+    /// <summary>
+    ///     Its very ends lie against the walls it is set in, and a window short of them would leave a dark seam there.
+    /// </summary>
+    [Test]
+    public void ADoorwayInSightIsNotCut()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GetVisiblePart((0f, 4f)), Is.EqualTo((0f, 4f)));
+            Assert.That(GetVisiblePart((0.01f, 3.99f)), Is.EqualTo((0f, 4f)), "only its very ends are hidden");
+            Assert.That(GetVisiblePart((0f, 1f), (3f, 4f)), Is.EqualTo((0f, 4f)), "something stands before its middle");
+        }
+    }
+
+    [TestCase(0f, 1.3f)]
+    [TestCase(2.7f, 4f)]
+    [TestCase(1.1f, 1.9f)]
+    public void ADoorwayIsCutToThePartInSight(float from, float to)
+    {
+        var part = GetVisiblePart((from, to));
+        Assert.That(part, Is.Not.Null, "its middle is hidden, but not all of it");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(part!.Value.Start, Is.EqualTo(from).Within(0.01f));
+            Assert.That(part.Value.End, Is.EqualTo(to).Within(0.01f));
+        }
+    }
+
+    [Test]
+    public void AHiddenDoorwayHasNoPartInSight()
+    {
+        Assert.That(GetVisiblePart(), Is.Null);
+    }
+
     private static bool InsideTriangles(List<Vector2> triangles, Vector2 point)
     {
         for (var index = 0; index < triangles.Count; index += 3)

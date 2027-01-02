@@ -25,4 +25,9 @@ public static class OverlayZIndexExtensions
     {
         return (int)member - (int)WorldSpaceBelowFovZIndex.Default;
     }
+
+    public static int ToZIndex(this WorldSpaceZIndex member)
+    {
+        return (int)member - (int)WorldSpaceZIndex.Default;
+    }
 }

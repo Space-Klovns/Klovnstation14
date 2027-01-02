@@ -14,8 +14,17 @@ public sealed partial class KsPortalSightSystem : EntitySystem
     /// </summary>
     private const float HitSlack = 0.01f;
 
+    private static readonly Vector2[] Around =
+    [
+        new(1f, 0f), new(0.7071f, 0.7071f), new(0f, 1f), new(-0.7071f, 0.7071f),
+        new(-1f, 0f), new(-0.7071f, -0.7071f), new(0f, -1f), new(0.7071f, -0.7071f),
+    ];
+
     [Dependency] private OccluderSystem _occluderSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+
+    /// <summary>Scratch space of <see cref="IsOpen"/>, which only the render thread calls.</summary>
+    private readonly HashSet<Entity<OccluderComponent, TransformComponent>> _nearbyOccluders = [];
 
     /// <inheritdoc cref="KsPortalSight.FindOrigin{TState}"/>
     public Vector2? FindOrigin(MapId mapId, Vector2 viewer, Vector2 doorwayStart, Vector2 doorwayEnd)
@@ -25,7 +34,8 @@ public sealed partial class KsPortalSightSystem : EntitySystem
             doorwayStart,
             doorwayEnd,
             (System: this, MapId: mapId),
-            static (from, to, state) => state.System.IsClear(state.MapId, from, to));
+            static (from, to, state) => state.System.IsClear(state.MapId, from, to),
+            static (point, margin, state) => state.System.IsOpen(state.MapId, point, margin));
     }
 
     /// <remarks>
@@ -34,10 +44,6 @@ public sealed partial class KsPortalSightSystem : EntitySystem
     /// </remarks>
     private bool IsClear(MapId mapId, Vector2 from, Vector2 to)
     {
-        // The engine calls a ray without length clear wherever it is.
-        if (from == to)
-            return !IsInsideOccluder(mapId, to);
-
         return _occluderSystem.InRangeUnoccluded(
             new MapCoordinates(from, mapId),
             new MapCoordinates(to, mapId),
@@ -55,17 +61,27 @@ public sealed partial class KsPortalSightSystem : EntitySystem
             });
     }
 
-    private bool IsInsideOccluder(MapId mapId, Vector2 point)
+    /// <summary>
+    ///     Whether a point is outside of every occluder, and none reaches within a distance of it. Tried at the point and at
+    ///         eight spots around it, so a corner may poke in between two of those, by no more than half the distance.
+    /// </summary>
+    private bool IsOpen(MapId mapId, Vector2 point, float margin)
     {
-        var occluders = new HashSet<Entity<OccluderComponent, TransformComponent>>();
-        _occluderSystem.QueryAabb(occluders, mapId, Box2.CenteredAround(point, new Vector2(HitSlack)));
+        _nearbyOccluders.Clear();
+        _occluderSystem.QueryAabb(_nearbyOccluders, mapId, Box2.CenteredAround(point, new Vector2(margin * 2f)));
 
-        foreach (var occluder in occluders)
+        foreach (var (_, occluderComponent, transformComponent) in _nearbyOccluders)
         {
-            if (_occluderSystem.ContainsPoint(occluder.Comp1, occluder.Comp2, point))
-                return true;
+            if (_occluderSystem.ContainsPoint(occluderComponent, transformComponent, point))
+                return false;
+
+            foreach (var direction in Around)
+            {
+                if (_occluderSystem.ContainsPoint(occluderComponent, transformComponent, point + direction * margin))
+                    return false;
+            }
         }
 
-        return false;
+        return true;
     }
 }

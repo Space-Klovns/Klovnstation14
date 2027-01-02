@@ -217,6 +217,71 @@ public static class KsPortalTransform
     }
 
     /// <summary>
+    ///     How far from its ends, as a fraction of a doorway, sight of it is tried. The very ends usually lie against the
+    ///         walls it is set in.
+    /// </summary>
+    private const float DoorwayEndInset = 0.02f;
+
+    /// <summary>
+    ///     How many parts a doorway with a hidden end is looked at in. A visible part shorter than one may be missed.
+    /// </summary>
+    private const int DoorwayParts = 12;
+
+    /// <summary>
+    ///     Halvings of the part in which a doorway goes out of sight, down to 0.001 of the doorway.
+    /// </summary>
+    private const int DoorwayPartRefinements = 7;
+
+    /// <summary>
+    ///     Cuts a doorway down to the part in sight, from its first visible spot to its last: what hides its middle only,
+    ///         like a pillar, cuts nothing off.
+    /// </summary>
+    /// <param name="isVisible">Whether a point of the doorway is in sight.</param>
+    /// <returns>False if none of it is in sight.</returns>
+    public static bool TryGetVisiblePart<TState>(ref Vector2 start, ref Vector2 end, TState state, Func<Vector2, TState, bool> isVisible)
+    {
+        var (from, to) = (start, end);
+
+        bool IsVisible(float fraction) => isVisible(Vector2.Lerp(from, to, fraction), state);
+
+        // How far along the doorway the boundary between two of its parts is.
+        static float GetFraction(int part) => MathHelper.Lerp(DoorwayEndInset, 1f - DoorwayEndInset, (float)part / DoorwayParts);
+
+        var first = 0;
+        while (first <= DoorwayParts && !IsVisible(GetFraction(first)))
+            first++;
+
+        if (first > DoorwayParts)
+            return false;
+
+        var last = DoorwayParts;
+        while (last > first && !IsVisible(GetFraction(last)))
+            last--;
+
+        if (first > 0)
+            start = Vector2.Lerp(from, to, FindEdge(GetFraction(first), GetFraction(first - 1)));
+
+        if (last < DoorwayParts)
+            end = Vector2.Lerp(from, to, FindEdge(GetFraction(last), GetFraction(last + 1)));
+
+        return true;
+
+        float FindEdge(float visible, float hidden)
+        {
+            for (var refinement = 0; refinement < DoorwayPartRefinements; refinement++)
+            {
+                var middle = (visible + hidden) * 0.5f;
+                if (IsVisible(middle))
+                    visible = middle;
+                else
+                    hidden = middle;
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>
     ///     How many straight pieces close the far end of a window, along an arc around the viewer.
     /// </summary>
     /// <remarks>
