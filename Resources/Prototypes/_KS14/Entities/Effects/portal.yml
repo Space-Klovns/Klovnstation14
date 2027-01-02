@@ -43,3 +43,15 @@
   components:
   - type: KsPortalView
     facesViewer: false
+
+# A doorway with no sprite of its own, which keeps pulls: for rooms that should pass for one building. Seen through
+#      another doorway, where a window is only its sprite, it shows nothing.
+- type: entity
+  parent: KsViewDoorway
+  id: KsUnseenViewDoorway
+  suffix: Directional, Unseen
+  components:
+  - type: Sprite
+    visible: false
+  - type: KsPortalView
+    keepPulls: true
