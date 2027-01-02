@@ -170,6 +170,7 @@ public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
         var speczoneComponent = _componentFactory.GetComponent<SpeczoneComponent>();
         speczoneComponent.PrototypeId = prototype.ID;
         AddComp(mapEntity.Value.Owner, speczoneComponent, overwrite: false);
+        EntityManager.AddComponents(mapEntity.Value.Owner, prototype.Components);
 
         // this one method will probably take a while
         StartInvincibilityProcessingHierarchy(loadedGrids);

@@ -18,4 +18,10 @@ public sealed partial class SpeczonePrototype : IPrototype
     /// </summary>
     [DataField(required: true)]
     public ResPath MapPath { get; private set; } = default;
+
+    /// <summary>
+    ///     Components added to the zone's map entity when it loads.
+    /// </summary>
+    [DataField]
+    public ComponentRegistry Components { get; private set; } = new();
 }
