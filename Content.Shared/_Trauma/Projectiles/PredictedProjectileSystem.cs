@@ -143,6 +143,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var deleted = Deleted(target);
 
         var damaged = KsDealOrPreview((uid, comp), (target, damageable), damageToDeal, shooter, keptCopy, out var damage); // KS14
+        deleted = Deleted(target); // KS14: added, breaking can delete it on the spot: an unfinished machine frame's does
 
         if (damaged /* KS14: _damageable.TryChangeDamage(...) -> KsDealOrPreview */ && Exists(shooter)) //KS14
         {

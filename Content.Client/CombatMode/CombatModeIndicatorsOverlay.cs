@@ -24,6 +24,7 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
     private readonly CombatModeSystem _combat;
     private readonly HandsSystem _hands = default!;
 
+    private readonly Content.Client._KS14.Weapons.Ranged.AimRecoil.KsGunSightRenderer _ksGunSightRenderer = new(); // KS14
     private readonly Texture _gunSight;
     private readonly Texture _gunBoltSight;
     private readonly Texture _meleeSight;
@@ -44,9 +45,9 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
         _hands = hands;
 
         var spriteSys = _entMan.EntitySysManager.GetEntitySystem<SpriteSystem>();
-        _gunSight = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("/Textures/Interface/Misc/crosshair_pointers.rsi"),
+        _gunSight = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("/Textures/_KS14/Interface/Misc/crosshair_pointers.rsi" /* KS14: added _KS14, a copy without the wide gap */),
             "gun_sight"));
-        _gunBoltSight = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("/Textures/Interface/Misc/crosshair_pointers.rsi"),
+        _gunBoltSight = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("/Textures/_KS14/Interface/Misc/crosshair_pointers.rsi" /* KS14: added _KS14, a copy without the wide gap */),
             "gun_bolt_sight"));
         _meleeSight = spriteSys.Frame0(new SpriteSpecifier.Rsi(new ResPath("/Textures/Interface/Misc/crosshair_pointers.rsi"),
              "melee_sight"));
@@ -56,6 +57,11 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
     {
         if (!_combat.IsInCombatMode())
             return false;
+
+        // KS14 start: for a gun with recoil, KsAimCrosshairOverlay draws this crosshair where the gun is aimed
+        if (_entMan.System<Content.Client._KS14.Weapons.Ranged.AimRecoil.KsAimCrosshairSystem>().Viewport != null)
+            return false;
+        // KS14 end
 
         return base.BeforeDraw(in args);
     }
@@ -79,6 +85,18 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
         var limitedScale = uiScale > 1.25f ? 1.25f : uiScale;
 
         var sight = isHandGunItem ? (isGunBolted ? _gunSight : _gunBoltSight) : _meleeSight;
+
+        // KS14 start: the gun's crosshair turns, and grows with its spread
+        if (isHandGunItem &&
+            args.ViewportControl is { } viewport &&
+            _entMan.System<Content.Client._KS14.Weapons.Ranged.AimRecoil.KsAimCrosshairSystem>().TryGetSight(viewport, args.MapId, out var gunSight))
+        {
+            _ksGunSightRenderer.Draw(args.ScreenHandle, sight, gunSight.Position, gunSight.StrokeSize, StrokeColor);
+            _ksGunSightRenderer.Draw(args.ScreenHandle, sight, gunSight.Position, gunSight.MainSize, MainColor);
+            return;
+        }
+        // KS14 end
+
         DrawSight(sight, args.ScreenHandle, mousePos, limitedScale * Scale);
     }
 

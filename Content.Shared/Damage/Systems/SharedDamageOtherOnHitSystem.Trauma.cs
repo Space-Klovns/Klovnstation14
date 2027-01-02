@@ -35,6 +35,11 @@ public abstract partial class SharedDamageOtherOnHitSystem
 
         var dmg = _damageable.ChangeDamage(args.Target, component.Damage * _damageable.UniversalThrownDamageModifier, component.IgnoreResistances, origin: args.Component.Thrower);
 
+        // KS14 start: breaking can delete it on the spot, as an unfinished machine frame's does
+        if (Deleted(args.Target))
+            return;
+        // KS14 end
+
         // <Goob>
         // For stuff that cares about it being attacked.
         var attackedEvent = new AttackedEvent(args.Thrown, uid, args.Target.ToCoordinates());
