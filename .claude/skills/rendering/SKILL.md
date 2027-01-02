@@ -245,8 +245,8 @@ overlays, at `Objects` and `Overdoors`, so both sit below gas and draw in a know
 
 - **`PointLightComponent.Rotation` is writable only by the engine's light system.** To aim a mask, set `autoRot:
   true` and rotate the entity (`light_transfer.yml`).
-- **A mask at rotation 0 has its top along world +Y**, turning counter-clockwise from there
-  (`KsPortalLightTransfer.GetMaskRotation`). Masks are `lightMask` prototypes with a texture and `lightCones`.
+- **A mask at rotation 0 has the top of its picture along world -Y.** Aim one drawn shining upwards with
+  `direction.ToWorldAngle()`, as for a sprite. Masks are `lightMask` prototypes with a texture and `lightCones`.
 - **Spawn a stand-in light disabled**, then enable it once it is placed and sized. Otherwise it flashes at full
   radius for a frame.
 - **Lights are rendered per viewport**, for that viewport's eye. Light from somewhere the eye can't reach (another
