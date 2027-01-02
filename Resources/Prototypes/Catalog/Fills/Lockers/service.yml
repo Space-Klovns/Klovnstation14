@@ -148,6 +148,8 @@
     # KS14: Removed slop plushies
     - id: KsClothingNeckArmbandHydro # KS14
       prob: 0.3
+    - id: KsWeedwhacker # KS14
+      prob: 0.1
 
 - type: entity
   id: LockerBotanistLoot

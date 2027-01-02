@@ -6,6 +6,7 @@
     HydroponicsToolClippers: 4
     HydroponicsToolScythe: 4
     HydroponicsToolHatchet: 4
+    KsWeedwhacker: 2 # KS14
     Dropper: 4
     PlantBag: 3
     PlantBGoneSpray: 20
@@ -25,3 +26,5 @@
     ChemistryBottleUnstableMutagen: 1
     Joint: 1
     ChemistryBottleLeft4Zed: 1
+  emaggedInventory: # KS14
+    KsWeedwhackerSyndicate: 1
