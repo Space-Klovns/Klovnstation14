@@ -2,6 +2,8 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server._KS14.Hallucinations;
+using Content.Server._KS14.Language;
+using Content.Shared._KS14.Language;
 using Content.Server.Administration.Logs;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
@@ -26,6 +28,7 @@ public sealed class KsHallucinationCreditedLineTest : KsHallucinationTestBase
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, DummyTicker = false, AdminLogsEnabled = true };
 
     private readonly ProtoId<LocalizedDatasetPrototype> _lines = "SpaceVillainVerbsFight";
+    private readonly ProtoId<KsLanguagePrototype> _language = "KsLangVox";
 
     [Test]
     public async Task CreditsOnlyAnEligibleSpeakerAndLogsIt()
@@ -76,6 +79,33 @@ public sealed class KsHallucinationCreditedLineTest : KsHallucinationTestBase
                 Assert.That(log.Players, Does.Contain(speakerSession.UserId.UserId), "the credited player is not named");
             });
         });
+
+        async Task SendAsync(bool expected, string because)
+        {
+            await Server.WaitAssertion(() =>
+                Assert.That(SEntMan.System<KsPrivateHallucinationSystem>().TrySend(ServerSession!, CreditedLine), Is.EqualTo(expected), because));
+            await Pair.RunTicksSync(5);
+        }
+    }
+
+    [Test]
+    public async Task ASpeakerTheTargetCannotUnderstandIsNotCredited()
+    {
+        await SetUpMapsAsync();
+        var speakerSession = await Server.AddDummySession("KsForeignSpeaker");
+        var target = await SpawnAsync(At(Zone), ServerSession);
+        var speaker = await SpawnAsync(At(Zone, 0.2f), speakerSession);
+        await Server.WaitPost(() =>
+        {
+            var languageSystem = SEntMan.System<KsLanguageSystem>();
+            languageSystem.AddKnowledge(speaker, [_language], [_language]);
+            languageSystem.SetCurrentLanguage(speaker, _language);
+        });
+
+        await SendAsync(expected: false, "the target would hear the other player scrambled");
+
+        await Server.WaitPost(() => SEntMan.System<KsLanguageSystem>().AddKnowledge(target, [], [_language]));
+        await SendAsync(expected: true, "the target understands the other player");
 
         async Task SendAsync(bool expected, string because)
         {

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Portal;
@@ -11,9 +12,11 @@ using Content.Shared._KS14.Portal;
 using Content.Shared.Teleportation.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Log;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
+using Serilog.Events;
 
 namespace Content.IntegrationTests.Tests._KS14.Portal.Shuffle;
 
@@ -387,6 +390,54 @@ public sealed class KsPortalShuffleTest : GameTest
         });
 
         Assert.That(changes, Is.EqualTo(5), "The links stopped changing, or never did.");
+    }
+
+    [Test]
+    public async Task ALinkOfOneSideIsWarnedOfOnceAndHoldsNothingElseUp()
+    {
+        var server = Pair.Server;
+
+        await BuildRingAsync(5);
+        await AttachPlayerAsync(RoomCentre(1));
+
+        EntityUid firstUid = default;
+        EntityUid secondUid = default;
+        await server.WaitPost(() =>
+        {
+            firstUid = SpawnDoorway(3, true, RoomCentre(3) + new Vector2(0f, 40f));
+            secondUid = SpawnDoorway(4, true, RoomCentre(4) + new Vector2(0f, 40f));
+            Assert.That(server.EntMan.System<KsPortalLinkSystem>().TryLinkExclusive(firstUid, secondUid), Is.True);
+        });
+
+        var warnings = new WarningCounter();
+        var sawmill = server.ResolveDependency<ILogManager>().GetSawmill("system.ks_portal_shuffle");
+        sawmill.AddHandler(warnings);
+        try
+        {
+            await StartShufflingAsync(Interval);
+            await AssertChangesButNeverAsync(5, 1);
+        }
+        finally
+        {
+            sawmill.RemoveHandler(warnings);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Partners(firstUid), Is.EqualTo(secondUid.Id.ToString()), "the one-sided link was changed");
+            Assert.That(warnings.Count, Is.EqualTo(1), "the one-sided link should be warned of once for the map");
+        });
+    }
+
+    private sealed class WarningCounter : ILogHandler
+    {
+        public int Count;
+
+        public void Log(string sawmillName, LogEvent message)
+        {
+            if (message.Level == LogEventLevel.Warning)
+                Interlocked.Increment(ref Count);
+        }
     }
 
     [Test]

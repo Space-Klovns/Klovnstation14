@@ -19,7 +19,7 @@ public readonly record struct KsShuffleLink(KsShuffleDoorway First, KsShuffleDoo
 /// <summary>
 ///     Picks new links between doorways: every doorway keeps exactly one partner, each link joins a doorway with
 ///         its room ahead to one of the same width with its room behind, in another room, every room can still
-///         reach every other, and something changes.
+///         reach every other, and something changes. A link that isn't such a pairing to begin with keeps its link.
 /// </summary>
 public static class KsPortalShufflePlanner
 {
@@ -28,9 +28,19 @@ public static class KsPortalShufflePlanner
     /// </summary>
     private const int MaxAttempts = 16;
 
+    /// <summary>
+    ///     Whether a link joins a doorway with its room ahead to one of the same width with its room behind. One
+    ///         that doesn't is never changed, as its ends would leave others with nothing to be linked to.
+    /// </summary>
+    public static bool IsPairing(KsShuffleLink link)
+    {
+        return link.First.RoomAhead != link.Second.RoomAhead
+               && MathHelper.CloseTo(link.First.Width, link.Second.Width);
+    }
+
     /// <param name="links">Every link, which is what has to keep the rooms connected.</param>
     /// <param name="quietLinks">Those of <paramref name="links"/> that may be changed.</param>
-    /// <param name="newLinks">What replaces <paramref name="quietLinks"/>.</param>
+    /// <param name="newLinks">What replaces those of <paramref name="quietLinks"/> that are pairings.</param>
     public static bool TryPlan(
         IReadOnlyList<KsShuffleLink> links,
         IReadOnlyList<KsShuffleLink> quietLinks,
@@ -39,19 +49,19 @@ public static class KsPortalShufflePlanner
     {
         newLinks = null;
 
-        // Splitting the ends by side is what gives every new link one of each.
-        var ends = quietLinks.SelectMany(link => new[] { link.First, link.Second }).ToList();
-        var behind = ends.Where(doorway => !doorway.RoomAhead).ToList();
-        var ahead = ends.Where(doorway => doorway.RoomAhead).ToList();
-        if (behind.Count != ahead.Count)
-            return false;
-
-        var untouched = links.Except(quietLinks).ToList();
+        var replaced = quietLinks.Where(IsPairing).ToList();
+        var widthGroups = GroupByWidth(replaced);
+        var untouched = links.Except(replaced).ToList();
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
-            random.Shuffle(ahead);
-            var candidate = behind.Zip(ahead, (first, second) => new KsShuffleLink(first, second)).ToList();
-            if (!IsAllowed(candidate, quietLinks, untouched))
+            var candidate = new List<KsShuffleLink>(replaced.Count);
+            foreach (var (_, behind, ahead) in widthGroups)
+            {
+                random.Shuffle(ahead);
+                candidate.AddRange(behind.Zip(ahead, (first, second) => new KsShuffleLink(first, second)));
+            }
+
+            if (!IsAllowed(candidate, replaced, untouched))
                 continue;
 
             newLinks = candidate;
@@ -61,13 +71,37 @@ public static class KsPortalShufflePlanner
         return false;
     }
 
+    /// <summary>
+    ///     The ends of the links by width and then by side. Only ends of one group can be linked, so shuffling
+    ///         within it never makes a set of links that the widths rule out.
+    /// </summary>
+    private static List<(float Width, List<KsShuffleDoorway> Behind, List<KsShuffleDoorway> Ahead)> GroupByWidth(
+        List<KsShuffleLink> pairings)
+    {
+        var groups = new List<(float Width, List<KsShuffleDoorway> Behind, List<KsShuffleDoorway> Ahead)>();
+        foreach (var link in pairings)
+        {
+            var index = groups.FindIndex(group => MathHelper.CloseTo(group.Width, link.First.Width));
+            if (index < 0)
+            {
+                index = groups.Count;
+                groups.Add((link.First.Width, [], []));
+            }
+
+            var (behind, ahead) = link.First.RoomAhead ? (link.Second, link.First) : (link.First, link.Second);
+            groups[index].Behind.Add(behind);
+            groups[index].Ahead.Add(ahead);
+        }
+
+        return groups;
+    }
+
     private static bool IsAllowed(
         List<KsShuffleLink> candidate,
         IReadOnlyList<KsShuffleLink> replaced,
         List<KsShuffleLink> untouched)
     {
-        return candidate.All(link => MathHelper.CloseTo(link.First.Width, link.Second.Width))
-               && candidate.All(link => link.First.Room != link.Second.Room)
+        return candidate.All(link => link.First.Room != link.Second.Room)
                && candidate.Any(link => !replaced.Any(old => JoinsSameDoorways(link, old)))
                && AreRoomsConnected(untouched.Concat(candidate));
     }

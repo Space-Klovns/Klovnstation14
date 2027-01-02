@@ -43,4 +43,11 @@ public sealed partial class KsPortalShuffleComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     [Access(typeof(KsPortalShuffleSystem))]
     public TimeSpan NextShuffle;
+
+    /// <summary>
+    ///     Whether a link that can never be shuffled has been logged for this map.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    [Access(typeof(KsPortalShuffleSystem))]
+    public bool WarnedOfUnpairableLink;
 }

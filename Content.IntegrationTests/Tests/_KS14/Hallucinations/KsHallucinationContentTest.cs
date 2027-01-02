@@ -73,6 +73,35 @@ public sealed class KsHallucinationContentTest : GameTest
         });
     }
 
+    [Test]
+    public async Task ProfileStagesAreInOrderAndTheirIntervalsAreRanges()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                foreach (var profile in SProtoMan.EnumeratePrototypes<KsHallucinationProfilePrototype>())
+                {
+                    if (Pair.IsTestPrototype(profile))
+                        continue;
+
+                    for (var i = 0; i < profile.Stages.Count; i++)
+                    {
+                        var stage = profile.Stages[i];
+                        Assert.That(stage.MinInterval, Is.LessThanOrEqualTo(stage.MaxInterval),
+                            $"{profile.ID}: stage {i} has minInterval above maxInterval");
+
+                        if (i > 0)
+                        {
+                            Assert.That(stage.After, Is.GreaterThan(profile.Stages[i - 1].After),
+                                $"{profile.ID}: stage {i} doesn't begin after the one before it");
+                        }
+                    }
+                }
+            });
+        });
+    }
+
     private IEnumerable<KsHallucinationPrototype> Hallucinations()
         => SProtoMan.EnumeratePrototypes<KsHallucinationPrototype>().Where(prototype => !Pair.IsTestPrototype(prototype));
 

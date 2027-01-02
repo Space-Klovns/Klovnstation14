@@ -255,7 +255,7 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
     public async Task CreditedLineIsShownAsTheSpeakerWouldSayIt(bool whisper)
     {
         await SetUpMapsAsync();
-        await SpawnAsync(At(Zone), ServerSession);
+        var target = await SpawnAsync(At(Zone), ServerSession);
         var speakerSession = await Server.AddDummySession("KsHallucinationSpeaker");
         var speaker = await SpawnAsync(At(Zone, 0.2f), speakerSession);
         await Server.WaitPost(() =>
@@ -267,6 +267,8 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
             var languageSystem = SEntMan.System<KsLanguageSystem>();
             languageSystem.AddKnowledge(speaker, [_language], [_language]);
             languageSystem.SetCurrentLanguage(speaker, _language);
+            // Only a speaker the target understands is credited.
+            languageSystem.AddKnowledge(target, [], [_language]);
         });
         await Pair.RunTicksSync(3);
 

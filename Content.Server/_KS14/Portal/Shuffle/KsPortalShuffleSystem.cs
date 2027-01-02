@@ -61,6 +61,7 @@ public sealed partial class KsPortalShuffleSystem : EntitySystem
             return true;
 
         var links = GatherLinks(map.Owner);
+        WarnOfUnpairableLink(map, links);
         var movingPortals = _portalQuietSystem.GatherMovingPortals();
         var quietLinks = links.FindAll(link => !link.Fixed
             && _portalQuietSystem.IsQuiet(link.First.Uid, map.Comp.Margin, eyes, movingPortals)
@@ -74,6 +75,22 @@ public sealed partial class KsPortalShuffleSystem : EntitySystem
             _portalLinkSystem.TryLinkExclusive(link.First.Uid, link.Second.Uid);
 
         return true;
+    }
+
+    /// <summary>
+    ///     Says, once for the map, that a link not marked as fixed will never be changed all the same.
+    /// </summary>
+    private void WarnOfUnpairableLink(Entity<KsPortalShuffleComponent> map, List<KsShuffleLink> links)
+    {
+        if (map.Comp.WarnedOfUnpairableLink)
+            return;
+
+        var index = links.FindIndex(link => !link.Fixed && !KsPortalShufflePlanner.IsPairing(link));
+        if (index < 0)
+            return;
+
+        map.Comp.WarnedOfUnpairableLink = true;
+        Log.Warning($"{ToPrettyString(map.Owner)}: the link of {ToPrettyString(links[index].First.Uid)} and {ToPrettyString(links[index].Second.Uid)} is never shuffled, as its ends are on one side or of different widths.");
     }
 
     /// <summary>

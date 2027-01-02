@@ -4,11 +4,16 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.McqDialogue;
 using Content.Server._KS14.SpawnReturn;
+using Content.Server._KS14.Speczones;
+using Content.Server.Spawners.Components;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.McqDialogue;
+using Content.Shared.CCVar;
 using Content.Shared.Interaction;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.SpawnReturn;
@@ -136,6 +141,47 @@ public sealed class KsReturnToSpawnOnConversationFinishedTest : KsSpawnReturnTes
         await SeeThrough(speakerUid);
 
         await AssertReturned("the user is returned");
+    }
+
+    [Test]
+    public async Task AFailedReturnSaysSoAndCanBeRetried()
+    {
+        await SetUpAway();
+        await OverrideCVar(Side.Server, CCVars.ArrivalsShuttles, false);
+        var speakerUid = await SpawnSpeaker(_returningSpeaker);
+
+        // Nowhere to go: no pod, no late-join or observer point, and every grid in a speczone.
+        await Server.WaitPost(() =>
+        {
+            SEntMan.DeleteEntity(_podUid);
+
+            foreach (var point in SEntMan.AllEntities<SpawnPointComponent>().ToList())
+            {
+                if (point.Comp.SpawnType is SpawnPointType.Observer or SpawnPointType.LateJoin)
+                    SEntMan.DeleteEntity(point.Owner);
+            }
+
+            foreach (var grid in SEntMan.AllEntities<MapGridComponent>().ToList())
+            {
+                var mapUid = SEntMan.GetComponent<TransformComponent>(grid.Owner).MapUid!.Value;
+                SEntMan.EnsureComponent<SpeczoneComponent>(mapUid);
+            }
+        });
+
+        await SeeThrough(speakerUid);
+
+        await AssertStillAway(_bodyUid, "precondition: there is nowhere to go");
+        await Client.WaitAssertion(() =>
+        {
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-spawn-return-failed");
+            var labels = CEntMan.System<Content.Client.Popups.PopupSystem>().WorldLabels.Select(label => label.Text);
+            Assert.That(labels, Does.Contain(expected), "the user is told");
+        });
+
+        await Server.WaitPost(() => SpawnOnStation(LateJoinPrototype, 7));
+        await SeeThrough(speakerUid);
+
+        await Server.WaitAssertion(() => Assert.That(GridOf(_bodyUid), Is.EqualTo(StationGridUid), "the retry returns them"));
     }
 
     [Test]

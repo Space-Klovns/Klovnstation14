@@ -98,7 +98,7 @@ public sealed partial class KsPrivateHallucinationSystem : EntitySystem
             if (uid != targetUid &&
                 transformComponent.MapUid == targetMapUid &&
                 Vector2.Distance(_transformSystem.GetWorldPosition(transformComponent), targetPosition) <= range &&
-                CanBeCredited(uid))
+                CanBeCredited(uid, targetUid))
                 _speakers.Add(uid);
         }
 
@@ -106,10 +106,22 @@ public sealed partial class KsPrivateHallucinationSystem : EntitySystem
         return speakerUid.IsValid();
     }
 
-    private bool CanBeCredited(EntityUid uid)
+    private bool CanBeCredited(EntityUid uid, EntityUid targetUid)
     {
         return _mobStateSystem.IsAlive(uid) &&
                _actionBlockerSystem.CanConsciouslyPerformAction(uid) &&
-               !_mutedQuery.HasComp(uid);
+               !_mutedQuery.HasComp(uid) &&
+               IsUnderstoodBy(uid, targetUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="targetUid"/> would hear <paramref name="speakerUid"/> unscrambled. A made-up line is
+    ///         always readable, which would give it away.
+    /// </summary>
+    private bool IsUnderstoodBy(EntityUid speakerUid, EntityUid targetUid)
+    {
+        // No utterance means the default language, which is never scrambled.
+        return !_languageSystem.TryStartUtterance(speakerUid, string.Empty, out var utterance) ||
+               _languageSystem.Understands(targetUid, utterance);
     }
 }

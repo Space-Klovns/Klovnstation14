@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Server._KS14.Arrivals;
 using Content.Server.Bed.Cryostorage;
 using Content.Server.Shuttles.Systems;
@@ -7,6 +8,8 @@ using Content.Shared.Bed.Cryostorage;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Preferences;
 using Robust.Server.Player;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Random;
 
 namespace Content.Server._KS14.SpawnReturn;
@@ -101,13 +104,41 @@ public sealed partial class KsSpawnReturnSystem
         var coordinates = _gameTicker.GetObserverSpawnPoint();
 
         // With no observer marker it picks any unpaused grid, which can be one in a speczone.
-        if (!_transformSystem.IsValid(coordinates) ||
-            _speczoneSystem.CheckEntityIsInSpeczone(coordinates.EntityId, out _))
+        if ((!_transformSystem.IsValid(coordinates) ||
+             _speczoneSystem.CheckEntityIsInSpeczone(coordinates.EntityId, out _)) &&
+            !TryPickGridOutsideSpeczones(out coordinates))
         {
             return false;
         }
 
         MoveTo(bodyUid, coordinates);
+        return true;
+    }
+
+    /// <summary>
+    ///     The origin of a random unpaused grid that isn't in a speczone.
+    /// </summary>
+    private bool TryPickGridOutsideSpeczones(out EntityCoordinates coordinates)
+    {
+        var candidates = new List<EntityCoordinates>();
+
+        var query = EntityQueryEnumerator<MapGridComponent>();
+        while (query.MoveNext(out var gridUid, out _))
+        {
+            if (!EntityManager.IsQueuedForDeletion(gridUid) &&
+                !_speczoneSystem.CheckEntityIsInSpeczone(gridUid, out _))
+            {
+                candidates.Add(new EntityCoordinates(gridUid, Vector2.Zero));
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            coordinates = default;
+            return false;
+        }
+
+        coordinates = _random.Pick(candidates);
         return true;
     }
 }

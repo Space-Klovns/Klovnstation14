@@ -108,17 +108,12 @@ public sealed class KsSpawnReturnFallbackTest : KsSpawnReturnTestBase
             Assert.That(mapSystem.IsPaused(speczoneMapUid), Is.False, "precondition: the speczone is unpaused");
 
             var bodyUid = SpawnAwayBody();
-            var refusals = 0;
             for (var i = 0; i < 40; i++)
             {
-                if (!Server.System<KsSpawnReturnSystem>().TryReturn(bodyUid, out _))
-                    refusals++;
-
+                Assert.That(Return(bodyUid), Is.EqualTo(KsSpawnReturnDestination.ObserverPoint), $"on try {i}");
                 Assert.That(SEntMan.GetComponent<TransformComponent>(bodyUid).MapUid, Is.Not.EqualTo(speczoneMapUid),
                     $"put in a speczone, on try {i}");
             }
-
-            Assert.That(refusals, Is.GreaterThan(0), "control: the speczone was never even picked");
         });
     }
 

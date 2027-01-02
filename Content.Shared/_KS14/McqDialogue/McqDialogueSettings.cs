@@ -38,11 +38,11 @@ public sealed partial class McqDialogueSettings
     /// <summary>
     ///     A copy asking <paramref name="prompt"/>, for a source whose question changes from one dialogue to the next.
     /// </summary>
-    public McqDialogueSettings WithPrompt(LocId prompt) => new()
+    public McqDialogueSettings WithPrompt(LocId prompt)
     {
-        Title = Title,
-        Prompt = prompt,
-        Range = Range,
-        HeldItemWhitelist = HeldItemWhitelist,
-    };
+        // A shallow copy of every field, so that one added later is carried over too.
+        var copy = (McqDialogueSettings)MemberwiseClone();
+        copy.Prompt = prompt;
+        return copy;
+    }
 }

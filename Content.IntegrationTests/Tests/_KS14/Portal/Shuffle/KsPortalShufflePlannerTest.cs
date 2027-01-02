@@ -139,6 +139,43 @@ public sealed class KsPortalShufflePlannerTest
     }
 
     [Test]
+    public void ManyLinksOfTwoWidthsStillShuffle()
+    {
+        const int rooms = 10;
+        var ring = Enumerable.Range(1, rooms)
+            .Select(room => new KsShuffleLink(Behind(room, 1 + room % 2), Ahead(room % rooms + 1, 1 + room % 2)))
+            .ToList();
+
+        var plans = Plans(ring, ring).Count();
+
+        // Picking partners without regard to width succeeds for about one seed in sixteen here.
+        Assert.That(plans, Is.GreaterThan(Seeds / 2), $"Only {plans} of {Seeds} seeds gave a plan.");
+    }
+
+    [Test]
+    public void ALinkThatIsNoPairingIsLeftAloneAndTheRestChange()
+    {
+        var ring = Ring(5);
+        var oneSided = new KsShuffleLink(
+            new KsShuffleDoorway(new EntityUid(100), 1, true, 1f), new KsShuffleDoorway(new EntityUid(101), 2, true, 1f));
+        var twoWidths = new KsShuffleLink(
+            new KsShuffleDoorway(new EntityUid(102), 2, false, 1f), new KsShuffleDoorway(new EntityUid(103), 3, true, 2f));
+        var links = ring.Append(oneSided).Append(twoWidths).ToList();
+        var plans = 0;
+
+        var leftAlone = new[] { oneSided.First, oneSided.Second, twoWidths.First, twoWidths.Second };
+        foreach (var (seed, planned, _) in Plans(links, links))
+        {
+            plans++;
+            Assert.That(planned.SelectMany(link => new[] { link.First, link.Second }).Intersect(leftAlone), Is.Empty,
+                $"Seed {seed} relinks a link that is no pairing: {Describe(planned)}");
+            Assert.That(planned, Has.Count.EqualTo(ring.Count), $"Seed {seed}: {Describe(planned)}");
+        }
+
+        Assert.That(plans, Is.Not.Zero, "No seed gave a plan.");
+    }
+
+    [Test]
     public void NoDoorwayIsLinkedIntoItsOwnRoom()
     {
         // Fixed links hold the three rooms together, so that a link within one room would cut nothing off.
