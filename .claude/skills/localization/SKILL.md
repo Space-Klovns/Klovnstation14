@@ -335,8 +335,9 @@ Resources/Locale/en-US/_KS14/
   at upstream's path for the English file (`Missing/ghost/ghost-gui.ftl`). It has no English counterpart.
 
 **Fluent files a private module keeps** go in `Resources/Prototypes/_KsModule/Locale/<culture>/`: the game and the
-packaged cache read them as `Locale/<culture>/_KsModule/...` (`KsModuleLocaleContentRoot`, `KsModuleLocalePaths`).
-The rules above for the `_KS14/` trees aren't checked there. `rldloc` re-reads edits; saving a file doesn't by itself.
+packaged cache read them as `Locale/<culture>/_KsModule/...` (`ContentLocalizationManager.RefreshModuleLocales`, `KsModuleLocalePaths`).
+The rules above for the `_KS14/` trees aren't checked there. They are copied at startup, so an edit shows
+after a restart: neither saving nor `rldloc` re-reads them. (Clients refuse an `IContentRoot` of our own.)
 
 ## The packaged cache
 

@@ -13,6 +13,12 @@ public sealed partial class ContentLocalizationManager
     [Dependency] private IResourceManager _localizationResourceManager = default!;
     private IReadOnlyList<CultureInfo>? _availableCultures;
     private readonly HashSet<string> _configuredCultures = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Copies of private modules' Fluent files, at the paths the engine reads them from. The engine allows content no
+    ///         other kind of root, so the files can't be read through to.
+    /// </summary>
+    private readonly MemoryContentRoot _moduleLocales = new();
     private bool _moduleLocalesMounted;
 
     public IReadOnlyList<CultureInfo> GetAvailableCultures()
@@ -111,8 +117,29 @@ public sealed partial class ContentLocalizationManager
         if (_moduleLocalesMounted)
             return;
 
-        _localizationResourceManager.AddRoot(ResPath.Root, new KsModuleLocaleContentRoot(_localizationResourceManager));
+        RefreshModuleLocales();
+        _localizationResourceManager.AddRoot(ResPath.Root, _moduleLocales);
         _moduleLocalesMounted = true;
+    }
+
+    /// <summary>
+    ///     Copies private modules' Fluent files again (see <see cref="KsModuleLocalePaths"/>). A localisation reload
+    ///         doesn't by itself see what changed in them since.
+    /// </summary>
+    public void RefreshModuleLocales()
+    {
+        _moduleLocales.Clear();
+
+        foreach (var moduleFolder in KsModuleLocalePaths.ModuleFolders)
+        {
+            // Listed before any is read: a memory root stays locked while its files are being enumerated.
+            var sources = _localizationResourceManager.ContentFindFiles(new ResPath($"/{KsModuleLocalePaths.SourceRoot(moduleFolder)}")).ToArray();
+            foreach (var source in sources)
+            {
+                if (KsModuleLocalePaths.TryGetLocalePath(source.CanonPath.TrimStart('/'), out var localePath))
+                    _moduleLocales.AddOrUpdateFile(new ResPath(localePath), _localizationResourceManager.ContentFileReadAllText(source));
+            }
+        }
     }
 
     private static ILocValue FormatCultureNumber(CultureInfo culture, LocArgs args, bool percent)

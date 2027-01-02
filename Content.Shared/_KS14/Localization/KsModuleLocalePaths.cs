@@ -9,8 +9,8 @@ namespace Content.Shared._KS14.Localization;
 ///         slashes and no leading one.
 /// </summary>
 /// <remarks>
-///     The engine only reads Fluent files below <c>Locale/</c>. <see cref="KsModuleLocaleContentRoot"/> does the mapping
-///         for a running game, and packaging uses the same one for the prototype-name cache.
+///     The engine only reads Fluent files below <c>Locale/</c>. <c>ContentLocalizationManager.RefreshModuleLocales</c> does
+///         the mapping for a running game, and packaging uses the same one for the prototype-name cache.
 /// </remarks>
 public static class KsModuleLocalePaths
 {
@@ -33,22 +33,6 @@ public static class KsModuleLocalePaths
             return false;
 
         localePath = $"Locale/{parts[3]}/{parts[1]}/{parts[4]}";
-        return true;
-    }
-
-    /// <summary>The module file behind a path under <c>Locale/</c>, if it is one a module could hold.</summary>
-    public static bool TryGetSourcePath(string localePath, [NotNullWhen(true)] out string? sourcePath)
-    {
-        sourcePath = null;
-        if (!localePath.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        // "Locale", the culture, the folder, the rest.
-        var parts = localePath.Split('/', 4);
-        if (parts.Length < 4 || parts[0] != "Locale" || Array.IndexOf(ModuleFolders, parts[2]) < 0)
-            return false;
-
-        sourcePath = $"{SourceRoot(parts[2])}/{parts[1]}/{parts[3]}";
         return true;
     }
 }

@@ -11,7 +11,7 @@ namespace Content.IntegrationTests.Tests._KS14.Localization;
 
 /// <summary>
 ///     Fluent files kept in a private module's prototype folder work like files under <c>/Locale/</c>. The files here are
-///         in memory, and added after startup: finding them takes only a localisation reload.
+///         in memory, and added after startup: finding them takes a refresh and a localisation reload.
 /// </summary>
 public sealed class KsModuleLocaleTest : GameTest
 {
@@ -37,6 +37,8 @@ public sealed class KsModuleLocaleTest : GameTest
         {
             await Server.WaitPost(serverFiles.Clear);
             await Client.WaitPost(clientFiles.Clear);
+            await Server.WaitPost(Server.ResolveDependency<ContentLocalizationManager>().RefreshModuleLocales);
+            await Client.WaitPost(Client.ResolveDependency<ContentLocalizationManager>().RefreshModuleLocales);
         }
     }
 
@@ -52,6 +54,7 @@ public sealed class KsModuleLocaleTest : GameTest
             files.AddOrUpdateFile(RussianSource, $"{Key} = из модуля");
             resources.AddRoot(ResPath.Root, files);
 
+            contentLocalization.RefreshModuleLocales();
             var mounted = new ResPath($"/Locale/{Russian}/_KsModule/ks-test/ks-test.ftl");
             Assert.That(resources.ContentFindFiles(new ResPath($"/Locale/{Russian}")).ToArray(), Does.Contain(mounted));
 
@@ -63,6 +66,7 @@ public sealed class KsModuleLocaleTest : GameTest
                 Assert.That(localization.GetString(Key), Is.EqualTo("из модуля"));
 
             files.AddOrUpdateFile(EnglishSource, $"{Key} = edited in the module");
+            contentLocalization.RefreshModuleLocales();
             localization.ReloadLocalizations();
             using (contentLocalization.BeginCultureScope(English))
                 Assert.That(localization.GetString(Key), Is.EqualTo("edited in the module"));
