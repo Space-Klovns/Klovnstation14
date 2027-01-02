@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared.Administration;
@@ -29,6 +30,8 @@ public sealed class KsExplosionWallMountTest : GameTest
     private const float WeakIntensity = 20f;
 
     private const float StrongIntensity = 100f;
+
+    private const float Slope = 10f;
 
     private readonly EntProtoId _wall = "KsTestMountedWall";
     private readonly EntProtoId _indestructibleWall = "KsTestMountedIndestructibleWall";
@@ -143,19 +146,8 @@ public sealed class KsExplosionWallMountTest : GameTest
         EntityUid mountUid = default;
         await Server.WaitPost(() =>
         {
-            for (var i = -4; i <= 4; i++)
-            {
-                SpawnAt(testMap, _indestructibleWall, new Vector2i(-4, i));
-                SpawnAt(testMap, _indestructibleWall, new Vector2i(4, i));
-                if (Math.Abs(i) == 4)
-                    continue;
-
-                SpawnAt(testMap, _indestructibleWall, new Vector2i(i, -4));
-                SpawnAt(testMap, _indestructibleWall, new Vector2i(i, 4));
-                if (i != 3 || way != Way.RoundTheWall)
-                    SpawnAt(testMap, i == 0 ? _wall : _indestructibleWall, new Vector2i(0, i));
-            }
-
+            SpawnRooms(testMap, doorway: way == Way.RoundTheWall);
+            SpawnAt(testMap, _wall, Vector2i.Zero);
             mountUid = SpawnMount(testMap, way == Way.HasNoFront ? _mountAllAround : _mount, Vector2i.Zero, Direction.East);
             Explode(testMap, way == Way.ExplodesItself ? Vector2i.Zero : new Vector2i(-2, 0), way == Way.WallBreaks ? StrongIntensity : WeakIntensity);
         });
@@ -208,7 +200,6 @@ public sealed class KsExplosionWallMountTest : GameTest
             mountUid = SpawnMount(testMap, _mount, tile, Direction.East);
         });
 
-        const float slope = 10f;
         var covered = new List<bool>();
         for (var totalIntensity = 10f; totalIntensity <= 200f; totalIntensity += 10f)
         {
@@ -216,11 +207,8 @@ public sealed class KsExplosionWallMountTest : GameTest
             await Server.WaitPost(() =>
             {
                 damageBefore = GetDamage(mountUid);
-                var epicenter = Server.System<SharedTransformSystem>().ToMapCoordinates(GetCoordinates(testMap, Vector2i.Zero));
-                var preview = Server.System<ExplosionSystem>().GenerateExplosionPreview(
-                    new SpawnExplosionEuiMsg.PreviewRequest(epicenter, _explosion, totalIntensity, slope, WeakIntensity));
-                covered.Add(preview!.Tiles[Server.EntMan.GetNetEntity(testMap.Grid.Owner)].Values.Any(tiles => tiles.Contains(tile + Vector2i.Right)));
-                Server.System<ExplosionSystem>().QueueExplosion(epicenter, _explosion, totalIntensity, slope, WeakIntensity, cause: null);
+                covered.Add(Covers(testMap, Vector2i.Zero, tile + Vector2i.Right, totalIntensity, WeakIntensity));
+                Explode(testMap, Vector2i.Zero, WeakIntensity, totalIntensity);
             });
 
             await Server.WaitRunTicks(5);
@@ -229,6 +217,128 @@ public sealed class KsExplosionWallMountTest : GameTest
         }
 
         Assert.That(covered, Does.Contain(true).And.Contain(false), "Precondition: explosions both too small and large enough.");
+    }
+
+    /// <summary>
+    ///     A wall that breaks doesn't shield a mount, even if the explosion ends with it and doesn't get past.
+    /// </summary>
+    [Test]
+    public async Task HurtWheneverTheWallBreaks()
+    {
+        var testMap = await CreateFloor();
+        await Server.WaitPost(() => SpawnRooms(testMap, doorway: false));
+
+        var endedWithTheWall = false;
+        var stood = false;
+        for (var totalIntensity = 400f; totalIntensity <= 2400f; totalIntensity += 50f)
+        {
+            EntityUid wallUid = default;
+            EntityUid mountUid = default;
+            var goesThrough = false;
+            await Server.WaitPost(() =>
+            {
+                wallUid = SpawnAt(testMap, _wall, Vector2i.Zero);
+                mountUid = SpawnMount(testMap, _mount, Vector2i.Zero, Direction.East);
+                goesThrough = Covers(testMap, new Vector2i(-2, 0), Vector2i.Right, totalIntensity, StrongIntensity);
+                Explode(testMap, new Vector2i(-2, 0), StrongIntensity, totalIntensity);
+            });
+
+            await Server.WaitRunTicks(10);
+            await Server.WaitAssertion(() =>
+            {
+                var broke = Server.EntMan.Deleted(wallUid);
+                endedWithTheWall |= broke && !goesThrough;
+                stood |= !broke;
+                Assert.That(broke || !goesThrough, $"An explosion of {totalIntensity} went through a wall that it didn't break.");
+                Assert.That(GetDamage(mountUid) > 0f, Is.EqualTo(broke), $"Wrong for an explosion of {totalIntensity}.");
+                Server.EntMan.DeleteEntity(wallUid);
+                Server.EntMan.DeleteEntity(mountUid);
+            });
+        }
+
+        Assert.That(stood && endedWithTheWall, "Precondition: explosions that don't break the wall, and that only just do.");
+    }
+
+    /// <summary>
+    ///     With space on both sides of a wall, a mount is only hurt by an explosion on its side.
+    /// </summary>
+    /// <param name="otherGrid">Whether a larger grid at an angle is near, which the explosion in space then goes by the tiles of.</param>
+    [Test]
+    public async Task OnlyHurtFromItsSideInSpace([Values] bool otherGrid)
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid nearUid = default;
+        EntityUid farUid = default;
+        var epicenterTile = new Vector2i(0, 2);
+        const float totalIntensity = 600f;
+        await Server.WaitAssertion(() =>
+        {
+            var mapSystem = Server.System<SharedMapSystem>();
+            for (var x = -15; x <= 15; x++)
+            {
+                mapSystem.SetTile(testMap.Grid.Owner, testMap.Grid.Comp, new Vector2i(x, 0), testMap.Tile.Tile);
+                SpawnAt(testMap, _indestructibleWall, new Vector2i(x, 0));
+            }
+
+            nearUid = SpawnMount(testMap, _mount, Vector2i.Zero, Direction.North);
+            farUid = SpawnMount(testMap, _mount, Vector2i.Zero, Direction.South);
+
+            var transformSystem = Server.System<SharedTransformSystem>();
+            var epicenter = transformSystem.ToMapCoordinates(GetCoordinates(testMap, epicenterTile));
+            if (otherGrid)
+            {
+                var other = mapSystem.CreateGridEntity(testMap.MapId);
+                for (var x = 0; x < 12; x++)
+                {
+                    for (var y = 0; y < 12; y++)
+                        mapSystem.SetTile(other.Owner, other.Comp, new Vector2i(x, y), testMap.Tile.Tile);
+                }
+
+                transformSystem.SetWorldPositionRotation(other.Owner, epicenter.Position + new Vector2(0f, 1f), Angle.FromDegrees(30));
+                var (_, referenceGrid, _) = Server.System<ExplosionSystem>().GetLocalGrids(epicenter, totalIntensity, Slope, WeakIntensity);
+                Assert.That(referenceGrid, Is.EqualTo(other.Owner), "Precondition: the explosion goes by the tiles of the wall's grid.");
+            }
+
+            Assert.That(Covers(testMap, epicenterTile, Vector2i.Zero, totalIntensity, WeakIntensity), "Precondition: the explosion doesn't get to the wall.");
+            Explode(testMap, epicenterTile, WeakIntensity, totalIntensity);
+        });
+
+        await Server.WaitRunTicks(30);
+        await Server.WaitAssertion(() =>
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(GetDamage(nearUid), Is.GreaterThan(0f), "The explosion didn't hurt the mount on its side.");
+                Assert.That(GetDamage(farUid), Is.Zero, "The explosion hurt the mount on the other side.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Two closed rooms, with a wall missing at the middle of the one between them.
+    /// </summary>
+    private void SpawnRooms(TestMapData testMap, bool doorway)
+    {
+        for (var i = -4; i <= 4; i++)
+        {
+            SpawnAt(testMap, _indestructibleWall, new Vector2i(-4, i));
+            SpawnAt(testMap, _indestructibleWall, new Vector2i(4, i));
+            if (Math.Abs(i) == 4)
+                continue;
+
+            SpawnAt(testMap, _indestructibleWall, new Vector2i(i, -4));
+            SpawnAt(testMap, _indestructibleWall, new Vector2i(i, 4));
+            if (i != 0 && (i != 3 || !doorway))
+                SpawnAt(testMap, _indestructibleWall, new Vector2i(0, i));
+        }
+    }
+
+    private bool Covers(TestMapData testMap, Vector2i epicenterTile, Vector2i tile, float totalIntensity, float maxIntensity)
+    {
+        var epicenter = Server.System<SharedTransformSystem>().ToMapCoordinates(GetCoordinates(testMap, epicenterTile));
+        var preview = Server.System<ExplosionSystem>().GenerateExplosionPreview(
+            new SpawnExplosionEuiMsg.PreviewRequest(epicenter, _explosion, totalIntensity, Slope, maxIntensity));
+        return preview!.Tiles[Server.EntMan.GetNetEntity(testMap.Grid.Owner)].Values.Any(tiles => tiles.Contains(tile));
     }
 
     private async Task<TestMapData> CreateFloor()
@@ -258,10 +368,10 @@ public sealed class KsExplosionWallMountTest : GameTest
         return mountUid;
     }
 
-    private void Explode(TestMapData testMap, Vector2i tile, float maxIntensity)
+    private void Explode(TestMapData testMap, Vector2i tile, float maxIntensity, float totalIntensity = 5000f)
         => Server.System<ExplosionSystem>().QueueExplosion(
             Server.System<SharedTransformSystem>().ToMapCoordinates(GetCoordinates(testMap, tile)),
-            _explosion, totalIntensity: 5000f, slope: 10f, maxTileIntensity: maxIntensity, cause: null);
+            _explosion, totalIntensity, Slope, maxTileIntensity: maxIntensity, cause: null);
 
     private float GetDamage(EntityUid uid) => (float)Server.System<DamageableSystem>().GetTotalDamage(uid);
 }

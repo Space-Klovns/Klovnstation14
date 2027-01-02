@@ -246,6 +246,7 @@ public sealed partial class ExplosionSystem
         foreach (var grid in gridData.Values)
         {
             grid.CleanUp();
+            grid.KsSpaceFlood = spaceData; // KS14: added, for what is mounted on walls next to space
         }
         spaceData?.CleanUp();
 

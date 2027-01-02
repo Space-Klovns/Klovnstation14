@@ -262,6 +262,40 @@ public sealed class KsExplosionBlockersTest : GameTest
     }
 
     /// <summary>
+    ///     A wall takes the damage of its own tile's intensity, which whether the explosion goes through is worked out from,
+    ///         and takes it once.
+    /// </summary>
+    [Test]
+    public async Task WallIsHurtOnceByItsOwnTile([Values(150f, 300f, 2000f)] float totalIntensity)
+    {
+        var testMap = await CreateRoom();
+        EntityUid wallUid = default;
+        var intensity = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            wallUid = SpawnAt(testMap, _strong, Gap);
+            var preview = Server.System<ExplosionSystem>().GenerateExplosionPreview(
+                new SpawnExplosionEuiMsg.PreviewRequest(GetEpicenter(testMap), _explosion, totalIntensity, intensitySlope: 10f, WeakIntensity))!;
+            foreach (var (iteration, tiles) in preview.Tiles[Server.EntMan.GetNetEntity(testMap.Grid.Owner)])
+            {
+                if (tiles.Contains(Gap))
+                    intensity = preview.Intensity[iteration];
+            }
+
+            Assert.That(intensity, Is.GreaterThan(0f), "Precondition: the explosion doesn't get to the wall.");
+            Server.System<ExplosionSystem>().QueueExplosion(GetEpicenter(testMap), _explosion, totalIntensity, slope: 10f, maxTileIntensity: WeakIntensity, cause: null);
+        });
+
+        await Server.WaitRunTicks(30);
+        await Server.WaitAssertion(() =>
+        {
+            var damageableSystem = Server.System<DamageableSystem>();
+            var expected = intensity * damageableSystem.UniversalExplosionDamageModifier * damageableSystem.UniversalAllDamageModifier;
+            Assert.That((float)damageableSystem.GetTotalDamage(wallUid), Is.EqualTo(expected).Within(0.05f));
+        });
+    }
+
+    /// <summary>
     ///     Two closed rooms, with <see cref="Gap"/> the one way from that of <see cref="Epicenter"/> to that of <see cref="Behind"/>.
     /// </summary>
     private async Task<TestMapData> CreateRoom()

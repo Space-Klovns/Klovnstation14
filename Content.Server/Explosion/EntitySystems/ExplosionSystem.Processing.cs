@@ -218,6 +218,12 @@ public sealed partial class ExplosionSystem
         var size = grid.Comp.TileSize;
         var gridBox = new Box2(tile * size, (tile + 1) * size);
 
+        // KS14 start: ported from wizden (#44214), the anchored entities here are processed on their own, below, and only there
+        _anchored.Clear();
+        _map.GetAnchoredEntities(grid, tile, _anchored);
+        processed.UnionWith(_anchored);
+        // KS14 end
+
         // get the entities on a tile. Note that we cannot process them directly, or we get
         // enumerator-changed-while-enumerating errors.
         List<(EntityUid, TransformComponent)> list = new();
@@ -232,24 +238,48 @@ public sealed partial class ExplosionSystem
         // process those entities
         foreach (var (uid, xform) in list)
         {
-            if (KsIsShieldedByWall(uid, grid, ksFlood)) // KS14: added
+            // KS14 start: what is anchored to another tile of the explosion is hurt there, and only there
+            if (KsIsHurtOnAnotherTile((uid, xform), grid, ksFlood))
+            {
+                processed.Remove(uid);
                 continue;
+            }
+
+            if (KsIsShieldedByWall(uid, grid, ksFlood))
+                continue;
+            // KS14 end
 
             ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause);
         }
 
         // process anchored entities
         var tileBlocked = false;
+        /* KS14: moved up
         _anchored.Clear();
         _map.GetAnchoredEntities(grid, tile, _anchored);
+        */
+        List<EntityUid>? ksShielded = null; // KS14: added
         foreach (var entity in _anchored)
         {
             processed.Add(entity);
-            if (KsIsShieldedByWall(entity, grid, ksFlood)) // KS14: added
+            // KS14 start
+            if (KsIsShieldedByWall(entity, grid, ksFlood))
+            {
+                (ksShielded ??= new()).Add(entity);
                 continue;
+            }
+            // KS14 end
 
             ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause);
         }
+
+        // KS14 start: the wall may have just been broken, by an explosion that had nothing left to go on with
+        if (ksShielded != null && !KsIsBlockerStanding(grid, tile))
+        {
+            foreach (var entity in ksShielded)
+                ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause);
+        }
+        // KS14 end
 
         // heat the atmosphere
         if (temperature != null)

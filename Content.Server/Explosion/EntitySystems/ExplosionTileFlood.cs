@@ -13,7 +13,7 @@ namespace Content.Server.Explosion.EntitySystems;
 ///     perform a neighbor-finding iteration to expand the explosion area. It also has some functionality that allows
 ///     tiles to move between grids/space.
 /// </remarks>
-public abstract class ExplosionTileFlood
+public abstract partial /* KS14: made partial, see ExplosionTileFlood.Klovn.Reach.cs */ class ExplosionTileFlood
 {
     // Main tile data sets, mapping iterations onto tile lists
     public Dictionary<int, List<Vector2i>> TileLists = new();
