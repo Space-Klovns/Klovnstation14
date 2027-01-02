@@ -362,6 +362,14 @@ public abstract partial class SharedActionsSystem : EntitySystem
 
         var target = GetEntity(netTarget);
 
+        // KS14 start: refuse a target that doesn't exist, before its position is read
+        if (!Exists(target))
+        {
+            args.Invalid = true;
+            return;
+        }
+        // KS14 end
+
         var targetWorldPos = _transform.GetWorldPosition(target);
 
         if (ent.Comp.RotateOnUse)
