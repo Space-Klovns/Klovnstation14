@@ -226,7 +226,8 @@ public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
     /// <summary>
     ///     Tries to insert an entity into a speczone.
     ///         Specified speczone defaults to first one available
-    ///         if none was specified. Does nothing if there are no
+    ///         if none was specified, skipping those that are
+    ///         <see cref="SpeczonePrototype.NamedOnly"/>. Does nothing if there are no
     ///         entry points to the speczone.
     ///
     ///     Unpauses the speczone if necessary.
@@ -241,8 +242,9 @@ public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
             return false;
         }
 
-        speczoneId ??= _speczones.Keys.First();
-        if (!_speczones.TryGetValue(speczoneId, out var speczoneEntity))
+        speczoneId ??= _speczones.Keys.FirstOrDefault(id => !ProtoMan.Index<SpeczonePrototype>(id).NamedOnly);
+        if (speczoneId == null ||
+            !_speczones.TryGetValue(speczoneId, out var speczoneEntity))
         {
             entryCoordinates = null;
             return false;

@@ -42,6 +42,7 @@ public sealed class KsSpeczoneTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true, DummyTicker = true };
 
     private readonly ProtoId<SpeczonePrototype> _testSpeczone = "KsTestSpeczone";
+    private readonly ProtoId<SpeczonePrototype> _namedOnlySpeczone = "KsTestNamedOnlySpeczone";
     private static readonly EntProtoId Wall = "WallSolid";
 
     /// <summary>
@@ -54,6 +55,11 @@ public sealed class KsSpeczoneTest : GameTest
 - type: speczone
   id: KsTestSpeczone
   mapPath: /Maps/Test/_KS14/speczone_test.yml
+
+- type: speczone
+  id: KsTestNamedOnlySpeczone
+  mapPath: /Maps/Test/_KS14/speczone_test.yml
+  namedOnly: true
 ";
 
     private void LoadTestSpeczonePrototype()
@@ -133,6 +139,26 @@ public sealed class KsSpeczoneTest : GameTest
             Assert.That(SEntMan.HasComponent<MapComponent>(speczone.Owner), Is.True);
             Assert.That(mapSystem.IsPaused(speczone.Owner), Is.True, "nobody is inside, so the map stays paused");
             Assert.That(mapSystem.IsInitialized(speczone.Owner), Is.True, "but it has been initialised");
+        });
+    }
+
+    [Test]
+    public async Task ANamedOnlySpeczoneIsEnteredByItsIdAndNotByDefault()
+    {
+        await StartRoundAsync();
+        var traveller = await SpawnOutsideEntityAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Speczones.TryGetSpeczoneEntity(_namedOnlySpeczone, out var namedOnly), Is.True, "precondition: it is loaded");
+
+            // Leave it as the only one there is, so that whichever comes first doesn't matter
+            foreach (var other in SEntMan.AllEntities<SpeczoneComponent>().Where(other => other.Owner != namedOnly.Owner).ToList())
+                SEntMan.DeleteEntity(other.Owner);
+
+            Assert.That(Speczones.TryInsertIntoSpeczone(traveller, null, out _), Is.False, "nobody is sent there without asking for it");
+            Assert.That(Speczones.TryInsertIntoSpeczone(traveller, _namedOnlySpeczone, out _), Is.True, "but it can be asked for");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(traveller).MapUid, Is.EqualTo(namedOnly.Owner));
         });
     }
 

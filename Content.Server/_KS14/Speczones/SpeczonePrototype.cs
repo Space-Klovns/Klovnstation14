@@ -24,4 +24,10 @@ public sealed partial class SpeczonePrototype : IPrototype
     /// </summary>
     [DataField]
     public ComponentRegistry Components { get; private set; } = new();
+
+    /// <summary>
+    ///     Whether this zone is only entered by whoever asks for it by id, and never picked when no id is given.
+    /// </summary>
+    [DataField]
+    public bool NamedOnly { get; private set; }
 }
