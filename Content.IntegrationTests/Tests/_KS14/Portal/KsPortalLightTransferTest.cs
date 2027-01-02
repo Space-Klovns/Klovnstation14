@@ -205,6 +205,7 @@ public sealed class KsPortalLightTransferTest : GameTest
     [Test]
     public async Task LightReachingADoorwayShinesOutOfTheLinkedOne()
     {
+        await OverrideCVar(Side.Server, KsCCVars.PortalLightTransfer, false);
         var (_, _, mapId) = await SpawnLinkedPortalsAsync();
 
         // North of A, so it should come out of B heading south.
@@ -212,7 +213,7 @@ public sealed class KsPortalLightTransferTest : GameTest
             Pair.Server.EntMan.SpawnEntity(LampProto, new MapCoordinates(PortalA + new Vector2(0f, 2f), mapId)));
 
         await Pair.RunTicksSync(5);
-        Assert.That(await GetClientStandInsAsync(), Is.Empty, "Stand-ins were spawned with the experiment switched off.");
+        Assert.That(await GetClientStandInsAsync(), Is.Empty, "Stand-ins were spawned with light transfer switched off.");
 
         await OverrideCVar(Side.Server, KsCCVars.PortalLightTransfer, true);
         await Pair.RunTicksSync(5);
@@ -235,7 +236,7 @@ public sealed class KsPortalLightTransferTest : GameTest
 
         await OverrideCVar(Side.Server, KsCCVars.PortalLightTransfer, false);
         await Pair.RunTicksSync(5);
-        Assert.That(await GetClientStandInsAsync(), Is.Empty, "Switching the experiment off left stand-ins behind.");
+        Assert.That(await GetClientStandInsAsync(), Is.Empty, "Switching light transfer off left stand-ins behind.");
     }
 
     [Test]

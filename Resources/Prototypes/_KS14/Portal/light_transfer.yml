@@ -1,4 +1,4 @@
-# Experimental light transfer through view portals (klovn.portal.light_transfer).
+# Light transfer through view portals (klovn.portal.light_transfer).
 
 # A beam about as wide as a doorway, lit only ahead of the light, so a stand-in at a doorway neither lights what is
 # behind its portal nor fans out past where the real light would go.

@@ -55,7 +55,7 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.portal.player_views", true, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
-    ///     Experimental: whether light reaching a view portal's doorway also shines out of its linked portal's,
+    ///     Whether light reaching a view portal's doorway also shines out of its linked portal's,
     ///         through client-side stand-in lights at the far doorway.
     /// </summary>
     /// <remarks>
@@ -64,7 +64,7 @@ public sealed partial class KsCCVars
     /// </remarks>
     [CVarControl(AdminFlags.Debug)]
     public static readonly CVarDef<bool> PortalLightTransfer =
-        CVarDef.Create("klovn.portal.light_transfer", false, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("klovn.portal.light_transfer", true, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
     ///     How many points along a doorway light is carried through at, one stand-in light each per source
