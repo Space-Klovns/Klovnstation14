@@ -36,7 +36,7 @@ public sealed partial class KsWallMountSpillSystem : EntitySystem
         var frontTile = tile.Offset(frontDirection);
 
         // Not the cached data: what it is mounted on may have just been destroyed.
-        if (!_atmosphereSystem.IsTileAirBlocked(gridUid, tile, frontDirection, mapGridComp: gridComponent) ||
+        if (!_atmosphereSystem.IsTileAirBlocked(gridUid, tile, AtmosDirection.All, mapGridComp: gridComponent) ||
             _atmosphereSystem.IsTileAirBlocked(gridUid, frontTile, frontDirection.GetOpposite(), mapGridComp: gridComponent))
             return coordinates;
 

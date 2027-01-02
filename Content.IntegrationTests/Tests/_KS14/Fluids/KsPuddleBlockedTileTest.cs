@@ -48,19 +48,21 @@ public sealed class KsPuddleBlockedTileTest : GameTest
 ";
 
     private readonly ProtoId<ReagentPrototype> _reagent = "KsTestBlockedTileReagent";
+    private readonly EntProtoId _wall = "KsTestSpreadWall";
+    private readonly EntProtoId _edge = "KsTestSpreadEdge";
 
-    // What is airtight on the tile, as rotations of the edge, and the sides that leaves open.
+    // Whether an edge and then a wall are on the tile, and the sides that leaves open.
     private static IEnumerable<TestCaseData> Cases()
     {
         Vector2i[] all = [new(0, 1), new(0, -1), new(1, 0), new(-1, 0)];
-        yield return new TestCaseData(Array.Empty<string>(), all).SetArgDisplayNames("nothing");
-        yield return new TestCaseData(new[] { "KsTestSpreadWall" }, Array.Empty<Vector2i>()).SetArgDisplayNames("wall");
-        yield return new TestCaseData(new[] { "KsTestSpreadEdge" }, new Vector2i[] { new(0, 1), new(1, 0), new(-1, 0) }).SetArgDisplayNames("one edge");
-        yield return new TestCaseData(new[] { "KsTestSpreadEdge", "KsTestSpreadWall" }, Array.Empty<Vector2i>()).SetArgDisplayNames("edge, then wall");
+        yield return new TestCaseData(false, false, all).SetArgDisplayNames("nothing");
+        yield return new TestCaseData(false, true, Array.Empty<Vector2i>()).SetArgDisplayNames("wall");
+        yield return new TestCaseData(true, false, new Vector2i[] { new(0, 1), new(1, 0), new(-1, 0) }).SetArgDisplayNames("one edge");
+        yield return new TestCaseData(true, true, Array.Empty<Vector2i>()).SetArgDisplayNames("edge, then wall");
     }
 
     [TestCaseSource(nameof(Cases))]
-    public async Task SpreadsOnlyWhereItIsOpen(string[] blockers, Vector2i[] open)
+    public async Task SpreadsOnlyWhereItIsOpen(bool edge, bool wall, Vector2i[] open)
     {
         var testMap = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
@@ -79,8 +81,10 @@ public sealed class KsPuddleBlockedTileTest : GameTest
             }
 
             var coordinates = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f);
-            foreach (var blocker in blockers)
-                Server.EntMan.SpawnAtPosition(blocker, coordinates);
+            if (edge)
+                Server.EntMan.SpawnAtPosition(_edge, coordinates);
+            if (wall)
+                Server.EntMan.SpawnAtPosition(_wall, coordinates);
 
             Assert.That(Server.System<PuddleSystem>().TrySpillAt(coordinates, new Solution(_reagent.Id, FixedPoint2.New(1000)), out _, sound: false));
         });

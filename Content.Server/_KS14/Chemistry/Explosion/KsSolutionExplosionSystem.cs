@@ -4,6 +4,7 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Explosion;
 using Content.Shared.Explosion.Components;
 using Robust.Shared.Map;
 
@@ -105,7 +106,14 @@ public sealed partial class KsSolutionExplosionSystem : EntitySystem
         //      spilling only copies what it's given, and the container's own destruction would then spill it all again.
         var coordinates = Transform(uid).Coordinates;
         var spilled = _solutionContainerSystem.SplitSolution(solutionEntity.Value, solution.Volume);
-        _puddleSystem.TrySpillAt(_wallMountSpillSystem.GetSpillCoordinates(uid), spilled, out _);
+        var spillCoordinates = _wallMountSpillSystem.GetSpillCoordinates(uid);
+        var didSpill = _puddleSystem.TrySpillAt(spillCoordinates, spilled, out var puddleUid);
+
+        // The wall that a container is mounted on keeps the explosion from what it spilled in front.
+        if (didSpill &&
+            spillCoordinates != coordinates &&
+            ProtoMan.Index<ExplosionPrototype>(_explosiveQuery.CompOrNull(uid)?.ExplosionType ?? DefaultExplosionType).Temperature is { } temperature)
+            _puddleSystem.KsSparkPuddle(puddleUid, temperature);
 
         // Not deleted here: the explosion's own damage cleans the container up.
         if (_explosiveQuery.TryComp(uid, out var explosiveComponent))

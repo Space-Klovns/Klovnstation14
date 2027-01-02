@@ -225,7 +225,7 @@ public sealed partial class ExplosionSystem
 
         // get entities:
         lookup.DynamicTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
-        lookup.StaticTree.QueryAabb(ref state, GridQueryCallback, gridBox.Enlarged(-KsStaticTileInset) /* KS14: was gridBox, which took in the walls of the tiles around it */, true);
+        lookup.StaticTree.QueryAabb(ref state, GridQueryCallback, ksFlood.KsEnters(tile) ? gridBox : gridBox.Enlarged(-KsStaticTileInset) /* KS14: was always gridBox, which takes in the walls around a wall that it didn't get through */, true);
         lookup.SundriesTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
         lookup.StaticSundriesTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
 

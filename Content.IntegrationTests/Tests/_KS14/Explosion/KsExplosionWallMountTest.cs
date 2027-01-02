@@ -1,7 +1,9 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Explosion.EntitySystems;
+using Content.Shared.Administration;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Explosion;
 using Robust.Shared.GameObjects;
@@ -189,6 +191,44 @@ public sealed class KsExplosionWallMountTest : GameTest
 
         await Server.WaitRunTicks(30);
         await Server.WaitAssertion(() => Assert.That(GetDamage(mountUid) > 0f, Is.EqualTo(fromSpace)));
+    }
+
+    /// <summary>
+    ///     A mount is hurt as soon as the explosion is large enough to cover the tile in front of it, if only just.
+    /// </summary>
+    [Test]
+    public async Task HurtOnceTheTileInFrontIsCovered()
+    {
+        var testMap = await CreateFloor();
+        var tile = new Vector2i(0, -1);
+        EntityUid mountUid = default;
+        await Server.WaitPost(() =>
+        {
+            SpawnAt(testMap, _indestructibleWall, tile);
+            mountUid = SpawnMount(testMap, _mount, tile, Direction.East);
+        });
+
+        const float slope = 10f;
+        var covered = new List<bool>();
+        for (var totalIntensity = 10f; totalIntensity <= 200f; totalIntensity += 10f)
+        {
+            var damageBefore = 0f;
+            await Server.WaitPost(() =>
+            {
+                damageBefore = GetDamage(mountUid);
+                var epicenter = Server.System<SharedTransformSystem>().ToMapCoordinates(GetCoordinates(testMap, Vector2i.Zero));
+                var preview = Server.System<ExplosionSystem>().GenerateExplosionPreview(
+                    new SpawnExplosionEuiMsg.PreviewRequest(epicenter, _explosion, totalIntensity, slope, WeakIntensity));
+                covered.Add(preview!.Tiles[Server.EntMan.GetNetEntity(testMap.Grid.Owner)].Values.Any(tiles => tiles.Contains(tile + Vector2i.Right)));
+                Server.System<ExplosionSystem>().QueueExplosion(epicenter, _explosion, totalIntensity, slope, WeakIntensity, cause: null);
+            });
+
+            await Server.WaitRunTicks(5);
+            await Server.WaitAssertion(() =>
+                Assert.That(GetDamage(mountUid) > damageBefore, Is.EqualTo(covered[^1]), $"Wrong for an explosion of {totalIntensity}."));
+        }
+
+        Assert.That(covered, Does.Contain(true).And.Contain(false), "Precondition: explosions both too small and large enough.");
     }
 
     private async Task<TestMapData> CreateFloor()

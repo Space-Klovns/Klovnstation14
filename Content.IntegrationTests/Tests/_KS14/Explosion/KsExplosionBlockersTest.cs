@@ -236,6 +236,32 @@ public sealed class KsExplosionBlockersTest : GameTest
     }
 
     /// <summary>
+    ///     A wall takes the blast of the open tile beside it, even of an explosion too small to get to the wall's own tile.
+    /// </summary>
+    [Test]
+    public async Task SmallExplosionHurtsTheWallBesideIt()
+    {
+        var testMap = await CreateRoom();
+        EntityUid besideUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            besideUid = SpawnAt(testMap, _strong, Epicenter + Vector2i.Right);
+
+            const float totalIntensity = 4f;
+            var preview = Server.System<ExplosionSystem>().GenerateExplosionPreview(
+                new SpawnExplosionEuiMsg.PreviewRequest(GetEpicenter(testMap), _explosion, totalIntensity, intensitySlope: 10f, WeakIntensity));
+            Assert.That(preview!.Tiles[Server.EntMan.GetNetEntity(testMap.Grid.Owner)].Values.Sum(tiles => tiles.Count), Is.EqualTo(1),
+                "Precondition: the explosion is larger than a tile.");
+
+            Server.System<ExplosionSystem>().QueueExplosion(GetEpicenter(testMap), _explosion, totalIntensity, slope: 10f, maxTileIntensity: WeakIntensity, cause: null);
+        });
+
+        await Server.WaitRunTicks(30);
+        await Server.WaitAssertion(() =>
+            Assert.That((float)Server.System<DamageableSystem>().GetTotalDamage(besideUid), Is.GreaterThan(0f), "The explosion didn't hurt the wall beside it."));
+    }
+
+    /// <summary>
     ///     Two closed rooms, with <see cref="Gap"/> the one way from that of <see cref="Epicenter"/> to that of <see cref="Behind"/>.
     /// </summary>
     private async Task<TestMapData> CreateRoom()

@@ -11,7 +11,8 @@ public sealed partial class ExplosionGridTileFlood
     /// </summary>
     private readonly Dictionary<Vector2i, AtmosDirection> _ksReachedSides = new();
 
-    /// <param name="entryDirections">As given to <see cref="ProcessNewTile"/>: invalid when coming from space.</param>
+    /// <param name="entryDirections">As given to <see cref="ProcessNewTile"/>: invalid when coming from space,
+    ///     which then counts as all sides next to space.</param>
     private void KsAddReachedSides(Vector2i tile, AtmosDirection entryDirections)
     {
         if (entryDirections == AtmosDirection.Invalid && _edgeTiles.TryGetValue(tile, out var spaceNeighbors))
@@ -29,12 +30,18 @@ public sealed partial class ExplosionGridTileFlood
     }
 
     /// <summary>
+    ///     Whether the explosion got onto <paramref name="tile"/>, rather than only up to what is airtight on it.
+    /// </summary>
+    public bool KsEnters(Vector2i tile) => ProcessedTiles.Contains(tile) || EnteredBlockedTiles.Contains(tile);
+
+    /// <summary>
     ///     Whether the explosion got to <paramref name="side"/> of <paramref name="tile"/>, or onto the tile itself.
     /// </summary>
     public bool KsReaches(Vector2i tile, AtmosDirection side)
     {
-        return ProcessedTiles.Contains(tile) ||
-               EnteredBlockedTiles.Contains(tile) ||
-               _ksReachedSides.GetValueOrDefault(tile).IsFlagSet(side);
+        return KsEnters(tile) ||
+               _ksReachedSides.GetValueOrDefault(tile).IsFlagSet(side) ||
+               // It doesn't go on from its outermost tiles, so those are not among the sides.
+               ProcessedTiles.Contains(tile.Offset(side));
     }
 }
