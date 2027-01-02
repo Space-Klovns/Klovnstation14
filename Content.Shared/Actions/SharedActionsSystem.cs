@@ -416,7 +416,7 @@ public abstract partial class SharedActionsSystem : EntitySystem
     public bool ValidateEntityTarget(EntityUid user, EntityUid target, Entity<EntityTargetActionComponent> ent)
     {
         var (uid, comp) = ent;
-        if (!target.IsValid() || Deleted(target))
+        if (!target.IsValid() || Deleted(target) || IsClientSide(target) /* KS14: the server can't resolve it */)
             return false;
 
         if (_whitelist.IsWhitelistFail(comp.Whitelist, target))
