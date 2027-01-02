@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Linq;
+using Content.Shared._KS14.Localization;
 using Robust.Shared.ContentPack;
+using Robust.Shared.Utility;
 
 namespace Content.Shared.Localizations;
 
@@ -11,6 +13,7 @@ public sealed partial class ContentLocalizationManager
     [Dependency] private IResourceManager _localizationResourceManager = default!;
     private IReadOnlyList<CultureInfo>? _availableCultures;
     private readonly HashSet<string> _configuredCultures = new(StringComparer.OrdinalIgnoreCase);
+    private bool _moduleLocalesMounted;
 
     public IReadOnlyList<CultureInfo> GetAvailableCultures()
     {
@@ -74,6 +77,7 @@ public sealed partial class ContentLocalizationManager
     /// </summary>
     public void LoadAdditionalCulture(CultureInfo culture)
     {
+        MountModuleLocales(); // Before the engine first reads this culture's files.
         if (!_loc.HasCulture(culture))
             _loc.LoadCulture(culture);
         if (!_configuredCultures.Add(culture.Name))
@@ -100,6 +104,15 @@ public sealed partial class ContentLocalizationManager
             _loc.AddFunction(culture, "MAKEPLURAL", args => args.Args[0]);
             _loc.AddFunction(culture, "MANY", args => args.Args[0]);
         }
+    }
+
+    private void MountModuleLocales()
+    {
+        if (_moduleLocalesMounted)
+            return;
+
+        _localizationResourceManager.AddRoot(ResPath.Root, new KsModuleLocaleContentRoot(_localizationResourceManager));
+        _moduleLocalesMounted = true;
     }
 
     private static ILocValue FormatCultureNumber(CultureInfo culture, LocArgs args, bool percent)

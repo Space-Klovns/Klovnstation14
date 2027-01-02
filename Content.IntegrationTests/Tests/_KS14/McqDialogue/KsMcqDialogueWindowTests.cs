@@ -23,6 +23,9 @@ public sealed class KsMcqDialogueWindowTests : GameTest
     private const string LongText = "ks-specific-orevent-drone-escape-failure";
     private const string ShortText = "ks-specific-orevent-excavate-yes";
 
+    // Several times the width text wraps at
+    private const string WrappingText = "station-event-ks-alligator-migration-announcement";
+
     /// <summary>
     ///     Each of them in turn the widest, so each has to set the minimum width itself; the long text is wider than the
     ///         window's default minimum.
@@ -30,6 +33,7 @@ public sealed class KsMcqDialogueWindowTests : GameTest
     [TestCase(LongText, ShortText, ShortText)]
     [TestCase(ShortText, LongText, ShortText)]
     [TestCase(ShortText, ShortText, LongText)]
+    [TestCase(ShortText, WrappingText, WrappingText)]
     public async Task ShrinkingNeverCutsOffText(string titleLoc, string promptLoc, string optionLoc)
     {
         var title = new LocId(titleLoc);
@@ -57,8 +61,8 @@ public sealed class KsMcqDialogueWindowTests : GameTest
             await Client.WaitPost(() =>
             {
                 var windowBox = UIBox2.FromDimensions(window.GlobalPosition, window.Size);
-                var texts = new[] { Loc.GetString(title), Loc.GetString(prompt), Loc.GetString(option) }.Distinct().ToArray();
-                var labels = Descendants(window).OfType<Label>().Where(label => texts.Contains(label.Text)).ToList();
+                var texts = new[] { Loc.GetString(title), Loc.GetString(prompt), Loc.GetString(option) };
+                var labels = Descendants(window).Where(control => texts.Contains(TextOf(control))).ToList();
 
                 Assert.That(labels, Has.Count.EqualTo(3), "precondition: the title, question and option are all labels in the window");
                 Assert.Multiple(() =>
@@ -85,28 +89,83 @@ public sealed class KsMcqDialogueWindowTests : GameTest
     }
 
     /// <summary>
-    ///     A squeezed label is laid out, and measured, at the squeezed size, and a clipped one measures as zero wide, so
-    ///         neither its size nor its DesiredSize says it was cut off. Compare against what it needs unclipped, with
-    ///         room to spare, instead.
+    ///     A long question or option wraps rather than stretching the window across the screen.
     /// </summary>
-    private static void AssertShown(UIBox2 windowBox, Label label, Vector2 dragged)
+    [TestCase(WrappingText, ShortText)]
+    [TestCase(ShortText, WrappingText)]
+    public async Task LongTextWraps(string promptLoc, string optionLoc)
     {
-        var shownSize = label.Size;
-        var labelBox = UIBox2.FromDimensions(label.GlobalPosition, shownSize);
+        McqDialogueWindow window = null;
+        await Client.WaitPost(() =>
+        {
+            window = new McqDialogueWindow();
+            window.SetHeader(new LocId(ShortText), new LocId(promptLoc));
+            window.AddOption(new McqDialogueData(new LocId(optionLoc), "a"), () => { });
+            window.OpenCentered();
+        });
+        await Pair.RunTicksSync(5);
 
-        var clipText = label.ClipText;
-        label.ClipText = false;
-        label.Measure(Vector2Helpers.Infinity);
-        // DesiredSize includes the label's margin and Size doesn't: the tgui title bar gives the title one.
-        var neededSize = label.DesiredSize - new Vector2(label.Margin.SumHorizontal, label.Margin.SumVertical);
-        label.ClipText = clipText;
-        label.InvalidateMeasure();
+        await Client.WaitAssertion(() =>
+        {
+            var text = Loc.GetString(WrappingText);
+            var unwrapped = new Label { Text = text };
+            window.AddChild(unwrapped);
+            unwrapped.Measure(Vector2Helpers.Infinity);
+            var unwrappedSize = unwrapped.DesiredSize;
+            window.RemoveChild(unwrapped);
+            Assert.That(unwrappedSize.X, Is.GreaterThan(McqDialogueWindow.MaxTextWidth * 1.5f), "precondition: the text is long enough to have to wrap");
 
-        Assert.That(windowBox.Encloses(labelBox), Is.True,
-            $"'{label.Text}' ({labelBox}) must stay inside the window ({windowBox}) after resizing to {dragged}");
+            var wrapped = Descendants(window).Single(control => TextOf(control) == text);
+            Assert.Multiple(() =>
+            {
+                Assert.That(wrapped.Size.X, Is.LessThanOrEqualTo(McqDialogueWindow.MaxTextWidth + 0.5f), "it is no wider than the limit");
+                Assert.That(wrapped.Size.Y, Is.GreaterThan(unwrappedSize.Y * 1.5f), "and takes more lines instead");
+                Assert.That(window.Size.X, Is.LessThan(unwrappedSize.X), "so the window isn't stretched to fit one line");
+            });
+
+            window.Close();
+        });
+    }
+
+    private static string TextOf(Control control)
+    {
+        return control switch
+        {
+            Label label => label.Text,
+            RichTextLabel richLabel => richLabel.GetMessage(),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    ///     A squeezed control is laid out, and measured, at the squeezed size, and a clipped label measures as zero
+    ///         wide, so neither its size nor its DesiredSize says it was cut off. Compare against what it needs unclipped,
+    ///         with room to spare, instead.
+    /// </summary>
+    private static void AssertShown(UIBox2 windowBox, Control control, Vector2 dragged)
+    {
+        var shownSize = control.Size;
+        var shownBox = UIBox2.FromDimensions(control.GlobalPosition, shownSize);
+        var text = TextOf(control);
+
+        var label = control as Label;
+        var clipText = label?.ClipText ?? false;
+        if (label != null)
+            label.ClipText = false;
+
+        control.Measure(Vector2Helpers.Infinity);
+        // DesiredSize includes the control's margin and Size doesn't: the tgui title bar gives the title one.
+        var neededSize = control.DesiredSize - new Vector2(control.Margin.SumHorizontal, control.Margin.SumVertical);
+        if (label != null)
+            label.ClipText = clipText;
+
+        control.InvalidateMeasure();
+
+        Assert.That(windowBox.Encloses(shownBox), Is.True,
+            $"'{text}' ({shownBox}) must stay inside the window ({windowBox}) after resizing to {dragged}");
         Assert.That(shownSize.X, Is.GreaterThanOrEqualTo(neededSize.X - 0.5f),
-            $"'{label.Text}' must get the width it needs ({neededSize.X}) after resizing to {dragged}, not {shownSize.X}");
+            $"'{text}' must get the width it needs ({neededSize.X}) after resizing to {dragged}, not {shownSize.X}");
         Assert.That(shownSize.Y, Is.GreaterThanOrEqualTo(neededSize.Y - 0.5f),
-            $"'{label.Text}' must get the height it needs ({neededSize.Y}) after resizing to {dragged}, not {shownSize.Y}");
+            $"'{text}' must get the height it needs ({neededSize.Y}) after resizing to {dragged}, not {shownSize.Y}");
     }
 }

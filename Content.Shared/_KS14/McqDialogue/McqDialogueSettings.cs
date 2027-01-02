@@ -34,4 +34,15 @@ public sealed partial class McqDialogueSettings
     /// </summary>
     [DataField]
     public EntityWhitelist? HeldItemWhitelist;
+
+    /// <summary>
+    ///     A copy asking <paramref name="prompt"/>, for a source whose question changes from one dialogue to the next.
+    /// </summary>
+    public McqDialogueSettings WithPrompt(LocId prompt) => new()
+    {
+        Title = Title,
+        Prompt = prompt,
+        Range = Range,
+        HeldItemWhitelist = HeldItemWhitelist,
+    };
 }

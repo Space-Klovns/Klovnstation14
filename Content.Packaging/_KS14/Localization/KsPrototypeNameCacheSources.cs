@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Localization;
+
 namespace Content.Packaging._KS14.Localization;
 
 /// <summary>
@@ -39,9 +41,15 @@ public static class KsPrototypeNameCacheSources
         return IsLocale(path) || IsPrototypeFile(path) || IsReplacement(path) || IsIgnoreList(path);
     }
 
+    /// <summary>The path the game reads a locale file at, which for a private module's file is not where it is kept.</summary>
+    public static string LocalePath(string path)
+    {
+        return KsModuleLocalePaths.TryGetLocalePath(path, out var localePath) ? localePath : path;
+    }
+
     public static bool IsLocale(string path)
     {
-        return path.StartsWith(LocaleRoot, StringComparison.Ordinal)
+        return LocalePath(path).StartsWith(LocaleRoot, StringComparison.Ordinal)
                && path.EndsWith(".ftl", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -67,6 +75,7 @@ public static class KsPrototypeNameCacheSources
     /// </summary>
     public static string? MarkedCulture(string path)
     {
+        path = LocalePath(path);
         if (!path.StartsWith(LocaleRoot, StringComparison.Ordinal) || !path.EndsWith(CultureMarkerSuffix, StringComparison.Ordinal))
             return null;
 
@@ -77,6 +86,7 @@ public static class KsPrototypeNameCacheSources
     /// <summary>The culture directory a locale file sits in (<c>Locale/ru-RU/x.ftl</c> gives <c>ru-RU</c>).</summary>
     public static string? LocaleCulture(string path)
     {
+        path = LocalePath(path);
         if (!path.StartsWith(LocaleRoot, StringComparison.Ordinal))
             return null;
 

@@ -114,6 +114,7 @@ public static class KsPrototypeNameCacheCompiler
     {
         var bundles = new Dictionary<string, CulturePatterns>(StringComparer.Ordinal);
         foreach (var group in files.Where(file => KsPrototypeNameCacheSources.IsLocale(file.Path))
+                     .OrderBy(file => KsPrototypeNameCacheSources.LocalePath(file.Path), StringComparer.Ordinal)
                      .GroupBy(file => KsPrototypeNameCacheSources.LocaleCulture(file.Path), StringComparer.Ordinal))
         {
             if (group.Key == null || TryGetCultureName(group.Key, group.First().Path, diagnostics) is not { } culture)

@@ -90,6 +90,21 @@ public sealed class KsPrototypeNameCacheTests
     ///         rather than being skipped or failing as a duplicate. One for a prototype that doesn't exist does nothing.
     /// </summary>
     [Test]
+    public void PrivateModuleLocaleFilesAreInputsOfTheirCulture()
+    {
+        var sources = Sources().Append(Text("Prototypes/_KsModule/Locale/fr-FR/names.ftl", "ent-TestLiteral = nom du module"));
+
+        using var stream = new MemoryStream(KsPrototypeNameCacheCompiler.Compile(sources));
+        var cache = KsPrototypeNameCache.Read(stream);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cache["fr-FR"].Names["TestLiteral"], Is.EqualTo("nom du module"));
+            Assert.That(cache["en-US"].Names["TestLiteral"], Is.EqualTo("explicit literal"));
+        });
+    }
+
+    [Test]
     public void PartialsMergeIntoTheirOriginal()
     {
         var sources = Sources().Append(Text("Prototypes/test_partial.yml", """
