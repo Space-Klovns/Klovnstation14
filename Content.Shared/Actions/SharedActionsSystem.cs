@@ -367,8 +367,13 @@ public abstract partial class SharedActionsSystem : EntitySystem
         if (ent.Comp.RotateOnUse)
             _rotateToFace.TryFaceCoordinates(user, targetWorldPos);
 
+        // KS14 start: also mark it invalid, or the action is performed on its previous target. As upstream does now
         if (!ValidateEntityTarget(user, target, ent))
+        {
+            args.Invalid = true;
             return;
+        }
+        // KS14 end
 
         _adminLogger.Add(LogType.Action,
             $"{ToPrettyString(user):user} is performing the {Name(ent):action} action (provided by {ToPrettyString(args.Provider):provider}) targeted at {ToPrettyString(target):target}.");
@@ -390,8 +395,13 @@ public abstract partial class SharedActionsSystem : EntitySystem
         if (ent.Comp.RotateOnUse)
             _rotateToFace.TryFaceCoordinates(user, _transform.ToMapCoordinates(target).Position);
 
+        // KS14 start: also mark it invalid, or the action is performed on its previous target. As upstream does now
         if (!ValidateWorldTarget(user, target, ent))
+        {
+            args.Invalid = true;
             return;
+        }
+        // KS14 end
 
         // if the client specified an entity it needs to be valid
         var targetEntity = GetEntity(args.Input.EntityTarget);
