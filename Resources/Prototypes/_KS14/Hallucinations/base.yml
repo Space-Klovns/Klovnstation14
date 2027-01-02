@@ -1,0 +1,12 @@
+# A figure that one client spawns for itself. No Physics or Fixtures: the client would collide with it and aim at it.
+- type: entity
+  abstract: true
+  id: KsBasePrivateFigure
+  name: figure
+  description: Someone standing there.
+  save: false
+  components:
+  - type: Sprite
+  - type: Clickable
+  - type: InteractionOutline
+  - type: KsPrivateFigure
