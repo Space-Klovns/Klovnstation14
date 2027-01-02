@@ -1,7 +1,9 @@
 using System.Numerics;
+using Content.Server._KS14.Language;
 using Content.Server.Administration.Logs;
 using Content.Shared._KS14.Hallucinations;
 using Content.Shared._KS14.Hallucinations.Kinds;
+using Content.Shared._KS14.Language;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Chat;
 using Content.Shared.Database;
@@ -21,6 +23,7 @@ public sealed partial class KsPrivateHallucinationSystem : EntitySystem
     [Dependency] private IAdminLogManager _adminLogManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
+    [Dependency] private KsLanguageSystem _languageSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<MutedComponent> _mutedQuery = default!;
@@ -44,22 +47,37 @@ public sealed partial class KsPrivateHallucinationSystem : EntitySystem
 
         var lines = ProtoMan.Index(speech.Lines).Values;
         LocId line = lines[_random.Next(lines.Count)];
-        NetEntity? speakerNetEntity = null;
+        KsCreditedSpeaker? speaker = null;
 
         if (speech.Source == KsSpeechSource.RealPlayer)
         {
             if (!TryPickSpeaker(targetUid, speech.Channel, out var speakerUid))
                 return false;
 
-            speakerNetEntity = GetNetEntity(speakerUid);
+            speaker = DescribeSpeaker(speakerUid, line);
 
             // Logged as chat, so that an admin searching for a reported line finds that it was never said.
             _adminLogManager.Add(LogType.Chat, LogImpact.Low,
                 $"Private hallucination, never spoken: {ToPrettyString(targetUid):target} alone was shown a line credited to {ToPrettyString(speakerUid):speaker}: {line.Id} \"{Loc.GetString(line)}\"");
         }
 
-        RaiseNetworkEvent(new KsPrivateHallucinationEvent(id, line, speakerNetEntity), session);
+        RaiseNetworkEvent(new KsPrivateHallucinationEvent(id, line, speaker), session);
         return true;
+    }
+
+    /// <summary>
+    ///     How chat would show <paramref name="speakerUid"/> saying <paramref name="line"/>.
+    /// </summary>
+    private KsCreditedSpeaker DescribeSpeaker(EntityUid speakerUid, LocId line)
+    {
+        var nameEvent = new TransformSpeakerNameEvent(speakerUid, Name(speakerUid));
+        RaiseLocalEvent(speakerUid, nameEvent);
+
+        var language = _languageSystem.TryStartUtterance(speakerUid, Loc.GetString(line), out var utterance)
+            ? utterance.LanguageId
+            : (ProtoId<KsLanguagePrototype>?)null;
+
+        return new KsCreditedSpeaker(GetNetEntity(speakerUid), nameEvent.VoiceName, nameEvent.SpeechVerb, language);
     }
 
     /// <summary>

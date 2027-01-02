@@ -1,7 +1,8 @@
 using Content.Client.UserInterface.Systems.Chat;
+using Content.Shared._KS14.Hallucinations;
 using Content.Shared._KS14.Hallucinations.Kinds;
+using Content.Shared._KS14.Language;
 using Content.Shared.Chat;
-using Content.Shared.IdentityManagement;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Shared.Random;
@@ -30,10 +31,10 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
     {
         if (_playerManager.LocalEntity is not { } playerUid ||
             args.Message.Line is not { } line ||
-            !TryResolveSpeaker(args.Kind, args.Message.Speaker, playerUid, out var speakerUid, out var name))
+            !TryResolveSpeaker(args.Kind, args.Message.Speaker, out var speakerUid, out var name))
             return;
 
-        Show(args.Kind.Channel, speakerUid, name, Loc.GetString(line));
+        Show(args.Kind.Channel, speakerUid, name, Loc.GetString(line), args.Message.Speaker);
 
         if (args.Kind.Sound is { } sound)
             _soundSystem.Play(sound, playerUid, speakerUid.IsValid() ? Transform(speakerUid).Coordinates : null);
@@ -44,8 +45,7 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
     /// </summary>
     private bool TryResolveSpeaker(
         KsSpeechHallucination speech,
-        NetEntity? speakerNetEntity,
-        EntityUid playerUid,
+        KsCreditedSpeaker? credited,
         out EntityUid speakerUid,
         out string name)
     {
@@ -56,11 +56,11 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
         {
             case KsSpeechSource.RealPlayer:
                 // A speaker this client was never told of can't be named.
-                if (!TryGetEntity(speakerNetEntity, out var creditedUid))
+                if (credited is not { } speaker || !TryGetEntity(speaker.Entity, out var creditedUid))
                     return false;
 
                 speakerUid = creditedUid.Value;
-                name = Identity.Name(speakerUid, EntityManager, playerUid);
+                name = speaker.Name;
                 return true;
 
             case KsSpeechSource.Figure:
@@ -77,7 +77,7 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
         }
     }
 
-    private void Show(KsSpeechChannel channel, EntityUid speakerUid, string name, string message)
+    private void Show(KsSpeechChannel channel, EntityUid speakerUid, string name, string message, KsCreditedSpeaker? credited)
     {
         var isWhisper = channel == KsSpeechChannel.Whisper;
         var speakerNetEntity = speakerUid.IsValid() ? GetNetEntity(speakerUid) : NetEntity.Invalid;
@@ -85,7 +85,7 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
         var chatMessage = new ChatMessage(
             isWhisper ? ChatChannel.Whisper : ChatChannel.Local,
             message,
-            isWhisper ? WrapWhisper(name, message) : WrapSay(speakerUid, name, message),
+            isWhisper ? WrapWhisper(name, message, credited) : WrapSay(speakerUid, name, message, credited),
             speakerNetEntity,
             senderKey: null);
 
@@ -93,21 +93,38 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
             .ProcessChatMessage(chatMessage, speechBubble: speakerUid.IsValid());
     }
 
-    private string WrapWhisper(string name, string message)
+    private string WrapWhisper(string name, string message, KsCreditedSpeaker? credited)
     {
         return Loc.GetString(WhisperWrapMessage,
             ("entityName", FormattedMessage.EscapeText(name)),
-            ("message", FormattedMessage.EscapeText(message)));
+            ("message", Style(TryGetLanguage(credited), message)));
     }
 
-    private string WrapSay(EntityUid speakerUid, string name, string message)
+    private string WrapSay(EntityUid speakerUid, string name, string message, KsCreditedSpeaker? credited)
     {
         var speech = _chatSystem.GetSpeechVerb(speakerUid, message);
+        if (credited?.SpeechVerb is { } verbId && ProtoMan.Resolve(verbId, out var verb))
+            speech = verb;
+
+        var language = TryGetLanguage(credited);
+        var (fontId, fontSize) = language?.ResolveFont(speech) ?? (speech.FontId, speech.FontSize);
+
         return Loc.GetString(speech.Bold ? BoldSayWrapMessage : SayWrapMessage,
             ("entityName", FormattedMessage.EscapeText(name)),
             ("verb", Loc.GetString(_random.Pick(speech.SpeechVerbStrings))),
-            ("fontType", speech.FontId),
-            ("fontSize", speech.FontSize),
-            ("message", FormattedMessage.EscapeText(message)));
+            ("fontType", fontId),
+            ("fontSize", fontSize),
+            ("message", Style(language, message)));
+    }
+
+    private KsLanguagePrototype? TryGetLanguage(KsCreditedSpeaker? credited)
+    {
+        return credited?.Language is { } id && ProtoMan.Resolve(id, out var language) ? language : null;
+    }
+
+    private static string Style(KsLanguagePrototype? language, string message)
+    {
+        var escaped = FormattedMessage.EscapeText(message);
+        return language?.StyleMessage(escaped) ?? escaped;
     }
 }

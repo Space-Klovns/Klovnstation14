@@ -2,6 +2,7 @@ using Content.Shared._KS14.Hallucinations;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Random.Helpers;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -44,10 +45,22 @@ public sealed partial class KsHallucinationDirectorSystem : EntitySystem
             if (!_actionBlockerSystem.CanConsciouslyPerformAction(victim.Owner))
                 return;
 
-            if (stage.Pool.Count > 0)
-                _privateHallucinationSystem.TrySend(session, _random.Pick(stage.Pool));
+            SendOne(session, stage.Pool);
         }
 
         victim.Comp.NextEvent = curTime + _random.Next(stage.MinInterval, stage.MaxInterval);
+    }
+
+    /// <summary>
+    ///     Draws from the pool until something can be sent: a line with nobody to credit doesn't use up the turn.
+    /// </summary>
+    private void SendOne(ICommonSession session, Dictionary<ProtoId<KsHallucinationPrototype>, float> pool)
+    {
+        var remaining = new Dictionary<ProtoId<KsHallucinationPrototype>, float>(pool);
+        while (remaining.Count > 0)
+        {
+            if (_privateHallucinationSystem.TrySend(session, _random.PickAndTake(remaining)))
+                return;
+        }
     }
 }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Content.Server._KS14.Hallucinations;
 using Content.Shared._KS14.Hallucinations;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 
@@ -18,6 +19,22 @@ namespace Content.IntegrationTests.Tests._KS14.Hallucinations;
 public sealed class KsHallucinationDirectorTest : KsHallucinationTestBase
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, DummyTicker = true };
+
+    private readonly ProtoId<KsHallucinationProfilePrototype> _mostlyUnsendable = "KsHallucinationTestMostlyUnsendable";
+
+    // The weights all but guarantee the credited line is drawn first.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: ksHallucinationProfile
+  id: KsHallucinationTestMostlyUnsendable
+  stages:
+  - after: 0
+    minInterval: 1000
+    maxInterval: 2000
+    pool:
+      KsHallucinationTestCredited: 1000000
+      KsHallucinationTestSound: 0.000001
+";
 
     [Test]
     public async Task EachStageHasItsOwnPoolAndInterval()
@@ -46,6 +63,23 @@ public sealed class KsHallucinationDirectorTest : KsHallucinationTestBase
                 Assert.That(wait, Is.InRange(stage.MinInterval - TimeSpan.FromSeconds(5), stage.MaxInterval), $"the stage after {stage.After}");
             });
         }
+    }
+
+    [Test]
+    public async Task WhatCannotBeSentDoesNotUseUpTheTurn()
+    {
+        await SetUpMapsAsync();
+        var player = await SpawnAsync(At(Zone), ServerSession);
+        await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // A pool that draws the line nobody can be credited with first.
+            SEntMan.GetComponent<KsHallucinationVictimComponent>(player).Profile = _mostlyUnsendable;
+#pragma warning restore RA0002
+        });
+
+        await MakeDueAsync(player, TimeSpan.Zero);
+
+        Assert.That(Received.Select(message => message.Id), Is.EqualTo(new[] { Sound }), "alone, so the rest of the pool is drawn from");
     }
 
     [Test]

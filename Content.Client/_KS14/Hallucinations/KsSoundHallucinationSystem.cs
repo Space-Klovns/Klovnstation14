@@ -1,7 +1,7 @@
+using Content.Client._KS14.Audio;
 using Content.Shared._KS14.Hallucinations.Kinds;
 using Robust.Client.Player;
 using Robust.Shared.Audio;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 
 namespace Content.Client._KS14.Hallucinations;
@@ -14,7 +14,7 @@ public sealed partial class KsSoundHallucinationSystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private KsHallucinationPlacementSystem _placementSystem = default!;
     [Dependency] private KsPrivateHallucinationSystem _privateHallucinationSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private KsUnrecordedAudioSystem _unrecordedAudioSystem = default!;
 
     [SubscribeLocalEvent]
     private void OnPlaySound(ref KsPlayHallucinationEvent<KsSoundHallucination> args)
@@ -34,8 +34,8 @@ public sealed partial class KsSoundHallucinationSystem : EntitySystem
     public void Play(SoundSpecifier sound, EntityUid playerUid, EntityCoordinates? coordinates = null)
     {
         var audio = coordinates is { } position
-            ? _audioSystem.PlayStatic(sound, playerUid, position)
-            : _audioSystem.PlayGlobal(sound, playerUid);
+            ? _unrecordedAudioSystem.PlayStatic(sound, position)
+            : _unrecordedAudioSystem.PlayGlobal(sound);
 
         if (audio is { } playing)
             _privateHallucinationSystem.Track(playing.Entity, playerUid);

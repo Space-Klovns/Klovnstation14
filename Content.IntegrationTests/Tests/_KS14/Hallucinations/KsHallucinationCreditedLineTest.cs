@@ -55,7 +55,7 @@ public sealed class KsHallucinationCreditedLineTest : KsHallucinationTestBase
         var line = message.Line!.Value;
         Assert.Multiple(() =>
         {
-            Assert.That(message.Speaker, Is.EqualTo(SEntMan.GetNetEntity(speaker)));
+            Assert.That(message.Speaker?.Entity, Is.EqualTo(SEntMan.GetNetEntity(speaker)));
             Assert.That(SProtoMan.Index(_lines).Values, Does.Contain(line.Id));
         });
 

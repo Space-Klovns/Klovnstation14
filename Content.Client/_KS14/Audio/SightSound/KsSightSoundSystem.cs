@@ -1,3 +1,4 @@
+using Content.Client._KS14.Audio;
 using Content.Shared._KS14.Audio.SightSound;
 using Content.Shared.Examine;
 using Robust.Client.GameObjects;
@@ -7,7 +8,6 @@ using Robust.Shared.Audio.Components;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
-using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Audio.SightSound;
@@ -21,6 +21,7 @@ public sealed partial class KsSightSoundSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private ExamineSystemShared _examineSystem = default!;
+    [Dependency] private KsUnrecordedAudioSystem _unrecordedAudioSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -84,7 +85,7 @@ public sealed partial class KsSightSoundSystem : EntitySystem
             else
             {
                 var audioParams = sightSound.Sound.Params.WithLoop(true);
-                if (_audioSystem.PlayGlobal(sightSound.Sound, Filter.Local(), recordReplay: false, audioParams) is not { } stream)
+                if (_unrecordedAudioSystem.PlayGlobal(sightSound.Sound, audioParams) is not { } stream)
                     continue;
 
                 playback = new Playback { StreamUid = stream.Entity, Volume = audioParams.Volume };

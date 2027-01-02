@@ -150,14 +150,7 @@ public sealed partial class KsLanguageSystem : EntitySystem
     /// </summary>
     public string StyleMessage(KsUtteranceContext ctx, string escapedMessage)
     {
-        var body = ctx.Language.Color is { } color
-            ? $"[color={color.ToHex()}]{escapedMessage}[/color]"
-            : escapedMessage;
-
-        if (!ctx.Language.ShowTag)
-            return body;
-
-        return Loc.GetString("ks-language-chat-tag", ("language", ctx.Language.LocalizedName)) + " " + body;
+        return ctx.Language.StyleMessage(escapedMessage);
     }
 
     /// <summary>
@@ -165,7 +158,7 @@ public sealed partial class KsLanguageSystem : EntitySystem
     /// </summary>
     public (string FontId, int FontSize) ResolveFont(KsUtteranceContext ctx, SpeechVerbPrototype speech)
     {
-        return (ctx.Language.FontId ?? speech.FontId, ctx.Language.FontSize ?? speech.FontSize);
+        return ctx.Language.ResolveFont(speech);
     }
 
     #endregion

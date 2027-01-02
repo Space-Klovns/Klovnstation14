@@ -163,6 +163,21 @@ public sealed class KsSightSoundTest : GameTest
     }
 
     [Test]
+    public async Task TheSoundIsLeftOutOfAReplayRecording()
+    {
+        await SetUpViewer();
+
+        var recorded = await KsReplayRecordingProbe.SoundsRecordedAsync(Pair, () =>
+        {
+            CEntMan.Spawn(_emitter, At(4f));
+            Client.System<KsSightSoundSystem>().FrameUpdate(0f);
+        });
+
+        await AssertStreams(1, "the control: it did play");
+        Assert.That(recorded, Is.Zero, "the looping sound went into the recording");
+    }
+
+    [Test]
     public async Task AWallStopsItAndItsRemovalStartsItAgain()
     {
         await SetUpViewer();

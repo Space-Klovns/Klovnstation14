@@ -7,6 +7,8 @@ using Content.Client._KS14.Hallucinations;
 using Content.Client.Gameplay;
 using Content.Client.UserInterface.Systems.Actions;
 using Content.Client.Weapons.Melee;
+using Content.Shared._KS14.Weapons.Melee;
+using Content.Shared.Mobs.Components;
 using Content.Shared._KS14.Hallucinations;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
@@ -16,6 +18,7 @@ using Content.Shared.Input;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Client.State;
@@ -177,6 +180,46 @@ public sealed class KsHallucinationInteractionTest : KsHallucinationTestBase
         });
     }
 
+    /// <summary>
+    ///     The alt-attack of a creature that shoves what it is aimed at, and swings otherwise. Which it does is decided
+    ///         where the cursor is read, so this gives the system a cursor and holds the button.
+    /// </summary>
+    [Test]
+    public async Task ShoveOrSwingShovesWhatIsBehindAFigure()
+    {
+        var (playerUid, targetUid, cursor) = await SetUpAttackAsync(somethingBehind: true);
+        await Server.WaitPost(() =>
+        {
+            SEntMan.AddComponent<KsShoveOrSwingComponent>(playerUid);
+            SEntMan.AddComponent<MobStateComponent>(targetUid!.Value);
+        });
+        await Pair.RunTicksSync(5);
+
+        var melee = CEntMan.System<MeleeWeaponSystem>();
+        var eyeField = typeof(MeleeWeaponSystem).GetField("_eyeManager", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var eyeManager = eyeField.GetValue(melee);
+
+        var fakeEyeManager = DispatchProxy.Create<IEyeManager, CursorEyeManager>();
+        ((CursorEyeManager)(object)fakeEyeManager).Cursor = cursor;
+        try
+        {
+            await Client.WaitPost(() => eyeField.SetValue(melee, fakeEyeManager));
+            await PressAsync(EngineKeyFunctions.UseSecondary, Pair.ToClientUid(targetUid!.Value));
+            await Pair.RunTicksSync(5);
+            await ReleaseAsync(EngineKeyFunctions.UseSecondary, Pair.ToClientUid(targetUid.Value));
+        }
+        finally
+        {
+            await Client.WaitPost(() => eyeField.SetValue(melee, eyeManager));
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ServerRequests.Disarms, Is.Not.Empty, "the figure turned the shove into a swing");
+            Assert.That(ServerRequests.Disarms[0].Target, Is.EqualTo(SEntMan.GetNetEntity(targetUid!.Value)));
+        });
+    }
+
     [Test]
     public async Task TargetedActionFindsNoTargetInAFigure()
     {
@@ -312,6 +355,20 @@ public sealed class KsHallucinationInteractionTest : KsHallucinationTestBase
     {
         await Server.WaitPost(() => ServerRequests.Clear());
         await Client.WaitPost(() => ClientRequests.Clear());
+    }
+}
+
+/// <summary>
+///     An eye manager that only knows where the cursor is.
+/// </summary>
+[Virtual]
+public class CursorEyeManager : DispatchProxy
+{
+    public MapCoordinates Cursor;
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        return targetMethod!.Name == nameof(IEyeManager.PixelToMap) ? Cursor : null;
     }
 }
 

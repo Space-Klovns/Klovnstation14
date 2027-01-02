@@ -166,7 +166,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
             // KS14 start: shove a mob clicked on directly, and wide swing anywhere else
             if (weaponUid == entity && TryComp<KsShoveOrSwingComponent>(entity, out var ksShoveOrSwing))
             {
-                var clickedUid = (_stateManager.CurrentState as GameplayStateBase)?.GetClickedEntity(mousePos);
+                var clickedUid = _stateManager.CurrentState is GameplayStateBase ksScreen ? KsGetAttackTarget/* KS14: skips client-side entities */(ksScreen, mousePos) : null;
                 KsShoveOrSwing((entity, ksShoveOrSwing), clickedUid, coordinates, weapon);
                 return;
             }

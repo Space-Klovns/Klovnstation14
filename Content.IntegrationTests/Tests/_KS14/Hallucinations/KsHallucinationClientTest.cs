@@ -5,10 +5,16 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Hallucinations;
 using Content.Client.UserInterface.Systems.Chat;
+using Content.IntegrationTests.Tests._KS14.Audio;
+using Content.Server._KS14.Language;
+using Content.Server.Speech.Components;
+using Content.Shared._KS14.Language;
+using Content.Shared.Speech;
 using Content.Shared._KS14.Hallucinations;
 using Content.Shared.Dataset;
 using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -31,6 +37,12 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
 
     private const string LoopPath = "/Audio/Machines/beep.ogg";
     private const int FloorRadius = 6;
+    private const string VoiceName = "Somebody Else Entirely";
+
+    private readonly ProtoId<KsHallucinationPrototype> _creditedLine = "KsHallucinationTestCredited";
+    private readonly ProtoId<KsHallucinationPrototype> _creditedWhisper = "KsHallucinationTestCreditedWhisper";
+    private readonly ProtoId<SpeechVerbPrototype> _verb = "Skeleton";
+    private readonly ProtoId<KsLanguagePrototype> _language = "KsLangVox";
 
     private readonly ProtoId<KsHallucinationPrototype> _figure = "KsHallucinationTestFigure";
     private readonly ProtoId<KsHallucinationPrototype> _shyFigure = "KsHallucinationTestShy";
@@ -129,6 +141,13 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
         loop: true
 
 - type: ksHallucination
+  id: KsHallucinationTestCreditedWhisper
+  kind: !type:KsSpeechHallucination
+    lines: SpaceVillainVerbsFight
+    source: RealPlayer
+    channel: Whisper
+
+- type: ksHallucination
   id: KsHallucinationTestSoundedCredited
   kind: !type:KsSpeechHallucination
     lines: SpaceVillainVerbsFight
@@ -222,10 +241,60 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
         async Task SendLineAsync(NetEntity speaker)
         {
             await Server.WaitPost(() => SEntMan.EntityNetManager!.SendSystemNetworkMessage(
-                new KsPrivateHallucinationEvent(_soundedCreditedLine, line, speaker),
+                new KsPrivateHallucinationEvent(_soundedCreditedLine, line, new KsCreditedSpeaker(speaker, "Someone")),
                 ServerSession!.Channel));
             await Pair.RunTicksSync(5);
         }
+    }
+
+    /// <summary>
+    ///     A voice mask and a language are things only the server knows about someone else.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreditedLineIsShownAsTheSpeakerWouldSayIt(bool whisper)
+    {
+        await SetUpMapsAsync();
+        await SpawnAsync(At(Zone), ServerSession);
+        var speakerSession = await Server.AddDummySession("KsHallucinationSpeaker");
+        var speaker = await SpawnAsync(At(Zone, 0.2f), speakerSession);
+        await Server.WaitPost(() =>
+        {
+            var voiceOverride = SEntMan.EnsureComponent<VoiceOverrideComponent>(speaker);
+            voiceOverride.NameOverride = VoiceName;
+            voiceOverride.SpeechVerbOverride = _verb;
+
+            var languageSystem = SEntMan.System<KsLanguageSystem>();
+            languageSystem.AddKnowledge(speaker, [_language], [_language]);
+            languageSystem.SetCurrentLanguage(speaker, _language);
+        });
+        await Pair.RunTicksSync(3);
+
+        var before = ChatLines.Count;
+        await SendAsync(ServerSession!, whisper ? _creditedWhisper : _creditedLine);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(LinesSince(before), Has.Count.EqualTo(1));
+            var wrapped = Client.ResolveDependency<IUserInterfaceManager>()
+                .GetUIController<ChatUIController>()
+                .History[^1].Msg.WrappedMessage;
+            var language = CProtoMan.Index(_language);
+            var localization = Client.ResolveDependency<ILocalizationManager>();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(wrapped, Does.Contain(VoiceName), "the name they are heard by");
+                Assert.That(wrapped, Does.Contain($"[color={language.Color!.Value.ToHex()}]"), "their language's colour");
+
+                if (whisper)
+                    return;
+
+                var verbs = CProtoMan.Index(_verb).SpeechVerbStrings.Select(id => localization.GetString(id));
+                Assert.That(verbs.Any(verb => wrapped.Contains(verb)), $"their voice's speech verb: {wrapped}");
+                Assert.That(wrapped, Does.Contain(language.FontId!), "their language's font");
+            });
+        });
     }
 
     [Test]
@@ -259,6 +328,29 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
 
         await MoveAsync(player, At(Outside));
         await AssertPerceivedAsync(figures: 0, sounds: 0, "the line's sound was left behind");
+    }
+
+    /// <summary>
+    ///     Playback of a recording would start them over, with nothing to stop a looping one.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SoundIsLeftOutOfAReplayRecording(bool positional)
+    {
+        await SetUpMapsAsync();
+        var player = await SpawnAsync(At(Zone), ServerSession);
+        var clientPlayer = Pair.ToClientUid(player);
+
+        var recorded = await KsReplayRecordingProbe.SoundsRecordedAsync(Pair, () =>
+        {
+            CEntMan.System<KsSoundHallucinationSystem>().Play(
+                new SoundPathSpecifier(LoopPath, AudioParams.Default.WithLoop(true)),
+                clientPlayer,
+                positional ? CEntMan.GetComponent<TransformComponent>(clientPlayer).Coordinates : null);
+        });
+
+        await AssertPerceivedAsync(figures: 0, sounds: 1, "the control: it did play");
+        Assert.That(recorded, Is.Zero, "the sound went into the recording");
     }
 
     [Test]
