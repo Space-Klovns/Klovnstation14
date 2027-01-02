@@ -1,3 +1,4 @@
+using Content.Client._KS14.Doors; // KS14
 using Content.Client.Wires.Visualizers;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
@@ -11,6 +12,7 @@ public sealed partial class AirlockSystem : SharedAirlockSystem
 {
     [Dependency] private AppearanceSystem _appearanceSystem = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private KsDoorEffectsSystem _ksDoorEffectsSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -63,7 +65,7 @@ public sealed partial class AirlockSystem : SharedAirlockSystem
 
         // For some reason the open panel sprite is used for both open and
         // closed sprites. I really don't get it.
-        door.OpenSpriteStates.Add((WiresVisualLayers.MaintenancePanel, comp.OpenPanelSpriteState));
+        door.OpenSpriteStates.Add((WiresVisualLayers.MaintenancePanel, _ksDoorEffectsSystem.HasOpenDoorPanel(uid) ? KsDoorEffectsSystem.OpenDoorPanelState : comp.OpenPanelSpriteState /* KS14: was always OpenPanelSpriteState, which floats in the open doorway */));
         door.ClosedSpriteStates.Add((WiresVisualLayers.MaintenancePanel, comp.OpenPanelSpriteState));
 
         ((Animation)door.OpeningAnimation).AnimationTracks.Add(new AnimationTrackSpriteFlick()

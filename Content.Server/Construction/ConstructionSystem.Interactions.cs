@@ -47,7 +47,7 @@ namespace Content.Server.Construction
             SubscribeLocalEvent<ConstructionComponent, InteractUsingEvent>(EnqueueEvent,
                 new[] { typeof(AnchorableSystem), typeof(PryingSystem), typeof(WeldableSystem) },
                 new[] { typeof(EncryptionKeySystem) });
-            SubscribeLocalEvent<ConstructionComponent, OnTemperatureChangeEvent>(EnqueueEvent);
+            SubscribeLocalEvent<ConstructionComponent, TemperatureChangedEvent>(EnqueueRefEvent);
             SubscribeLocalEvent<ConstructionComponent, PartAssemblyPartInsertedEvent>(EnqueueEvent);
         }
 
@@ -249,10 +249,12 @@ namespace Content.Server.Construction
             if (ev is ConstructionInteractDoAfterEvent interactDoAfter)
             {
                 if (interactDoAfter.Cancelled)
-                {
-                    construction.EdgeIndex = null; // KS14: Null edgeindex if cancelled doafter
                     return HandleResult.False;
-                }
+
+                // KS14 start: it only finishes the step it was started for
+                if (interactDoAfter.KsStartedStep is { } ksStartedStep && ksStartedStep != step)
+                    return HandleResult.False;
+                // KS14 end
 
                 ev = new InteractUsingEvent(
                     interactDoAfter.User,
@@ -303,7 +305,7 @@ namespace Content.Server.Construction
                         // If we still haven't completed this step's DoAfter...
                         if (doAfterState == DoAfterState.None && insertStep.DoAfter > 0)
                         {
-                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing);
+                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing) { KsStartedStep = step } /* KS14: added the step */;
 
                             var doAfterEventArgs = new DoAfterArgs(EntityManager, interactUsing.User, step.DoAfter, doAfterEv, uid, uid, interactUsing.Used)
                             {
@@ -423,7 +425,7 @@ namespace Content.Server.Construction
 
                 case TemperatureConstructionGraphStep temperatureChangeStep:
                     {
-                        if (ev is not OnTemperatureChangeEvent)
+                        if (ev is not TemperatureChangedEvent)
                             break;
 
                         // Some things, like microwaves, might need to block the temperature construction step from kicking in, or override it entirely.
@@ -441,7 +443,7 @@ namespace Content.Server.Construction
                         }
                         else if (TryComp<TemperatureComponent>(uid, out var tempComp))
                         {
-                            temp = tempComp.CurrentTemperature;
+                            temp = tempComp.Temperature;
                         }
                         else
                         {
@@ -585,6 +587,13 @@ namespace Content.Server.Construction
 
         #region Event Handlers
 
+        // Why does this system have you subscribe to an event,
+        // and then pass it through 5 layers of bullshit into a switch statement which tries to guess what event got passed?
+        private void EnqueueRefEvent<T>(Entity<ConstructionComponent> entity, ref T args) where T : struct
+        {
+            EnqueueEvent(entity, entity.Comp, args);
+        }
+
         /// <summary>
         ///     Queues a directed event to be handled by construction on the next update tick.
         ///     Used as a handler for any events that construction can listen to. <seealso cref="InitializeInteractions"/>
@@ -597,6 +606,14 @@ namespace Content.Server.Construction
         ///          in which case they will also be set as handled.</remarks>
         private void EnqueueEvent(EntityUid uid, ConstructionComponent construction, object args)
         {
+            // KS14 start: a cancelled do-after is never enqueued, so what it leaves behind is handled here
+            if (args is ConstructionInteractDoAfterEvent { Cancelled: true } ksCancelled)
+            {
+                KsLeaveUnbegunEdge((uid, construction), ksCancelled.KsStartedStep);
+                return;
+            }
+            // KS14 end
+
             // For handled events, we will check if the event leads to a valid construction interaction.
             // If it does, we mark the event as handled and then enqueue it as normal.
             if (args is HandledEntityEventArgs handled)

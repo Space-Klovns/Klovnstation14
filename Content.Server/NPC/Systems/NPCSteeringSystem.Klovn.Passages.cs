@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Passages;
 using Content.Server.NPC.Components;
+using Content.Shared._KS14.Portal;
 using Content.Shared.Movement.Components;
 
 namespace Content.Server.NPC.Systems;
@@ -12,6 +13,7 @@ namespace Content.Server.NPC.Systems;
 public sealed partial class NPCSteeringSystem
 {
     [Dependency] private KsNpcPassageSystem _ksNpcPassageSystem = default!;
+    [Dependency] private KsPortalTravelSystem _ksPortalTravelSystem = default!;
 
     /// <summary>
     ///     <see cref="Steer"/>, but for a destination on another map it steers for the passage that leads towards
@@ -90,6 +92,35 @@ public sealed partial class NPCSteeringSystem
         // Nothing took it up, so it is one that is walked into, and it is on the middle of it untaken: it walks on as
         //      it was going, out the other side, which is what crossing a portal's doorway is.
         SetDirection(uid, mover, steering, steering.LastSteerDirection, clear: false);
+    }
+
+    /// <summary>
+    ///     <paramref name="direction"/>, or the way round if a portal's doorway to another map, other than the one it is making for,
+    ///         is in it. The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
+    ///         would walk back into it, over and over.
+    /// </summary>
+    private Vector2 KsRoundDoorways(Entity<NPCSteeringComponent> entity, Vector2 worldPosition, Vector2 direction)
+    {
+        var passageUid = _ksNpcPassageSystem.GetPassage(entity);
+        if (!_ksPortalTravelSystem.TryGetWayRound(entity, worldPosition + direction, passageUid, out var wayRound, out var isGoalOnLine))
+            return direction;
+
+        if (!isGoalOnLine)
+            return wayRound - worldPosition;
+
+        // On the doorway's own line, which the middles of tiles often are. It goes round if its path comes off the line on
+        //      the other side, however far along: the row may be longer than what is near enough to be known of.
+        foreach (var poly in entity.Comp.CurrentPath)
+        {
+            if (!Exists(poly.GraphUid))
+                break;
+
+            var laterGoal = _transform.ToMapCoordinates(poly.Coordinates).Position;
+            if (_ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine) && !isGoalOnLine)
+                return laterWayRound - worldPosition;
+        }
+
+        return wayRound - worldPosition;
     }
 
     private static void KsDropPath(NPCSteeringComponent steering)

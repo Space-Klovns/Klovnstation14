@@ -52,6 +52,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ActorSystem _actor = default!;
     [Dependency] private Content.Server._KS14.Planet.KsPlanetSystem _ksPlanet = default!; // KS14: BiomeSystem _biomes
+    // KS14 start: arrivals without a terminal
+    [Dependency] private Content.Server._KS14.Arrivals.KsArrivalsBoardingSystem _ksArrivalsBoarding = default!;
+    [Dependency] private Content.Server._KS14.Arrivals.KsOnDemandArrivalsSystem _ksOnDemandArrivals = default!;
+    [Dependency] private EntityQuery<Content.Server._KS14.Arrivals.KsArrivalsOnDemandComponent> _onDemandQuery = default!;
+    // KS14 end
     [Dependency] private DeviceNetworkSystem _deviceNetworkSystem = default!;
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
@@ -295,7 +300,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         // KS14 start: an on-demand shuttle starts its dock timer on landing, and has no timers to show at the holding map
         if (_onDemandQuery.TryComp(uid, out var onDemandComponent) &&
-            !KsOnDemandDocked((uid, component, onDemandComponent), args.MapUid))
+            !_ksOnDemandArrivals.TryStartDockTimer((uid, component, onDemandComponent), args.MapUid))
         {
             return;
         }
@@ -368,9 +373,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return;
 
         // KS14 start: arrivals without a terminal; if they can't board, they spawn the ordinary way
-        if (KsTryGetOnDemandShuttle(ev.Station, out _))
+        if (_ksOnDemandArrivals.TryGetShuttle(ev.Station, out _))
         {
-            KsTrySpawnOnDemand(ev);
+            _ksArrivalsBoarding.TrySpawnAboard(ev);
             return;
         }
         // KS14 end
@@ -416,7 +421,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return;
 
         // KS14 start: the shuttle is already under way
-        if (KsIsOnDemandPassenger(ev.Mob))
+        if (_ksOnDemandArrivals.IsPassenger(ev.Mob))
         {
             _chat.DispatchServerMessage(ev.Player, Loc.GetString("ks-arrivals-on-demand-direction"));
             return;
@@ -525,8 +530,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        KsUpdateOnDemand(); // KS14: arrivals without a terminal
-
         var query = EntityQueryEnumerator<ArrivalsShuttleComponent, ShuttleComponent, TransformComponent>();
         var curTime = _timing.CurTime;
         TryGetArrivals(out var arrivals);
@@ -535,7 +538,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         {
             while (query.MoveNext(out var uid, out var comp, out var shuttle, out var xform))
             {
-                if (comp.NextTransfer > curTime || _onDemandQuery.HasComp(uid) /* KS14: handled by KsUpdateOnDemand */)
+                if (comp.NextTransfer > curTime || _onDemandQuery.HasComp(uid) /* KS14: handled by KsOnDemandArrivalsSystem */)
                     continue;
 
                 var tripTime = _shuttles.DefaultTravelTime + _shuttles.DefaultStartupTime;
@@ -579,9 +582,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
     private void SetupArrivalsStation()
     {
         // KS14 start: no terminal in on-demand arrivals
-        if (KsOnDemandConfigured)
+        if (_ksOnDemandArrivals.IsConfigured)
         {
-            KsSetupOnDemandArrivals();
+            _ksOnDemandArrivals.SetUpArrivals();
             return;
         }
         // KS14 end
@@ -603,7 +606,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (_cfgManager.GetCVar(CCVars.ArrivalsPlanet))
         {
             var planet = _random.Pick(_arrivalsPlanetOptions); // KS14: _random.Pick(_arrivalsBiomeOptions)
-            _ksPlanet.MakePlanet(mapUid, planet); // KS14: _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template))
+            _ksPlanet.MakePlanet(mapUid, planet, pauseWhenEmpty: false); // KS14: _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template)); never paused, as shuttles come and go, and latejoiners spawn, with nobody there
             var restricted = new RestrictedRangeComponent
             {
                 Range = 32f
@@ -652,7 +655,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
                 QueueDel(uid);
             }
 
-            KsDeleteOnDemandArrivals(); // KS14: the holding map
+            _ksOnDemandArrivals.DeleteHoldingMaps(); // KS14: the holding map
         }
     }
 
@@ -671,9 +674,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return;
 
         // KS14 start: no terminal to dock to in on-demand arrivals
-        if (KsOnDemandConfigured)
+        if (_ksOnDemandArrivals.IsConfigured)
         {
-            KsSetupOnDemandShuttle(uid, component);
+            _ksOnDemandArrivals.SetUpShuttle(uid, component);
             return;
         }
         // KS14 end

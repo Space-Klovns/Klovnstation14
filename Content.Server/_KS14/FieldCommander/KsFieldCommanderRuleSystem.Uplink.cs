@@ -5,12 +5,6 @@ namespace Content.Server._KS14.FieldCommander;
 
 public sealed partial class KsFieldCommanderRuleSystem
 {
-    /// <summary>
-    ///     How close to its bombardment an uplink taken out still counts as having lasted: its own timer deletes it at
-    ///         about that moment, and that is the commander's victory, not the defenders'.
-    /// </summary>
-    private static readonly TimeSpan UplinkLastedTolerance = TimeSpan.FromSeconds(1);
-
     #region Uplink
 
     /// <summary>
@@ -34,7 +28,7 @@ public sealed partial class KsFieldCommanderRuleSystem
                 out var uplinkCoordinates,
                 outsideFog: true))
         {
-            Log.Warning("Field commander found nowhere to land its uplink, and will try again with the next wave.");
+            Log.Warning("Field commander found nowhere to land its uplink, and will try again with its next orders.");
             return;
         }
 
@@ -65,6 +59,32 @@ public sealed partial class KsFieldCommanderRuleSystem
             ("direction", GetCompassDirection(offset)),
             ("distance", (int)MathF.Round(offset.Length())),
             ("minutes", (int)Math.Ceiling(bombardmentIn.TotalMinutes)));
+    }
+
+    /// <summary>
+    ///     Lands the uplink the current phase should have landed, if it found nowhere to until now: without one, the
+    ///         defenders have nothing to win the round over. Not once the ending or endless mode has taken over.
+    /// </summary>
+    private void RetryUplink(Entity<KsFieldCommanderRuleComponent> rule, TimeSpan curTime)
+    {
+        if (rule.Comp.UplinkUid != null ||
+            rule.Comp.Endless ||
+            rule.Comp.MobikStage != KsFieldCommanderMobikStage.None ||
+            !TryGetPhase(rule.Comp, out var phase) ||
+            !phase.DeployUplink)
+            return;
+
+        DeployUplink(rule, phase, curTime);
+    }
+
+    /// <summary>
+    ///     Whether the uplink has landed and still stands, neither taken out nor gone with its bombardment.
+    /// </summary>
+    private bool IsUplinkStanding(KsFieldCommanderRuleComponent component)
+    {
+        return component.UplinkDestroyedTime == null &&
+               component.UplinkUid is { } uplinkUid &&
+               !TerminatingOrDeleted(uplinkUid);
     }
 
     /// <summary>
@@ -106,17 +126,6 @@ public sealed partial class KsFieldCommanderRuleSystem
 
         Transmit(component, taunt: null, major: false, component.UplinkWarningIntel,
             ("minutes", (int)Math.Ceiling(component.UplinkWarningBefore.TotalMinutes)));
-    }
-
-    private void OnUplinkLost(Entity<KsFieldCommanderRuleComponent> rule)
-    {
-        var curTime = GetCommanderTime(rule.Comp);
-        if (rule.Comp.UplinkBombardmentTime is { } bombardmentTime &&
-            curTime >= bombardmentTime - UplinkLastedTolerance)
-            return;
-
-        rule.Comp.UplinkDestroyedTime = curTime;
-        RewardUplink(rule);
     }
 
     #endregion

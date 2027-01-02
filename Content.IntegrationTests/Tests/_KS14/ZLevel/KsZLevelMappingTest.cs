@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Extraction;
 using Content.Server._KS14.ZLevel.Mapping;
 using Content.Server.Administration.Managers;
 using Content.Server.Mapping;
@@ -90,6 +91,22 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
     private EntityUid MapOf(EntityUid uid) => Server.EntMan.GetComponent<TransformComponent>(uid).MapUid!.Value;
 
     [Test]
+    public async Task AddingSomethingThatIsNoMapAsAZLevelIsRefused()
+    {
+        var mapped = await CreateMappedMap();
+        // A shell of its own: the pair's fails the test on any error the command writes.
+        var shell = new KsRaidAdminCommandsTest.RecordingShell(Server.ResolveDependency<IConsoleHost>(), null);
+        string[] args = [mapped.MapUid.Id.ToString(), mapped.PlayerUid.Id.ToString()];
+        await Server.WaitPost(() => shell.ConsoleHost.AvailableCommands["zlevel_add"].Execute(shell, string.Empty, args));
+
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(shell.Lines.Any(line => line.Error), "the command should say why");
+            Assert.That(Server.EntMan.HasComponent<KsZLevelComponent>(mapped.PlayerUid), Is.False);
+        }));
+    }
+
+    [Test]
     public async Task CreateLevelAboveAndBelowLinksPausedUninitialisedLevelsWithTheEnvironment()
     {
         var mapped = await CreateMappedMap();
@@ -122,36 +139,30 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
     }
 
     [Test]
-    public async Task CreateLevelMovesTheRequesterOntoItAtTheSamePosition()
+    public async Task CreateLevelAndJumpMoveTheRequesterKeepingTheirPosition()
     {
         var mapped = await CreateMappedMap();
+        var position = new Vector2(3f, 4f);
 
         await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
-
         await Server.WaitAssertion(() =>
         {
-            var created = Stack(mapped.MapUid)[1];
-            Assert.That(MapOf(mapped.PlayerUid), Is.EqualTo(created), "the requester is on the new level");
-            Assert.That(Server.EntMan.System<TransformSystem>().GetWorldPosition(mapped.PlayerUid), Is.EqualTo(new Vector2(3f, 4f)),
-                "at the position they were at");
+            Assert.That(MapOf(mapped.PlayerUid), Is.EqualTo(Stack(mapped.MapUid)[1]), "the requester is on the new level");
+            Assert.That(Server.EntMan.System<TransformSystem>().GetWorldPosition(mapped.PlayerUid), Is.EqualTo(position),
+                "on the new level, at the position they were at");
+        });
+
+        await Send(new KsZLevelMappingJumpEvent(Net(mapped.MapUid)));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOf(mapped.PlayerUid), Is.EqualTo(mapped.MapUid), "back on the level asked for");
+            Assert.That(Server.EntMan.System<TransformSystem>().GetWorldPosition(mapped.PlayerUid), Is.EqualTo(position),
+                "after the jump, still at the position they were at");
         });
     }
 
     [Test]
-    public async Task JumpMovesTheRequesterToTheOtherLevelKeepingTheirPosition()
-    {
-        var mapped = await CreateMappedMap();
-        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
-        Assert.That(MapOf(mapped.PlayerUid), Is.Not.EqualTo(mapped.MapUid), "precondition: standing on the new level");
-
-        await Send(new KsZLevelMappingJumpEvent(Net(mapped.MapUid)));
-
-        Assert.That(MapOf(mapped.PlayerUid), Is.EqualTo(mapped.MapUid), "back on the level asked for");
-        Assert.That(Server.EntMan.System<TransformSystem>().GetWorldPosition(mapped.PlayerUid), Is.EqualTo(new Vector2(3f, 4f)));
-    }
-
-    [Test]
-    public async Task MoveLevelSwapsWithTheNeighbourAndStopsAtTheEnd()
+    public async Task MoveLevelSwapsWithTheNeighbourAndDetachLevelLeavesTheStack()
     {
         var mapped = await CreateMappedMap();
         await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
@@ -162,17 +173,12 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
 
         await Send(new KsZLevelMappingMoveLevelEvent(Net(original[0]), up: true));
         Assert.That(Stack(mapped.MapUid), Is.EqualTo(new[] { original[1], original[0] }), "the top level cannot go further up");
-    }
 
-    [Test]
-    public async Task DetachLevelLeavesTheStackAsALoneLevel()
-    {
-        var mapped = await CreateMappedMap();
-        await Send(new KsZLevelMappingCreateLevelEvent(Net(mapped.MapUid), above: true));
-        var created = Stack(mapped.MapUid)[1];
+        await Send(new KsZLevelMappingMoveLevelEvent(Net(original[0]), up: false));
+        Assert.That(Stack(mapped.MapUid), Is.EqualTo(original), "and back down");
 
+        var created = original[1];
         await Send(new KsZLevelMappingDetachLevelEvent(Net(created)));
-
         Assert.That(Stack(created), Is.EqualTo(new[] { created }), "the detached level is a stack of one");
         Assert.That(Stack(mapped.MapUid), Is.EqualTo(new[] { mapped.MapUid }), "and what it left is one too");
     }

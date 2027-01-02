@@ -11,7 +11,7 @@ public sealed partial class EntityStorageOnTriggerSystem : XOnTriggerSystem<Enti
 
     protected override void OnTrigger(Entity<EntityStorageOnTriggerComponent> entity, EntityUid targetUid, ref TriggerEvent args)
     {
-        if (!TryComp<EntityStorageComponent>(entity, out var entityStorageComponent))
+        if (!TryComp<EntityStorageComponent>(targetUid, out var entityStorageComponent))
             return;
 
         var mode = entity.Comp.Mode;

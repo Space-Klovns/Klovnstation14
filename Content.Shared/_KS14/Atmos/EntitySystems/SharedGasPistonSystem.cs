@@ -20,7 +20,7 @@ public abstract partial class SharedGasPistonSystem : EntitySystem
             return;
 
         args.Cancel();
-        PopupSystem.PopupPredicted(KsPopupMessage.Create("gas-piston-popup-retractfirst"), entity.Owner, args.User);
+        PopupSystem.PopupEntity(KsPopupMessage.Create("gas-piston-popup-retractfirst"), entity.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -35,6 +35,6 @@ public abstract partial class SharedGasPistonSystem : EntitySystem
         args.Cancelled = true;
 
         if (args.User is { } userUid)
-            PopupSystem.PopupPredicted(KsPopupMessage.Create("gas-piston-popup-retractfirst"), entity.Owner, userUid);
+            PopupSystem.PopupEntity(KsPopupMessage.Create("gas-piston-popup-retractfirst"), entity.Owner);
     }
 }

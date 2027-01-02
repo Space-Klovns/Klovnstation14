@@ -30,7 +30,7 @@ namespace Content.Shared._KS14.CrewVehicle.RunOver;
 public sealed partial class KsCrewVehicleRunOverController : VirtualController
 {
     [Dependency] private FixtureSystem _fixtureSystem = default!;
-    [Dependency] private KsCrewVehiclePinSystem _pinSystem = default!;
+    [Dependency] private KsCrewVehicleWallPinSystem _wallPinSystem = default!;
     [Dependency] private KsCrewVehicleRunOverSystem _runOverSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StandingStateSystem _standingSystem = default!;
@@ -108,7 +108,7 @@ public sealed partial class KsCrewVehicleRunOverController : VirtualController
 
                     // Only a hull still pressing on, not one whose mob has merely been left beside it.
                     if (hullAlong > 0.01f)
-                        _pinSystem.NotifyWallContact((uid, pinComponent), mobUid);
+                        _wallPinSystem.NotifyWallContact((uid, pinComponent), mobUid);
                 }
             }
         }

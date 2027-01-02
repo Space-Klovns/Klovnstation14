@@ -74,8 +74,11 @@ cmd-vcmute-minutes-completion = [minutes, 0 = rest of round]
 cmd-vcmute-reason-completion = [reason]
 
 cmd-vcunmute-desc = Lifts a player's voice chat mute.
-cmd-vcunmute-help = vcunmute <player>
-cmd-vcunmute-invalid-args = Expected exactly one player name.
+cmd-vcunmute-help = vcunmute <player or user id>
+    The player may have left the server.
+cmd-vcunmute-invalid-args = Expected exactly one player name or user id.
+cmd-vcunmute-no-player = No player named {$player} has been on this server since it started.
+cmd-vcunmute-player-completion = <player or user id>
 cmd-vcunmute-success = Voice-unmuted {$player}.
 cmd-vcunmute-not-muted = {$player} isn't voice-muted.
 

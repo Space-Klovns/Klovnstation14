@@ -31,10 +31,11 @@ Each NPC feature is split four ways, and each part has one job:
   `HasContactPrecondition` and `ContactVisiblePrecondition`. No operator ever raycasts for sight itself.
 - **`NpcSquadTacticsSystem`** (`Content.Server/_KS14/NPC/Squad/Tactics/`) is the same shape one level up. It reads
   every member's perception, decides what each should do about a hostile the squad has lost (watch, stack up,
-  go in, search, hold) or about nothing happening (regroup), and keeps the answer in `NpcOrderComponent`. While anyone
-  is fighting, it decides only what the squad does together in the fight (`NpcSquadTacticsSystem.Fight.cs`: a push, a
-  flank), as orders over combat; everything else waits for the fight to end. HTN enters
-  an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
+  go in, search, hold) or about nothing happening (regroup), and gives the answer to `NpcSquadOrderSystem`,
+  which keeps it in `NpcOrderComponent`. It only picks what comes first (`UpdateGroup`); the hunt itself is
+  `NpcHuntSystem`'s (`Tactics/Hunt/`), with `NpcHuntEntranceSystem` for the ways in and `NpcHuntSearchSystem` for the search. While anyone is fighting, it decides only what the squad does together in the
+  fight (`NpcSquadPushSystem` and `NpcSquadFlankSystem`, called from `NpcSquadTacticsSystem.Fight.cs`), as orders over combat; everything else waits for the fight
+  to end. HTN enters an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
   `OrderCurrentPrecondition`. A changed order gets a new id and a `RequestReplan`, so it is taken up on the next tick.
 - **`NpcSquadCoverSystem`** works out which member covers which way into a room. **`NpcLineOfSightSystem`** is the
   one allocation-free line-of-sight check that perception and tactics share, so they never disagree about what can
@@ -72,20 +73,20 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
     move dark aim after that call.
 - **Losing a hostile.** `LoseSight` (`NpcPerceptionSystem.Containers.cs`) keeps `GetTraits` on the contact: armed,
   flashable, breathes, sees through smoke.
-  - `NpcSquadTacticsSystem` reads the traits when choosing what to soften a room with (`Plan.cs` `FindThrowers`,
-    `Smoke.cs`).
+  - `NpcSquadKitSystem` reads the traits when choosing what to soften a room with (`FindThrowers`, in
+    `NpcSquadKitSystem.Throws.cs`).
   - A new trait needs both ends: work it out in `GetTraits`, read it in the softener choice.
-- **Squad plans over combat.** Push and flank (`Fight.cs`), and the squad plan's steps (`Plan.cs`), give orders inside
+- **Squad plans over combat.** Push and flank (`NpcSquadPushSystem`, `NpcSquadFlankSystem`), and the squad plan's steps (`NpcSquadPlanSystem`), give orders inside
   `using (GivePlanOrders())`, which marks them `OverCombat`. Only the `squad_plan.yml` root branch, above Ranged and
   Melee, carries those out. Ordinary orders sit below combat, so the same order given outside that block never beats a
   fight.
-- **Flank routes.** `Fight.cs` `StartFlankProbes` → `PathfindingSystem.GetPathAvoiding`. That runs on worker threads,
+- **Flank routes.** `NpcSquadFlankSystem.StartFlankProbes` → `PathfindingSystem.GetPathAvoiding`. That runs on worker threads,
   with the tiles by the hostile and the squad's own front, between each fighter and the hostile, as walls (not as a
   cost: a route through them is no route). Each probe needs its own tile set, because the path request adds the
   flanker's own avoided tiles to it and then reads it on a worker thread.
 - **Pushing on a blast and on a pause in fire.**
   - `NpcGrenadeSystem` → `NpcSquadTacticsSystem.NoteBlast`, for the thrower's squad.
-  - `NpcGunfireSystem` keeps `NpcRecentShooterComponent.LastShotAt` for every shooter. `Fight.cs` reads it to tell a
+  - `NpcGunfireSystem` keeps `NpcRecentShooterComponent.LastShotAt` for every shooter. `NpcSquadPushSystem` reads it to tell a
     hostile that has stopped firing (reloading) from one still shooting.
 - **Lines of fire.** `NpcGunfireSystem` keeps every shooter's last shot, from anyone, on `NpcRecentShooterComponent`:
   - when it was fired;
@@ -102,7 +103,8 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
 
   `DiveOperator` uses it now:
   - it never dives across friendly fire;
-  - it avoids hostile fire when it can;
+  - it avoids hostile fire when it can, and never crosses it just to get out of a danger that isn't in
+    `WorthCrossingFire` (a flash, say);
   - when straight ahead is blocked by fire (not by a wall), it turns aside to whichever side lands nearer the
     destination.
 
@@ -150,9 +152,9 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
 
   `NpcHidingSystem.Update` (4 Hz) decides when it comes out: healed, a hostile right outside, or in too long. The
   operator only ends when it does, and `StopHiding` runs however it ends.
-- **Executions.** `ExecuteOperator` → `NpcExecutionSystem`. A cancelled do-after marks the victim with
-  `NpcExecutionRefusedComponent`. `TargetAwaitsExecutionCon` then rules it out, so it is shot instead, until it is
-  back on its feet.
+- **Executions.** `ExecuteOperator` → `NpcExecutionSystem`. A cancelled do-after notes the executioner's squad (or
+  the NPC, with none) on the victim, in `NpcExecutionRefusedComponent`. `TargetAwaitsExecutionCon` then rules it out
+  for them only, so they shoot it instead, until it gets up or dies. Others still try.
 - **A gun in the other hand.** `TakeUpGunOperator` (`gun.yml`, before "Pick up a gun") →
   `NpcHandsSystem.TryTakeUpGunInOtherHand`, for a magazine swap that was cut short.
 
@@ -181,7 +183,7 @@ Nothing in HTN remembers anything between calls:
 - every consideration runs again for each candidate;
 - a plan can span several ticks.
 
-Perception (every 0.2s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
+Perception (every 0.1s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
 that holds for one tick, like `NpcLightLevelCacheComponent`, rarely helps the second caller. So when a sense-layer
 system has worked something out on the way to a decision, it keeps it on its component, and everything after reads it
 from there:
@@ -302,13 +304,22 @@ in step for good, and their costly searches all land on the same tick.
 ### Steering only walks straight at a near target if the way is clear
 
 Within `RepathRange` (1.5 tiles) steering skips the path and walks straight at its target. It does that only while a ray
-says nothing anchored is in the way (`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
+says nothing anchored is in the way, nor anything the navmesh blocks several tiles for, such as a parked vehicle
+(`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
 coordinates are on does not count, so an anchored goal is not in its own way). Otherwise it paths:
 - a target just over a railing or table would otherwise have it pressed against that for good;
 - a climb (`ClimbingComponent.NextTransition`) is waited out, not taken for being stuck.
 
 Climbing costs `PathfindingSystem.ClimbCost` on top of walking, so climbers walk round anything short; operatives have
 `NavClimb`. `KsNpcRailingTest` covers railings at every rotation.
+
+### Waiting for a line is not arriving
+
+A move with `ArriveOnLineOfSight` (`stopOnLineOfSight`) that is in range without its line is still moving: it asks for a path
+all the way there (`NPCSteeringSystem.KsGetPathOn`), or to next to something solid, and stops wherever it gets the line. A path
+to within range would end on its own tile, be done with at once and be asked for again. So being done with a path only counts
+as progress for the stuck check on a new tile (`KsHasLeftStuckTile`), and any such loop ends in `NoPath`.
+`KsNpcSteeringLineOfSightTest`.
 
 ### Steering allows for how slowly a mob turns
 
@@ -327,6 +338,10 @@ and the guess at where it went (`PredictedCoordinates`) is worked out again ever
 contact. Only the hunt's own timeout counts from `StartedAt`. Callouts pass on when the caller saw it
 (`NpcContactCalloutEvent.LastSeen`), and a listener keeps a sighting of its own that is as fresh. A hostile suspected in a
 locker beside where it vanished starts a hunt like a lost one. `KsNpcHuntTimingTest` covers all of this.
+
+A hunt also ends once nobody is after the hostile any more: a member turned on it for hitting it (aggro), that has worn off
+for all of them and for the spotter, and nobody has a reason of their own (`NpcHuntSystem.Interest.cs`). Only aggro counts,
+as a hostile can belong to no faction for other reasons, and hearing of it from a squadmate is no reason. `KsNpcHuntInterestTest`.
 
 ### Navmesh flags are per point, and door avoidance is per tile
 
@@ -460,9 +475,10 @@ may. `ks_squaddebug` draws every meter a member has as a bar under it.
 ## Tile dangers
 
 Fires start and go out too often for the navmesh, which every NPC shares and which is dear to rebuild, so dangers sit
-beside it (`PathfindingSystem.Klovn.Danger.cs`), in a small array per burning chunk. They raise what a poly costs a path
-request that avoids them, and are never walls, so an NPC with no other way still gets through. Tiles touching a danger
-cost a little more (`marginCost`), so a path leaves a gap where that is a short way round.
+beside it (`PathfindingSystem.Klovn.Danger.cs`; `PathfindingSystem.Klovn.DangerSources.cs` for where they come from), in a
+small array per burning chunk (`TileDangerLayer`). They raise what a poly costs a path request that avoids them, and are
+never walls, so an NPC with no other way still gets through. Tiles touching a danger cost a little more (`marginCost`), so
+a path leaves a gap where that is a short way round.
 
 - **What is dangerous:** an entity with `NpcTileDanger` makes its whole tile so. Gas fires have no entity and come from
   `AtmosphereSystem.GetGasFires`. Primed explosives and flashes make every tile they would reach a `Blast` or `Flash`
@@ -485,7 +501,8 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
   `GetRandomPath` does not take dangers into account, though steering still stops short of one at the end of it.
 - **Never stopped on one:** crossing is allowed, stopping is not. Steering calls a move done when all that is left of the
   way is dangerous, so a goal in a fire is walked up to and no further. A juke takes no path, so steering rules out the
-  directions that would step onto a danger. A danger can still start under an NPC, so `StandingInDangerPrecondition` gates
+  directions that would step onto a danger, and off the floor (`NPCSteeringSystem.KsAvoidSteppingOffFloor`), bar for one
+  that moves without a floor, such as a carp. A danger can still start under an NPC, so `StandingInDangerPrecondition` gates
   a branch at the top of the root (`danger.yml` for operatives) that goes to the nearest safe tile. **An NPC with
   `NpcAvoidsTileDanger` needs that branch in its own root.** The precondition does not count an NPC following a path: turned
   back mid-crossing, it would never get to the far side of a fire.
@@ -506,8 +523,8 @@ raid's NPCs so far; the Field Commander's operatives have neither. Fields are in
   expiry) that later hearers count within `claimRadius`; claims are gathered once per disturbance. One in contact or engaged
   answers without taking a place, and a squad answering one fight does not answer another beyond `claimRadius`.
 - **`NpcHome`** (`Content.Server/_KS14/NPC/Home/`, `NpcHomeSystem`): the home is set at `MapInit`. `hearingLeash` is
-  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by the tactics system before a disturbance hunt;
-  `chaseLeash` by the tactics system for lost-contact hunts and, for a hunt in progress, against its predicted position,
+  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by `NpcHuntSystem` before a disturbance hunt;
+  `chaseLeash` by `NpcHuntSystem` for lost-contact hunts and, for a hunt in progress, against its predicted position,
   and by steering: `NpcHomeSystem` subscribes to `NPCSteeringEvent` and, at or past the leash with the destination further
   out, sets `CanSeek = false` and clears `Interest`, so it stands (and `GunOperator` keeps shooting). Walking home is no HTN
   branch: `NpcSquadTacticsSystem.Regroup.cs` (`UpdateWalkHome`) gives the squad's walker an ordinary Regroup order to the
@@ -554,16 +571,16 @@ Nor does visible mean reachable. Glass, a railing or a field hides nothing and s
 
 A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it (unless it is seen in the very room the
 hunt is getting into: see Line of fire), and no member can do anything about it alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
-`NpcSquadTacticsSystem.Plan.cs` and runs before the fight check in `UpdateGroup`.
+`NpcSquadPlanSystem` (`Tactics/Plan/`), which `NpcSquadTacticsSystem.UpdateGroup` calls before its fight check.
 
 - **`NpcSquadGoap` only picks an order of steps.** It is pure: facts in, costs in, steps out. To add an action, add a row to
-  `Actions` with what it needs and adds, a cost, and a case in `RunPlanSteps`. Facts live in `NpcSquadFact`.
+  `Actions` with what it needs and adds, a cost, and a case in `RunStep`. Facts live in `NpcSquadFact`.
 - **Carrying it out is the hunt's code.** A plan keeps an `NpcHunt` of its own, never on `NpcHuntComponent`, and drives
-  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time, with no leader and no target so that `Exhaust` touches
+  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time (`NpcHuntSystem.Plan.cs`), with no leader and no target so that `Exhaust` touches
   nothing.
 - **Plan orders come before combat.** `NpcOrder.OverCombat` is set on every order given during a step, and one root branch
   above combat picks those up. Orders below combat would never beat a running gun plan. So a plan has to end the moment
-  anyone has a shot: `LookForShot` runs first on every update, and combat replans once the order goes.
+  anyone has a shot: `NpcSquadSightSystem.LookForShot` runs first on every update, and combat replans once the order goes.
 - **No plan while a way is free.** It asks for a path first, and a member walks a free one by itself.
 - **Make the choice depend on the situation, or it needs no planner.** A new action earns its place if its cost comes from
   what the squad can see: `Enter` costs more on an armed hostile (`planRushRisk`), which is the only reason a flashbang
@@ -580,7 +597,7 @@ hunt is getting into: see Line of fire), and no member can do anything about it 
 - **First found wins a tie**, so the order of `Actions` is the order of steps that could go either way round. `PatchUp` and
   `TopUp` come before anything that opens a door for that reason.
 - **Charges have one runner and many sites.** `RunCharge` does not care what it is blowing: a site is an `NpcChargeSite`, and
-  a new kind only needs something that finds one, as `FindDoorCharge` and `FindWallCharge` do. How one goes off comes from
+  a new kind only needs something that finds one, as `FindDoorCharge` and `FindWallCharge` (`NpcChargeSiteSystem`) do. How one goes off comes from
   the item (`NpcChargeSystem.TryGetCharge`), so nothing is configured per NPC. An ordinary hunt stays out of it. With
   `tactics.huntCharges`, a hunt shut out of a room goes through `NpcHuntPhase.Blast` instead, which drives `RunCharge` with a
   plan nobody else sees, then goes in and searches.
@@ -647,6 +664,12 @@ give the ranged `JukeOperator`s `minFiringDistanceKey: PreferredRangeMin`: the j
 the two (`NPCJukeSystem.KsGetBandedJukeWeight`), and pushes off only inside the near edge. Without the key it is the
 single-distance spring it always was, which would fight any spot in the band but its centre.
 
+A juking NPC counts as holding its spot, so one that loses sight of its hostile watches where it was. Until it has had a
+line of fire to its current target (`NPCRangedCombatComponent.KsHasHadShot`) it counts as on its way instead
+(`NpcPerceptionSystem.IsAdvancing`) and goes on round. A juke also overrides steering, so a ranged one yields to one that
+has to walk off: an NPC that has just held fire for a friend and is still on its way to a spot, not to its target, doesn't
+juke (`NPCJukeSystem.KsIsWalkingOutOfTheWay`). With nowhere to go it jukes on.
+
 `MeleeLastResortRange` makes melee a last resort (`melee.yml`): the first branch, hand to hand, plans only for a target
 within it, and the second falls back to cover through `KsOperativeTryRetreatCompound`.
 
@@ -668,7 +691,9 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   (`AccessReaderComponent.AccessListsOriginal`, what examining shows), emergency access, bolts, a weld, power. So a
   door whose access was changed behind the NPC's back fools it.
 - **Forcing** (`TryGetBreachTool`) uses the game's own checks: `BeforePryEvent` raised on the door for prying tools,
-  and the access breaker's charges and cooldown.
+  and the access breaker's charges and cooldown. The one thing the NPC refuses by itself is prying a powered firelock whose
+  lights show it is holding something back and that it has no access to: `NpcDoorUser.priesLockedFirelocks`, off by default,
+  lets it. Steering, `Breach` orders, hunts and squad plans all go by it; prying with claws does not.
 - **Being fooled** is noticed where it happens: steering's door handling (`NPCSteeringSystem.Obstacles.cs`) asks for
   the belief before `TryOpen`, and reports a failure on a door it believed `Openable` (`ReportRefused`). The door
   becomes a no-go in each squad member's own `NpcDoorUserComponent`, never on the squad.
@@ -680,6 +705,13 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   round it as it would a really locked door (`TryDetourAroundDoor` with `believedLocked`), so access added behind its
   back is found out by trying the door, never known. Nothing in steering may ask the door itself (`IsAllowed`): collision
   avoidance goes by `HasAdvertisedAccess` too.
+- **Doors over a counter:** steering handles a door by tile, so a windoor on the far edge counts from the near side, and
+  from on top. While a door on a `Door` poly is shut nothing climbs what it stands over; standing on it is no way past one
+  either (`IsFreeSpace`).
+- **Never for ever:** each way of forcing a door says whether it is getting anywhere, or steering repeats it for good.
+  `PryingSystem.TryPry` returns true for a refused pry (welded, a blast door), so go by the do-after (`KsTryPryDoor`). A
+  blow that does no damage is the last (`KsTrySmash`); waiting for the next blow is not a failure. When nothing gives, end
+  in `FailAtDoor`, which makes the next path go round the door.
 - **Doors no hand opens:** shutters and blast doors (no `clickOpen`, no `bumpOpen`) open from their buttons. The navmesh
   flags them `PryOnly` and `Sealed`, so paths treat them as walls, not as public doors. Shutters are a way through for
   an NPC that pries for itself (`PathFlags.Prying`), or carries something that pries and forces doors in its way
@@ -706,19 +738,29 @@ on `NpcBreachingComponent`: draw and use, then the system's `Update` ends it whe
 runs out, and puts the tool back with the weapon in hand. Two things start one: `BreachDoorOperator` for a Breach
 order (it stops the breach in `TaskShutdown` if cut short), and steering, for a door in the way that will not open
 (`TryBreachBlockingDoor`, off with `NpcDoorUser.breachWhenBlocked: false`); a breach steering started also ends when
-steering does. Not a chain of draw, use and stow tasks: one cut short halfway would leave the tool in hand with nothing
+steering does. So a plan on a move, and new orders, wait for a breach steering started until its do-after ends
+(`HoldsPlan`). The plan doesn't wait while someone is hurting the NPC or a hostile is close; harm with nobody behind it
+(bleeding, thin air) is no fight. An order to take cover doesn't wait either, and ends the breach itself (`SetOrder`). A breach cut short anyway goes on after `NpcDoorUser.breachRestartDelay`, and it waits at the door until
+then. Not a chain of draw, use and stow tasks: one cut short halfway would leave the tool in hand with nothing
 to put it away. Note `TrySetActiveHand` returns false for a hand that is already active.
 
 **Pathfinding** flags bolted and welded doors (`PathfindingBreadcrumbFlag.Bolted`, `.Welded`) as walls, and rebuilds
 the chunk when bolts, welds or emergency access change (`PathfindingSystem.Klovn.Access.cs`). A crumb where a door
 shares the space with anything else anchored and solid (a window under shutters) loses its door flags, so it isn't a
-doorway to paths or to room detection, which takes doorways from `Door`. The navmesh is shared, so per-NPC knowledge
+doorway to paths or to room detection, which takes doorways from `Door`. Something climbable under the doors, a counter,
+is the exception: `Door | Climb`, the doors and then the climb (`GetClimbPastDoorCost`). The navmesh is shared, so per-NPC knowledge
 goes on the request instead. When steering gives up at a door it could neither open nor force, it reports it
-(`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests carry the door's tile as a wall
-(`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). Path requests run on worker threads, so anything
+(`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests, and its floods for a tactical position
+(`GetTacticalCandidates`), carry the door's tile as a wall
+(`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). A new kind of search has to set it too, or it offers a
+spot past the door that no path goes to, over and over. Path requests run on worker threads, so anything
 `GetTileCost` reads has to be captured on the request when it is made.
 
-**Testing doors.** Test grids have no power, and an unpowered airlock opens for nobody by hand: spawn doors with
+A spot that is only good for being near (cover) sets `MoveToOperator.KsMaxExtraWalk`: once every way left is that many
+tiles longer than what is left of the planned one, the move fails and the plan picks another spot. Several detours add up.
+A move may end in a doorway: a shut door on the last tile is tried like any on the way, not waited at.
+
+**Testing doors.** Test grids have no power, and an unpowered airlock or firelock opens for nobody by hand: spawn doors with
 `SpawnPoweredDoorAt`. A wall meant to force a path through a door has to run the whole width of the grid.
 
 ## Long paths
@@ -780,7 +822,7 @@ or notice a handler's answer changing without the tile being rebuilt.
 The pathfinder only knows the shortest way. It can be told to treat a set of tiles as walls
 (`PathfindingSystem.GetPathAvoiding`, which flank routes use), but not to prefer one way over another. When the way
 matters, as for a member stacking up on the door on the far side of a room, which
-the shortest path reaches straight through the room, the tactics system routes it itself.
+the shortest path reaches straight through the room, `NpcHuntEntranceSystem` routes it itself.
 `NpcSquadCoverSystem.TryFindRouteAround` floods the same tile classification as room detection, keeping off the
 avoided tiles. It then cuts the corners off the route, leaving only the turns. The member is ordered to each turn in
 turn, and moved on to the next shortly before arriving so it rounds corners rather than stopping at them. Between two
@@ -837,7 +879,8 @@ straight-line distance).
     `UtilityOperator`'s `believedCoordinates: true`.
   - **`InventoryQuery` walks worn slots, not hands.** For "the gun in hand, or else something carried", use two compound
     branches: `GetActiveHeldItemOperator`, then `UtilityOperator`.
-- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. A line said once per squad uses
+- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. `ksSightingKey` (the hostile's key) says
+  a line once per sighting of it, however often the plan is made again. A line said once per squad uses
   `InSquadPrecondition { leaderOnly: true, orAlone: true }`: the leader, or an NPC in no squad. `invert` flips the whole
   answer, `orAlone` included.
 - **Actions:** `DoActionOperator` and `DoWorldActionOperator` only check that their target key exists at plan time.
@@ -871,7 +914,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - **Drive systems by hand.** Test mobs keep HTN disabled and are asleep, so systems that only update active NPCs
   leave them alone. Move things along explicitly:
   - `NpcPerceptionSystem.UpdateNow`, and `SetContact` to stage a belief without staging the scene;
-  - `NpcSquadTacticsSystem.UpdateNow`, `UpdatesPaused`, and `IssueOrder` to give an order by hand.
+  - `NpcSquadTacticsSystem.UpdateNow` and `UpdatesPaused`, and `NpcSquadOrderSystem.IssueOrder` to give an order by hand.
   - A pause like `UpdatesPaused` must reset on `RoundRestartCleanupEvent`, or it leaks into the next test on the
     same pooled server.
 - **`[Access]` reaches through members.** Writing `component.Tactics.WatchTime` from a test is an `RA0002` write to
@@ -909,6 +952,9 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - **When `bin/` is locked** (a client or server running from it), build and test into another folder two levels
   under the repo, where the content root is still found as `../../`:
   `dotnet test ... -c Debug -p:OutputPath="<repo>/bin/kstest/"`.
+- **Trace before you explain.** When an NPC walks wrongly, log its position, current path node, steering direction and the
+  rule that set it, every tick, for one failing case, before changing anything. Path nodes, momentum and context steering
+  combine in ways that make a plausible guess wrong.
 - **Measure allocations** with `GC.GetAllocatedBytesForCurrentThread()` around a few hundred updates after a
   warm-up, and assert a bound. To find *what* allocates, see the `EventListener` approach in the `engine-traps` skill (*Engine helpers*).
 - **Build `Release` too.** A member named like an inherited one (`Paused` on an `EntitySystem`) is only a warning in
@@ -925,7 +971,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - sweep targets and orders;
 - a label with the phase, its timers and how much of the room has been seen.
 
-Like `ks_tacticalposdebug`, it builds nothing on its own. `NpcSquadTacticsSystem` asks `NpcHuntDebugSystem.IsTracking`
+Like `ks_tacticalposdebug`, it builds nothing on its own. `NpcHuntSystem` asks `NpcHuntDebugSystem.IsTracking`
 after updating a hunt, and hands over a frame of what it just computed only if someone is watching. A new debug view
 of NPC reasoning should work the same way, intercepting the real computation rather than recomputing it on a timer.
 Sessions (who is watching what) are kept by `NpcDebugSessions` in `Content.Server/_KS14/NPC/Debug/`, and a command

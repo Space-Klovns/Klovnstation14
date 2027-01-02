@@ -102,9 +102,19 @@ public sealed partial class DungeonJob
             return false;
         }
 
+        KsAddCorridorPath(state, area);
+        return true;
+    }
+
+    /// <summary>
+    ///     Adds <see cref="KsCorridorNetworkState.Path"/> to the corridor tiles of its area's region and to
+    ///         <see cref="KsCorridorNetworkState.AllCorridorTiles"/>.
+    /// </summary>
+    private static void KsAddCorridorPath(KsCorridorNetworkState state, KsDungeonArea area)
+    {
+        var regionTiles = area.Region == KsDungeonRegion.Core ? state.CoreCorridorTiles : state.CorridorTiles;
         regionTiles.UnionWith(state.Path);
         state.AllCorridorTiles.UnionWith(state.Path);
-        return true;
     }
 
     /// <summary>

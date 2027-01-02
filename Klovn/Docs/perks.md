@@ -7,8 +7,8 @@ while it holds the perk. Field Commander defenders pick one per round; the frame
 | --- | --- |
 | `KsPerkPrototype` (`ksPerk`) | `Content.Shared/_KS14/Perks/KsPerkPrototype.cs` |
 | `KsPerkHolderComponent`, grant record, `KsPerkAddedEvent` / `KsPerkRemovedEvent` | `Content.Shared/_KS14/Perks/KsPerkHolderComponent.cs` |
-| `SharedKsPerkSystem` (give, take, ask whether held) | `Content.Shared/_KS14/Perks/SharedKsPerkSystem.cs` |
-| Picker: `KsPerkChoiceComponent`, `SharedKsPerkChoiceSystem`, `KsPerkChosenEvent` | `Content.Shared/_KS14/Perks/` |
+| `KsSharedPerkSystem` (give, take, ask whether held) | `Content.Shared/_KS14/Perks/KsSharedPerkSystem.cs` |
+| Picker: `KsPerkChoiceComponent`, `KsSharedPerkChoiceSystem`, `KsPerkChosenEvent` | `Content.Shared/_KS14/Perks/` |
 | Picker window and BUI | `Content.Client/_KS14/Perks/UI/` |
 | Field Commander storage, `ks_fcperk` | `Content.Server/_KS14/FieldCommander/*Perks.cs`, `KsFieldCommanderPerkCommand.cs` |
 | Perks, alerts, icons | `Resources/Prototypes/_KS14/Perks/perks.yml`, `Resources/Prototypes/_KS14/Alerts/perks.yml`, `Resources/Textures/_KS14/Interface/Perks/perks.rsi` |
@@ -35,7 +35,7 @@ while it holds the perk. Field Commander defenders pick one per round; the frame
   - KsSomeItem
 ```
 
-`SharedKsPerkSystem.TryAddPerk(body, perk)` records exactly what it added in `KsPerkHolderComponent.Grants`, and
+`KsSharedPerkSystem.TryAddPerk(body, perk)` records exactly what it added in `KsPerkHolderComponent.Grants`, and
 `RemovePerk` undoes only that:
 
 - **Components** the body already had are skipped and never removed.
@@ -97,7 +97,8 @@ state through `SelfBeforeGunShotEvent`, and hitscan hits through `KsHitscanDamag
 ## Companions
 
 `KsCompanionsComponent` (`Content.Shared/_KS14/Companions/`) on an owner lists companions; the server's
-`KsCompanionSystem` (`Content.Server/_KS14/Companions/`) keeps them. A perk gives the component like any other:
+`KsCompanionSystem` (`Content.Server/_KS14/Companions/`) keeps them, and `KsCompanionHoverSystem` beside it steers the
+hovering ones. A perk gives the component like any other:
 
 ```yaml
 - type: KsCompanions
@@ -124,7 +125,7 @@ state through `SelfBeforeGunShotEvent`, and hitscan hits through `KsHitscanDamag
   `SetFollowOverride(companion, target)` sends it after something else for now, `null` back to the owner.
 - **Hover**: spawned at the owner's mover coordinates (its grid or map, out of any locker) plus `offset`, as a sibling
   of the owner, never its child, so it keeps its own facing. Every server tick, before physics steps,
-  `KsCompanionSystem.UpdateHovering` sets its velocity to `(hover point - position) * hoverStiffness`, capped at
+  `KsCompanionHoverSystem` sets its velocity to `(hover point - position) * hoverStiffness`, capped at
   `hoverMaxSpeed` (and never past the point in one tick), so it trails a walking owner by about speed / stiffness and settles. Its velocity is relative to its parent,
   so the owner's grid moving carries it; over a different parent the two frames' velocity difference is added. Further
   than `hoverSnapDistance`, or on another map, it is put at the hover point at once. A released one (dissolving) is
@@ -140,7 +141,7 @@ state through `SelfBeforeGunShotEvent`, and hitscan hits through `KsHitscanDamag
 
 ## The picker
 
-`SharedKsPerkChoiceSystem.RequestChoice(body, options, source)` opens a radial picker on the body for its player. It has
+`KsSharedPerkChoiceSystem.RequestChoice(body, options, source)` opens a radial picker on the body for its player. It has
 no close button or click-away, `Close()` is refused while it waits, and the server opens it again if the interface
 closes anyway. The client's pick is checked against the options on the server. A valid one raises `KsPerkChosenEvent`
 (on the body and broadcast) with the `source`; whoever asked handles it, and if nobody does the perk is just given.

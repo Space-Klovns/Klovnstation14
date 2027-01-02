@@ -7,6 +7,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Robust.Client.UserInterface;
 using Robust.Shared.Input;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -122,30 +123,9 @@ public sealed class KsTguiNumberInputTest : GameTest
     }
 
     /// <summary>
-    ///     What pressing Escape raises on the focused box, which is where the player reaches <see cref="KsTguiNumberInput.Cancel"/>.
+    ///     Escape as the key event the focused box gets, which is where the player reaches
+    ///         <see cref="KsTguiNumberInput.Cancel"/>, and as the call itself; then Enter.
     /// </summary>
-    [Test]
-    public async Task EscapeKeyInTheBoxRevertsIt()
-    {
-        var commits = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var input = Make(commits);
-            input.BeginDrag(200f);
-            input.EndDrag();
-            input.Edit.Text = "80";
-
-            var escape = new GUIBoundKeyEventArgs(EngineKeyFunctions.TextReleaseFocus, BoundKeyState.Down, default, false, default, default);
-            var field = typeof(Control).GetField(nameof(Control.OnKeyBindDown), BindingFlags.Instance | BindingFlags.NonPublic);
-            ((Action<GUIBoundKeyEventArgs>)field.GetValue(input.Edit)).Invoke(escape);
-
-            Assert.That(escape.Handled, Is.True);
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(50f));
-            Assert.That(commits, Is.Empty);
-        });
-    }
-
     [Test]
     public async Task EscapeRevertsAndEnterCommits()
     {
@@ -156,20 +136,163 @@ public sealed class KsTguiNumberInputTest : GameTest
 
             input.BeginDrag(200f);
             input.EndDrag();
+            Assert.That(input.IsEditing, "A press without a drag should open the box.");
+            input.Edit.Text = "80";
+            var escape = new GUIBoundKeyEventArgs(EngineKeyFunctions.TextReleaseFocus, BoundKeyState.Down, default, false, default, default);
+            var field = typeof(Control).GetField(nameof(Control.OnKeyBindDown), BindingFlags.Instance | BindingFlags.NonPublic);
+            ((Action<GUIBoundKeyEventArgs>)field.GetValue(input.Edit)).Invoke(escape);
+            Assert.That(escape.Handled, Is.True, "The box should take the Escape key.");
+            Assert.That(input.IsEditing, Is.False, "The Escape key should close the box.");
+            Assert.That(input.Value, Is.EqualTo(50f), "The Escape key should keep the old value.");
+            Assert.That(commits, Is.Empty, "The Escape key should commit nothing.");
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            Assert.That(input.IsEditing, "A press after an Escape should open the box again.");
             input.Edit.Text = "80";
             input.Cancel();
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(50f));
-            Assert.That(input.Edit.Text, Is.EqualTo("50"));
-            Assert.That(commits, Is.Empty);
+            Assert.That(input.IsEditing, Is.False, "Cancel should close the box.");
+            Assert.That(input.Value, Is.EqualTo(50f), "Cancel should keep the old value.");
+            Assert.That(input.Edit.Text, Is.EqualTo("50"), "Cancel should put the old text back.");
+            Assert.That(commits, Is.Empty, "Cancel should commit nothing.");
 
             input.BeginDrag(200f);
             input.EndDrag();
             input.Edit.Text = "80";
             input.Edit.ForceSubmitText();
-            Assert.That(input.IsEditing, Is.False);
-            Assert.That(input.Value, Is.EqualTo(80f));
+            Assert.That(input.IsEditing, Is.False, "Enter should close the box.");
+            Assert.That(input.Value, Is.EqualTo(80f), "Enter should take the typed value.");
+            Assert.That(commits, Is.EqualTo(new[] { 80f }), "Enter should commit once.");
+        });
+    }
+
+    private static void Tick(KsTguiNumberInput input, float seconds)
+    {
+        var frameUpdate = typeof(Control).GetMethod("FrameUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+        frameUpdate.Invoke(input, [new FrameEventArgs(seconds)]);
+    }
+
+    /// <summary>
+    ///     A window can set a maximum from a balance or a limit, which can fall under the minimum.
+    /// </summary>
+    [Test]
+    public async Task DraggingWithTheMaximumUnderTheMinimumStaysAtTheMinimum()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits, value: 0f);
+            input.MaxValue = -200f;
+
+            input.BeginDrag(0f);
+            input.DragMove(-10f);
+            Assert.DoesNotThrow(() => input.DragMove(-20f), "dragging up");
+            Assert.DoesNotThrow(() => input.DragMove(40f), "dragging down");
+            Assert.That(input.Value, Is.EqualTo(0f));
+            Assert.That(input.BarFraction, Is.EqualTo(0f));
+        });
+    }
+
+    /// <summary>
+    ///     The box opens on the number rounded for display, and leaving it alone doesn't choose the rounded one.
+    /// </summary>
+    [Test]
+    public async Task ClickingInAndOutKeepsAValueFinerThanItsFormat()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits);
+            input.Format = "0";
+            input.SetValue(50.4f);
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            Assert.That(input.Edit.Text, Is.EqualTo("50"));
+
+            // The value moves on while the box is open.
+            input.SetValue(60.4f);
+            input.Commit();
+            Assert.That(commits, Is.Empty, "nothing was typed, so nothing was chosen");
+            Assert.That(input.Value, Is.EqualTo(60.4f));
+            Assert.That(input.Edit.Text, Is.EqualTo("60"));
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            input.Edit.Text = "61";
+            input.Commit();
+            Assert.That(commits, Is.EqualTo(new[] { 61f }), "a typed number still commits");
+        });
+    }
+
+    /// <summary>
+    ///     Leaving the box alone chooses nothing, but Enter on a number that has changed underneath asks for it back.
+    /// </summary>
+    [Test]
+    public async Task EnterOnTheOldNumberSendsItIfTheValueMovedOn()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits);
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            input.Edit.ForceSubmitText();
+            Assert.That(commits, Is.Empty, "it still is the value");
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            input.SetValue(60f);
+            input.Edit.ForceSubmitText();
+            Assert.That(commits, Is.EqualTo(new[] { 50f }));
+        });
+    }
+
+    /// <summary>
+    ///     The last tick told the server 80, and its answer has not come back when the drag ends on the 50 it started from.
+    /// </summary>
+    [Test]
+    public async Task ReleasingOnTheStartingValueAfterATickSendsIt()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits);
+            input.TickWhileDragging = true;
+
+            input.BeginDrag(200f);
+            input.DragMove(190f);
+            input.DragMove(188f);
+            Tick(input, 1f);
             Assert.That(commits, Is.EqualTo(new[] { 80f }));
+
+            input.DragMove(200f);
+            Assert.That(input.Value, Is.EqualTo(50f));
+            input.EndDrag();
+            Assert.That(commits, Is.EqualTo(new[] { 80f, 50f }), "the server was left on the ticked value");
+        });
+    }
+
+    [Test]
+    public async Task DisablingEndsADrag()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits);
+            input.TickWhileDragging = true;
+
+            input.BeginDrag(200f);
+            input.DragMove(190f);
+            input.DragMove(188f);
+            Assert.That(input.ShownText, Is.EqualTo("80 kPa"));
+
+            input.Disabled = true;
+            Assert.That(input.ShownText, Is.EqualTo("50 kPa"), "the abandoned number is still shown");
+            Tick(input, 1f);
+            input.EndDrag();
+            Assert.That(commits, Is.Empty, "a disabled box committed");
         });
     }
 }

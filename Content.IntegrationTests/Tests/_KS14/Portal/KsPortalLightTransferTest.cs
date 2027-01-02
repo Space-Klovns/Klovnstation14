@@ -15,40 +15,12 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Portal;
 
 /// <summary>
-///     Experimental light transfer through view portals: the maths that sizes a stand-in, and the client
-///         actually placing them at the far doorway.
+///     The maths that sizes, turns and spreads the stand-ins of light carried through a view portal. It needs no game.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsPortalLightTransfer))]
-public sealed class KsPortalLightTransferTest : GameTest
+public sealed class KsPortalLightTransferMathTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
-    [TestPrototypes]
-    private const string Prototypes = @"
-- type: entity
-  id: KsTestPortalLamp
-  components:
-  - type: PointLight
-    radius: 6
-    energy: 2
-
-- type: entity
-  id: KsTestPortalOccluder
-  components:
-  - type: Occluder
-";
-
-    private const string PortalProto = "KsViewPortal";
-    private const string LampProto = "KsTestPortalLamp";
-    private const string OccluderProto = "KsTestPortalOccluder";
-
-    /// <summary>Well clear of the test map's grid, so nothing on it is in the way.</summary>
-    private static readonly Vector2 PortalA = new(100f, 0f);
-    private static readonly Vector2 PortalB = new(140f, 0f);
-
-    #region Maths
-
     [Test]
     public void TransferredLightRunsOutWhereTheSourceWould()
     {
@@ -116,10 +88,39 @@ public sealed class KsPortalLightTransferTest : GameTest
             Assert.That(KsPortalLightTransfer.GetSampleOffset(1, 2, 2f).X, Is.EqualTo(0.5f).Within(1e-5f));
         }
     }
+}
 
-    #endregion
+/// <summary>
+///     Experimental light transfer through view portals: the client actually placing the stand-ins at the far doorway.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(KsPortalLightTransfer))]
+public sealed class KsPortalLightTransferTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    #region Client
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsTestPortalLamp
+  components:
+  - type: PointLight
+    radius: 6
+    energy: 2
+
+- type: entity
+  id: KsTestPortalOccluder
+  components:
+  - type: Occluder
+";
+
+    private const string PortalProto = "KsViewDoorway";
+    private const string LampProto = "KsTestPortalLamp";
+    private const string OccluderProto = "KsTestPortalOccluder";
+
+    /// <summary>Well clear of the test map's grid, so nothing on it is in the way.</summary>
+    private static readonly Vector2 PortalA = new(100f, 0f);
+    private static readonly Vector2 PortalB = new(140f, 0f);
 
     private async Task<(EntityUid A, EntityUid B, MapId MapId)> SpawnLinkedPortalsAsync()
     {
@@ -239,6 +240,4 @@ public sealed class KsPortalLightTransferTest : GameTest
 
         Assert.That(await GetClientStandInsAsync(), Is.Empty, "Light went through a wall and then through the portal.");
     }
-
-    #endregion
 }

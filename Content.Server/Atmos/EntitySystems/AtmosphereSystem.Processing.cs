@@ -344,7 +344,7 @@ namespace Content.Server.Atmos.EntitySystems
                 }
             }
 
-            return true;
+            return KsProcessTileVapor(ent) /* KS14: true -> spreads the tiles' vapor, after LINDA */;
         }
 
         private bool ProcessExcitedGroups(
@@ -480,8 +480,10 @@ namespace Content.Server.Atmos.EntitySystems
             if (!atmosphere.ProcessingPaused)
             {
                 atmosphere.DeltaPressureCursor = 0;
-                atmosphere.DeltaPressureDamageResults.Clear();
-                _deltaPressureInvalidEntityQueue.Clear();
+                if (!atmosphere.DeltaPressureDamageResults.IsEmpty) // KS14: clearing an empty ConcurrentQueue still allocates a segment
+                    atmosphere.DeltaPressureDamageResults.Clear();
+                if (!_deltaPressureInvalidEntityQueue.IsEmpty) // KS14: clearing an empty ConcurrentQueue still allocates a segment
+                    _deltaPressureInvalidEntityQueue.Clear();
             }
 
             var timeCheck1 = 0;

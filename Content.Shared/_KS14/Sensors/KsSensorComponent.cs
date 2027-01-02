@@ -13,6 +13,7 @@ namespace Content.Shared._KS14.Sensors;
 ///     Not networked: sensor settings are server-side state.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedSensorSystem))]
 public sealed partial class KsSensorComponent : Component
 {
     /// <summary>Power and mounting are checked separately each tick.</summary>
@@ -109,6 +110,14 @@ public sealed partial class KsSensorComponent : Component
     /// </summary>
     [DataField]
     public bool RequireExternalMount = true;
+
+    /// <summary>
+    ///     Above this temperature of the air around it, in kelvin, the sensor overheats and stops working.
+    ///         Null means it needs no cooling. Vacuum counts as cool.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float? MaxAmbientTemperature;
 
     /// <summary>Purely cosmetic: it never affects what the sensor detects.</summary>
     [DataField]
@@ -274,6 +283,7 @@ public sealed partial class KsRadarComponent : Component
 ///     ELINT is deaf while its own grid runs any active emitter (radar or jammer).
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedLosSensorSystem))]
 public sealed partial class KsElintComponent : Component
 {
     /// <summary>

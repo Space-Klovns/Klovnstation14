@@ -55,18 +55,10 @@ public sealed class KsTguiProgressBar : Control
 
     private readonly List<(KsTguiColor Color, float Min, float Max)> _ranges = new();
 
-    // Each transition runs from what was shown when its target changed, as a CSS transition does. The fill's width and
-    //      colour use CSS's default timing function (ease); the border's is ease-out (ProgressBar.scss:13).
-    private float _fillFrom;
-    private float _fillTo;
-    private float _fillElapsed = TransitionSeconds;
-    private XColor _fillColorFrom;
-    private XColor _fillColorTo;
-    private float _fillColorElapsed = TransitionSeconds;
-    private XColor _borderColorFrom;
-    private XColor _borderColorTo;
-    private float _borderColorElapsed = TransitionSeconds;
-    private bool _targetsKnown;
+    // The fill's width and colour use CSS's default timing function (ease); the border's is ease-out (ProgressBar.scss:13).
+    private KsTguiEased<float> _fillFraction = new(MathHelper.Lerp, EaseDefault, TransitionSeconds);
+    private KsTguiEased<XColor> _fillColor = new(KsTguiEased.LerpColor, EaseDefault, TransitionSeconds);
+    private KsTguiEased<XColor> _borderColor = new(KsTguiEased.LerpColor, EaseOut, TransitionSeconds);
     private bool _framed;
     private int _fractionDigits;
 
@@ -249,23 +241,22 @@ public sealed class KsTguiProgressBar : Control
     ///     The fraction the fill is drawn at right now, which is <see cref="Fraction"/> once <see cref="Transitioning"/> is
     ///         false.
     /// </summary>
-    public float DisplayedFraction => Transition(_fillFrom, _fillTo, _fillElapsed, EaseDefault);
+    public float DisplayedFraction => _fillFraction.Displayed;
 
     /// <summary>
     ///     The fill colour drawn right now.
     /// </summary>
-    public XColor DisplayedFillColor => TransitionColor(_fillColorFrom, _fillColorTo, _fillColorElapsed, EaseDefault);
+    public XColor DisplayedFillColor => _fillColor.Displayed;
 
     /// <summary>
     ///     The border colour drawn right now, which leads the fill's as it eases out.
     /// </summary>
-    public XColor DisplayedBorderColor => TransitionColor(_borderColorFrom, _borderColorTo, _borderColorElapsed, EaseOut);
+    public XColor DisplayedBorderColor => _borderColor.Displayed;
 
     /// <summary>
     ///     Whether the fill or a colour is still on its way, and so doing work each frame.
     /// </summary>
-    public bool Transitioning =>
-        _fillElapsed < TransitionSeconds || _fillColorElapsed < TransitionSeconds || _borderColorElapsed < TransitionSeconds;
+    public bool Transitioning => _fillFraction.Running || _fillColor.Running || _borderColor.Running;
 
     /// <summary>
     ///     The colour that applies to the current value.
@@ -305,25 +296,6 @@ public sealed class KsTguiProgressBar : Control
         return KsTguiRoundGauge.CubicBezier(0f, 0f, 0.58f, 1f, progress);
     }
 
-    private static float Transition(float from, float to, float elapsed, Func<float, float> ease)
-    {
-        if (elapsed >= TransitionSeconds)
-            return to;
-
-        return from + (to - from) * ease(elapsed / TransitionSeconds);
-    }
-
-    private static XColor TransitionColor(XColor from, XColor to, float elapsed, Func<float, float> ease)
-    {
-        if (elapsed >= TransitionSeconds)
-            return to;
-
-        // CSS interpolates colours component by component, in sRGB.
-        var t = ease(elapsed / TransitionSeconds);
-        return new XColor(from.R + (to.R - from.R) * t, from.G + (to.G - from.G) * t,
-            from.B + (to.B - from.B) * t, from.A + (to.A - from.A) * t);
-    }
-
     /// <summary>
     ///     Replaces the percentage with a number that eases to its value, as an <c>AnimatedNumber</c> inside a tgui ProgressBar.
     ///         Setting <see cref="Text"/> ends it.
@@ -359,32 +331,11 @@ public sealed class KsTguiProgressBar : Control
         var resolved = ResolvedColor;
         var element = resolved == KsTguiColor.Default ? _defaultElement : KsTguiColors.Element(resolved);
 
-        if (snap || !_framed || !_targetsKnown)
-        {
-            _targetsKnown = true;
-            _fillFrom = _fillTo = fraction;
-            _fillElapsed = TransitionSeconds;
-            _fillColorFrom = _fillColorTo = _borderColorFrom = _borderColorTo = element;
-            _fillColorElapsed = _borderColorElapsed = TransitionSeconds;
-            return;
-        }
+        var animated = _framed && !snap;
 
-        if (fraction != _fillTo)
-        {
-            _fillFrom = DisplayedFraction;
-            _fillTo = fraction;
-            _fillElapsed = 0f;
-        }
-
-        if (element != _fillColorTo)
-        {
-            _fillColorFrom = DisplayedFillColor;
-            _fillColorTo = element;
-            _fillColorElapsed = 0f;
-            _borderColorFrom = DisplayedBorderColor;
-            _borderColorTo = element;
-            _borderColorElapsed = 0f;
-        }
+        _fillFraction.Set(fraction, animated);
+        _fillColor.Set(element, animated);
+        _borderColor.Set(element, animated);
     }
 
     /// <summary>
@@ -397,9 +348,9 @@ public sealed class KsTguiProgressBar : Control
         if (!Transitioning)
             return;
 
-        _fillElapsed = MathF.Min(TransitionSeconds, _fillElapsed + frameSeconds);
-        _fillColorElapsed = MathF.Min(TransitionSeconds, _fillColorElapsed + frameSeconds);
-        _borderColorElapsed = MathF.Min(TransitionSeconds, _borderColorElapsed + frameSeconds);
+        _fillFraction.Advance(frameSeconds);
+        _fillColor.Advance(frameSeconds);
+        _borderColor.Advance(frameSeconds);
     }
 
     protected override void FrameUpdate(FrameEventArgs args)

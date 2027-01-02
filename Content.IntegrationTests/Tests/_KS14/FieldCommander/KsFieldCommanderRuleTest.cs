@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.FieldCommander;
 using Content.Server._KS14.GameTicking.Rules;
 using Content.Server.GameTicking;
+using Content.Shared._KS14.RCD;
 using Content.Shared._KS14.Scenario.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -291,6 +292,58 @@ public sealed class KsFieldCommanderRuleTest : GameTest
     }
 
     /// <summary>
+    ///     A strike lands on what stands on the battlefield, not on what somebody built on another map.
+    /// </summary>
+    [Test]
+    public async Task StrikesStayOnTheBattlefieldsMap()
+    {
+        var server = Pair.Server;
+        var elsewhere = await Pair.CreateTestMap();
+        var (testMap, _, outsideDefender, _) = await SetUpOutpost();
+
+        await server.WaitPost(() =>
+        {
+            // Leaves nothing to strike but what is built: the other defender is in the safe zone.
+            server.EntMan.DeleteEntity(outsideDefender);
+            SpawnBuilt(new EntityCoordinates(elsewhere.Grid, 0.5f, 0.5f));
+            KsFieldCommanderTestHelpers.StartRules(server, _commanderRule);
+        });
+
+        await RunSeconds(5f);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(StrikeMaps(), Is.Empty, "a strike landed on another map");
+            SpawnBuilt(new EntityCoordinates(testMap.Grid, 3.5f, 20.5f));
+        });
+
+        await RunSeconds(5f);
+        await server.WaitAssertion(() => Assert.That(StrikeMaps(), Is.Not.Empty.And.All.EqualTo(testMap.MapId),
+            "what is built on the battlefield should be struck, and only that"));
+    }
+
+    private void SpawnBuilt(EntityCoordinates coordinates)
+    {
+        var builtUid = Pair.Server.EntMan.SpawnAtPosition(null, coordinates);
+        Pair.Server.EntMan.AddComponent<KsRcdBuiltComponent>(builtUid);
+    }
+
+    /// <summary>
+    ///     The map of each strike that has landed.
+    /// </summary>
+    private List<MapId> StrikeMaps()
+    {
+        var maps = new List<MapId>();
+        var query = Pair.Server.EntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out _, out var metaDataComponent, out var transformComponent))
+        {
+            if (metaDataComponent.EntityPrototype?.ID == _strikeMarker.Id)
+                maps.Add(transformComponent.MapID);
+        }
+
+        return maps;
+    }
+
+    /// <summary>
     ///     The warning that follows a strike is signed by the commander, as its own taunts are, not by Field Operations
     ///         as the rest of the intelligence is.
     /// </summary>
@@ -486,6 +539,41 @@ public sealed class KsFieldCommanderRuleTest : GameTest
             Assert.That(rule.Value.Comp.WinningFactionId, Is.EqualTo(Nanotrasen));
             Assert.That(rule.Value.Comp.WinType, Is.EqualTo(ScenarioWinType.Objective),
                 "a failed vote should let the round end over the uplink");
+        });
+    }
+
+    /// <summary>
+    ///     Endless mode started by hand while the vote on it runs settles it: the vote then failing ends nothing.
+    /// </summary>
+    [Test]
+    public async Task EndlessStartedDuringItsVoteOutlivesTheVoteFailing()
+    {
+        var server = Pair.Server;
+        var (_, _, outsideDefender, _) = await SetUpOutpost();
+        EntityUid commanderUid = default;
+        ScenarioRuleComponent? scenarioComponent = null;
+
+        await server.WaitPost(() =>
+        {
+            (var scenarioUid, commanderUid) = KsFieldCommanderTestHelpers.StartRules(server, _uplinkVoteRule);
+            scenarioComponent = server.EntMan.GetComponent<ScenarioRuleComponent>(scenarioUid);
+        });
+        await Pair.RunTicksSync(5);
+        await server.WaitPost(() => server.System<TriggerSystem>().Trigger(
+            server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid).UplinkUid!.Value, outsideDefender, key: "win"));
+        await Pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var commanderComponent = server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid);
+            Assert.That(commanderComponent.EndlessVoteRunning, Is.True, "precondition: the vote runs");
+            server.System<KsFieldCommanderRuleSystem>().StartEndless((commanderUid, commanderComponent));
+
+            foreach (var vote in server.ResolveDependency<Content.Server.Voting.Managers.IVoteManager>().ActiveVotes.ToList())
+                vote.Cancel();
+
+            Assert.That(scenarioComponent!.PendingObjectiveFactions, Does.Contain(Syndicate), "the vote must not let go of the round endless mode holds open");
+            Assert.That(scenarioComponent.WinType, Is.Not.EqualTo(ScenarioWinType.Objective), "nor end it");
         });
     }
 

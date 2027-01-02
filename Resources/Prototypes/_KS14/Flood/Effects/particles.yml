@@ -1,0 +1,36 @@
+- type: ksParticles
+  id: KsFloodSporePuff
+  count: 8
+  burst: 8
+  spawning: 0
+  oneShot: true
+  lifespan: 0.9
+  fade: 1.4
+  # The colour of the spore clouds.
+  color: "#D5A52E"
+  sprites:
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/pollen.rsi
+      state: pollen
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/blood_mist.rsi
+      state: mist
+  scale: 0.12
+  grow: 0.4
+  spin: { kind: num, a: -100, b: 100 }
+  velocity: [ 0, -4 ]
+  friction: { kind: num, a: 0.9718, b: 0.9999 }
+  drift: { kind: circle, a: 1.5, b: 1.5 }
+  driftMode: Accelerate
+
+- type: ksParticles
+  parent: KsImpactDebrisBase
+  id: KsFloodFleshDebris
+  color: "#9DAE2C"
+  sprites:
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/blood_splatter.rsi
+      state: gib_chunk_1
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/blood_splatter.rsi
+      state: gib_chunk_2

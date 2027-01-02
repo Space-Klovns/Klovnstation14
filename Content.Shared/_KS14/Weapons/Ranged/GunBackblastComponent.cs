@@ -1,5 +1,4 @@
 using Content.Shared.Damage;
-using Content.Shared.Physics;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Weapons.Ranged;
@@ -51,9 +50,6 @@ public sealed partial class GunBackblastComponent : Component
     public TimeSpan KnockdownTime = TimeSpan.Zero;
 
     #endregion
-
-    [DataField]
-    public CollisionGroup CollisionGroup = CollisionGroup.BulletImpassable;
 
     /// <summary>
     ///     From 0 - 1: the chance for tiles in the AOE to break.

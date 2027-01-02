@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Timing; // KS14
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Shared.ActionBlocker;
 using Content.Shared.Chemistry.Components;
@@ -213,14 +214,12 @@ public abstract partial class SharedToolSystem
         // TODO: Same as the other EntityQueryEnumerators...
         // TODO: ActiveWelderComponent
         var query = EntityQueryEnumerator<WelderComponent>();
-        var curTime = _timing.CurTime;
         while (query.MoveNext(out var uid, out var welder))
         {
-            if (curTime < welder.NextUpdate)
+            // KS14 start: not dirtied, the client works the schedule out for itself
+            if (!KsSchedule.TryAdvance(ref welder.NextUpdate, welder.WelderUpdateTimer, _timing, _net.IsClient && !IsClientSide(uid)))
                 continue;
-
-            welder.NextUpdate += welder.WelderUpdateTimer;
-            Dirty(uid, welder);
+            // KS14 end
 
             if (!welder.Enabled)
                 continue;

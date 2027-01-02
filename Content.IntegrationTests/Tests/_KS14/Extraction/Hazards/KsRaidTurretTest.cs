@@ -173,28 +173,14 @@ public sealed class KsRaidTurretTest : GameTest
         AssertTurrets(turretUids, KsRaidTurretMode.Off, "a console with power should work");
     }
 
-    [Test]
-    public async Task LostTurretLeavesTheList()
-    {
-        var (turretUids, consoleUid) = await SpawnLinked(3);
-        await Server.WaitPost(() => SEntMan.DeleteEntity(turretUids[0]));
-        await RunSeconds(0.2f);
-
-        await Server.WaitPost(() =>
-            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off));
-
-        Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Does.Not.Contain(turretUids[0]), "a lost turret should leave the list");
-        AssertTurrets(turretUids.Skip(1).ToList(), KsRaidTurretMode.Off, "the others should still change");
-    }
-
     /// <summary>
-    ///     The link between a console and its turrets cannot be broken from one end through VV: a write to either end is
-    ///         refused, and both ends still name each other.
+    ///     The link between a console and its turrets cannot be broken from one end through VV (a write to either end is
+    ///         refused, and both ends still name each other), but a turret that is gone leaves it.
     /// </summary>
     [Test]
-    public async Task LinkIsNotWritableThroughVv()
+    public async Task LinkIsNotWritableThroughVvAndALostTurretLeavesIt()
     {
-        var (turretUids, consoleUid) = await SpawnLinked(2);
+        var (turretUids, consoleUid) = await SpawnLinked(3);
         var consoleHost = Server.ResolveDependency<Robust.Shared.Console.IConsoleHost>();
         await Server.WaitPost(() =>
         {
@@ -205,9 +191,21 @@ public sealed class KsRaidTurretTest : GameTest
         await RunSeconds(0.2f);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SComp<KsRaidTurretComponent>(turretUids[0]).Console, Is.EqualTo(consoleUid), "the turret's console was written through VV");
-            Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Is.EquivalentTo(turretUids), "the console's turrets were written through VV");
+            Assert.Multiple(() =>
+            {
+                Assert.That(SComp<KsRaidTurretComponent>(turretUids[0]).Console, Is.EqualTo(consoleUid), "the turret's console was written through VV");
+                Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Is.EquivalentTo(turretUids), "the console's turrets were written through VV");
+            });
         });
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(turretUids[0]));
+        await RunSeconds(0.2f);
+
+        await Server.WaitPost(() =>
+            SEntMan.System<KsSharedRaidTurretSystem>().SetMode((consoleUid, SComp<KsRaidTurretConsoleComponent>(consoleUid)), KsRaidTurretMode.Off));
+
+        Assert.That(SComp<KsRaidTurretConsoleComponent>(consoleUid).Turrets, Does.Not.Contain(turretUids[0]), "a lost turret should leave the list");
+        AssertTurrets(turretUids.Skip(1).ToList(), KsRaidTurretMode.Off, "the others should still change");
     }
 
     /// <summary>

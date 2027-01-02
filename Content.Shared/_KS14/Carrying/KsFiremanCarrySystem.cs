@@ -3,6 +3,7 @@ using Content.Shared._KS14.Grab;
 using Content.Shared._KS14.KsPopup;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Resist;
+using Content.Shared._KS14.Throwing;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Alert;
@@ -235,6 +236,13 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         if (TryComp<PullableComponent>(victim, out var pullable))
             _pullingSystem.TryStopPull(victim, pullable);
 
+        // Nor can they go on dragging anything along from up there (OnCarriedStartPullAttempt).
+        if (TryComp<PullerComponent>(victim, out var victimPuller) &&
+            TryComp<PullableComponent>(victimPuller.Pulling, out var victimPulled))
+        {
+            _pullingSystem.TryStopPull(victimPuller.Pulling.Value, victimPulled);
+        }
+
         var carrying = EnsureComp<KsCarryingComponent>(carrier);
         carrying.Carried = victim;
         Dirty(carrier, carrying);
@@ -396,6 +404,23 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         StopCarrying(uid);
     }
 
+    /// <summary>
+    ///     Whatever takes the carried off the carrier's back ends the carry, as a teleport or being buckled to a bed:
+    ///         otherwise both stay stuck in it apart.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCarriedParentChanged(Entity<KsBeingCarriedComponent> carried, ref EntParentChangedMessage args)
+    {
+        // Leaving a client's view reparents too, while a state is applied.
+        if (_gameTiming.ApplyingState || TerminatingOrDeleted(carried) ||
+            args.Transform.ParentUid == carried.Comp.Carrier)
+        {
+            return;
+        }
+
+        StopCarrying(carried);
+    }
+
     #endregion
 
     #region Being carried
@@ -551,6 +576,15 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         PopupCarry(carrier, expected.Carried, user: carrier, ThrowPopups);
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(carrier):user} threw {ToPrettyString(expected.Carried):target} off their back");
+    }
+
+    /// <summary>
+    ///     A blast, or whatever else sends a mob flying, takes them off the back they're on.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCarriedKsBeforeMobThrown(Entity<KsBeingCarriedComponent> carried, ref KsBeforeMobThrownEvent args)
+    {
+        StopCarrying(carried);
     }
 
     /// <summary>

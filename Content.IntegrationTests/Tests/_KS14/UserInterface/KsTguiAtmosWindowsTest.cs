@@ -106,76 +106,159 @@ public sealed class KsTguiAtmosWindowsTest : GameTest
 
     private static string Text(float value) => value.ToString(CultureInfo.CurrentCulture);
 
+    /// <summary>
+    ///     Pressing and typing in each window raises what the stock one does, in order.
+    /// </summary>
     [Test]
-    public async Task PressurePumpActionsFire()
+    public async Task GasDeviceActionsFire()
     {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            var window = new KsTguiGasPressurePumpWindow();
-            window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
-            window.PumpOutputPressureChanged += value => fired.Add("pressure:" + value);
-            window.MaxPressure = 1000f;
-            window.SetOutputPressure(100f);
-
-            Press(window.PowerButton);
-            Enter(window.PressureInput, 250f);
-            Press(window.MaxButtonControl);
-            Assert.That(fired, Is.EqualTo(new[] { "power:True", "pressure:250", "pressure:1000" }));
-
-            // A value above the limit is clamped to it, and one the server sends is shown.
-            window.SetOutputPressure(300f);
-            Assert.That(window.PressureInput.Value, Is.EqualTo(300f));
-            window.Dispose();
-        });
-    }
-
-    [Test]
-    public async Task VolumePumpActionsFire()
-    {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
-        {
-            var window = new KsTguiGasVolumePumpWindow();
-            window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
-            window.PumpTransferRateChanged += value => fired.Add("rate:" + value);
-
-            Press(window.PowerButton);
-            Enter(window.RateInput, 20f);
-            Press(window.MaxButtonControl);
-            Assert.That(fired, Is.EqualTo(new[] { "power:True", "rate:" + Text(20f), "rate:" + Text(Atmospherics.MaxTransferRate) }));
-            window.Dispose();
-        });
-    }
-
-    [Test]
-    public async Task FilterActionsFire()
-    {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
-        {
-            var gases = CProtoMan.EnumeratePrototypes<GasPrototype>().Take(3).ToList();
-            var window = new KsTguiGasFilterWindow();
-            window.PopulateGasList(gases);
-            window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
-            window.FilterTransferRateChanged += value => fired.Add("rate:" + value);
-            window.FilterGasesChanged += selected => fired.Add("gases:" + selected.Count);
-
-            Assert.That(window.GasButtons, Has.Count.EqualTo(gases.Count));
-            Press(window.PowerButton);
-            Enter(window.RateInput, 30f);
-            Press(window.MaxButtonControl);
-            Press(window.GasButtons.Values.First());
-            Press(window.SelectAllButton);
-            Press(window.DeselectAllButton);
-
-            Assert.That(fired, Is.EqualTo(new[]
+            Assert.Multiple(() =>
             {
-                "power:True", "rate:" + Text(30f), "rate:" + Text(Atmospherics.MaxTransferRate),
-                "gases:1", "gases:" + gases.Count, "gases:0",
-            }));
-            window.Dispose();
+                PressurePumpActionsFire();
+                VolumePumpActionsFire();
+                FilterActionsFire();
+                MixerActionsFire();
+                CanisterActionsFire();
+                ThermomachineActionsFire();
+            });
         });
+    }
+
+    private static void PressurePumpActionsFire()
+    {
+        var fired = new List<string>();
+        var window = new KsTguiGasPressurePumpWindow();
+        window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
+        window.PumpOutputPressureChanged += value => fired.Add("pressure:" + value);
+        window.MaxPressure = 1000f;
+        window.SetOutputPressure(100f);
+
+        Press(window.PowerButton);
+        Enter(window.PressureInput, 250f);
+        Press(window.MaxButtonControl);
+        Assert.That(fired, Is.EqualTo(new[] { "power:True", "pressure:250", "pressure:1000" }), "The pressure pump's actions.");
+
+        // A value above the limit is clamped to it, and one the server sends is shown.
+        window.SetOutputPressure(300f);
+        Assert.That(window.PressureInput.Value, Is.EqualTo(300f), "The pressure pump shows what the server sends.");
+        window.Dispose();
+    }
+
+    private static void VolumePumpActionsFire()
+    {
+        var fired = new List<string>();
+        var window = new KsTguiGasVolumePumpWindow();
+        window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
+        window.PumpTransferRateChanged += value => fired.Add("rate:" + value);
+
+        Press(window.PowerButton);
+        Enter(window.RateInput, 20f);
+        Press(window.MaxButtonControl);
+        Assert.That(fired, Is.EqualTo(new[] { "power:True", "rate:" + Text(20f), "rate:" + Text(Atmospherics.MaxTransferRate) }), "The volume pump's actions.");
+        window.Dispose();
+    }
+
+    private void FilterActionsFire()
+    {
+        var fired = new List<string>();
+        var gases = CProtoMan.EnumeratePrototypes<GasPrototype>().Take(3).ToList();
+        var window = new KsTguiGasFilterWindow();
+        window.PopulateGasList(gases);
+        window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
+        window.FilterTransferRateChanged += value => fired.Add("rate:" + value);
+        window.FilterGasesChanged += selected => fired.Add("gases:" + selected.Count);
+
+        Assert.That(window.GasButtons, Has.Count.EqualTo(gases.Count), "The filter's list of gases.");
+        Press(window.PowerButton);
+        Enter(window.RateInput, 30f);
+        Press(window.MaxButtonControl);
+        Press(window.GasButtons.Values.First());
+        Press(window.SelectAllButton);
+        Press(window.DeselectAllButton);
+
+        Assert.That(fired, Is.EqualTo(new[]
+        {
+            "power:True", "rate:" + Text(30f), "rate:" + Text(Atmospherics.MaxTransferRate),
+            "gases:1", "gases:" + gases.Count, "gases:0",
+        }), "The filter's actions.");
+        window.Dispose();
+    }
+
+    private static void MixerActionsFire()
+    {
+        var fired = new List<string>();
+        var window = new KsTguiGasMixerWindow();
+        window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
+        window.MixerOutputPressureChanged += value => fired.Add("pressure:" + value);
+        window.MixerNodePercentageChanged += value => fired.Add((window.NodeOneLastEdited ? "one:" : "two:") + value);
+        window.SetNodePercentages(0.5f);
+
+        Press(window.PowerButton);
+        Enter(window.PressureInput, 400f);
+        Press(window.MaxButtonControl);
+        Enter(window.NodeOneInput, 30f);
+        Enter(window.NodeTwoInput, 40f);
+
+        Assert.That(fired, Is.EqualTo(new[]
+        {
+            "power:True", "pressure:" + Text(400f), "pressure:" + Text(Atmospherics.MaxOutputPressure),
+            "one:" + Text(30f), "two:" + Text(40f),
+        }), "The mixer's actions.");
+        window.Dispose();
+    }
+
+    private static void CanisterActionsFire()
+    {
+        var fired = new List<string>();
+        var window = new KsTguiGasCanisterWindow();
+        window.TankEjectButtonPressed += () => fired.Add("eject");
+        window.ReleasePressureSet += value => fired.Add("release:" + value);
+        window.ReleaseValveOpenButtonPressed += () => fired.Add("open");
+        window.ReleaseValveCloseButtonPressed += () => fired.Add("close");
+        window.ShieldToggleButtonPressed += () => fired.Add("shield");
+
+        window.SetReleasePressureRange(10f, 500f);
+        window.SetReleasePressure(100f);
+        window.SetTankLabel("tank");
+        window.SetShieldSettingsVisible(true);
+        window.UpdateShieldState(enabled: false, dischargeRate: 1f, lastCharge: 10f, maxCharge: 100f);
+
+        Press(window.ValveButton);
+        window.SetReleaseValve(true);
+        Press(window.ValveButton);
+        Press(window.EjectButton);
+        Press(window.ShieldButton);
+        // A click on the knob lets go straight away, which tgui reports as a change to the value it already had.
+        EnterKnob(window.ReleaseKnob, 200f);
+        Press(window.ReleaseMaxButton);
+        Press(window.ReleaseDefaultButton);
+
+        Assert.That(fired, Is.EqualTo(new[]
+        {
+            "open", "close", "eject", "shield", "release:100", "release:200", "release:500",
+            "release:" + Math.Clamp(Atmospherics.OneAtmosphere, 10f, 500f),
+        }), "The canister's actions.");
+        window.Dispose();
+    }
+
+    private static void ThermomachineActionsFire()
+    {
+        var fired = new List<string>();
+        var window = new KsTguiGasThermomachineWindow();
+        window.ToggleRequested += () => fired.Add("toggle");
+        window.TemperatureRequested += value => fired.Add("temperature:" + value);
+        window.SetTemperatureRange(100f, 400f);
+        window.SetTemperature(300f);
+
+        Press(window.PowerButton);
+        Enter(window.TemperatureInput, 250f);
+        Press(window.MinimumButton);
+        Press(window.MaximumButton);
+
+        Assert.That(fired, Is.EqualTo(new[] { "toggle", "temperature:250", "temperature:100", "temperature:400" }), "The thermomachine's actions.");
+        window.Dispose();
     }
 
     /// <summary>
@@ -221,93 +304,6 @@ public sealed class KsTguiAtmosWindowsTest : GameTest
             }
 
             window.Close();
-        });
-    }
-
-    [Test]
-    public async Task MixerActionsFire()
-    {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
-        {
-            var window = new KsTguiGasMixerWindow();
-            window.ToggleStatusButtonPressed += on => fired.Add("power:" + on);
-            window.MixerOutputPressureChanged += value => fired.Add("pressure:" + value);
-            window.MixerNodePercentageChanged += value => fired.Add((window.NodeOneLastEdited ? "one:" : "two:") + value);
-            window.SetNodePercentages(0.5f);
-
-            Press(window.PowerButton);
-            Enter(window.PressureInput, 400f);
-            Press(window.MaxButtonControl);
-            Enter(window.NodeOneInput, 30f);
-            Enter(window.NodeTwoInput, 40f);
-
-            Assert.That(fired, Is.EqualTo(new[]
-            {
-                "power:True", "pressure:" + Text(400f), "pressure:" + Text(Atmospherics.MaxOutputPressure),
-                "one:" + Text(30f), "two:" + Text(40f),
-            }));
-            window.Dispose();
-        });
-    }
-
-    [Test]
-    public async Task CanisterActionsFire()
-    {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
-        {
-            var window = new KsTguiGasCanisterWindow();
-            window.TankEjectButtonPressed += () => fired.Add("eject");
-            window.ReleasePressureSet += value => fired.Add("release:" + value);
-            window.ReleaseValveOpenButtonPressed += () => fired.Add("open");
-            window.ReleaseValveCloseButtonPressed += () => fired.Add("close");
-            window.ShieldToggleButtonPressed += () => fired.Add("shield");
-
-            window.SetReleasePressureRange(10f, 500f);
-            window.SetReleasePressure(100f);
-            window.SetTankLabel("tank");
-            window.SetShieldSettingsVisible(true);
-            window.UpdateShieldState(enabled: false, dischargeRate: 1f, lastCharge: 10f, maxCharge: 100f);
-
-            Press(window.ValveButton);
-            window.SetReleaseValve(true);
-            Press(window.ValveButton);
-            Press(window.EjectButton);
-            Press(window.ShieldButton);
-            // A click on the knob lets go straight away, which tgui reports as a change to the value it already had.
-            EnterKnob(window.ReleaseKnob, 200f);
-            Press(window.ReleaseMaxButton);
-            Press(window.ReleaseDefaultButton);
-
-            Assert.That(fired, Is.EqualTo(new[]
-            {
-                "open", "close", "eject", "shield", "release:100", "release:200", "release:500",
-                "release:" + Math.Clamp(Atmospherics.OneAtmosphere, 10f, 500f),
-            }));
-            window.Dispose();
-        });
-    }
-
-    [Test]
-    public async Task ThermomachineActionsFire()
-    {
-        var fired = new List<string>();
-        await Client.WaitPost(() =>
-        {
-            var window = new KsTguiGasThermomachineWindow();
-            window.ToggleRequested += () => fired.Add("toggle");
-            window.TemperatureRequested += value => fired.Add("temperature:" + value);
-            window.SetTemperatureRange(100f, 400f);
-            window.SetTemperature(300f);
-
-            Press(window.PowerButton);
-            Enter(window.TemperatureInput, 250f);
-            Press(window.MinimumButton);
-            Press(window.MaximumButton);
-
-            Assert.That(fired, Is.EqualTo(new[] { "toggle", "temperature:250", "temperature:100", "temperature:400" }));
-            window.Dispose();
         });
     }
 }

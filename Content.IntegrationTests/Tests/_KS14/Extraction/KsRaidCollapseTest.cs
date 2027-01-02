@@ -57,7 +57,7 @@ public sealed class KsRaidCollapseTest : GameTest
         EntityUid mobUid = default, mindUid = default;
         await Server.WaitPost(() =>
         {
-            Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(raidMapUid, out var insertion), Is.True);
+            Assert.That(Server.System<KsRaidMapQuerySystem>().TryPickInsertionTile(raidMapUid, out var insertion), Is.True);
             mobUid = SEntMan.SpawnEntity(_mob, insertion);
 
             var mindSystem = SEntMan.System<SharedMindSystem>();
@@ -156,7 +156,7 @@ public sealed class KsRaidCollapseTest : GameTest
             // The test map has no air: the body must outlast the raid.
             SEntMan.System<SharedGodmodeSystem>().EnableGodmode(ownBodyUid);
 
-            Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(raidMapUid, out var insertion), Is.True);
+            Assert.That(Server.System<KsRaidMapQuerySystem>().TryPickInsertionTile(raidMapUid, out var insertion), Is.True);
             visitedUid = SEntMan.SpawnEntity(_mob, insertion);
 
             var mindSystem = SEntMan.System<SharedMindSystem>();

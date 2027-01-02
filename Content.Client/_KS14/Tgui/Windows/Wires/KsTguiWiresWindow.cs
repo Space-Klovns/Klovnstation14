@@ -1,186 +1,151 @@
-using System.Numerics;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Wires;
-using Robust.Client.Animations;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.Animations;
 
 namespace Content.Client._KS14.Tgui.Windows.Wires;
 
 /// <summary>
-///     The wires window laid out after tgui's Wires.tsx: a notice with the board's name, a list of wires with Cut/Mend and
-///         Pulse buttons, and the statuses below. SS14 has no detaching, so there is no Attach button.
+///     The wire panel in a tgui window: the stock panel's wires (click a wire to cut or mend it, its contacts to pulse it)
+///         and its status lights, under tgui's title bar and in Sections.
 /// </summary>
-public sealed class KsTguiWiresWindow : FancyWindow
+public sealed partial class KsTguiWiresWindow : FancyWindow
 {
-    private const float BlinkFastSeconds = 0.2f;
-    private const float BlinkSlowSeconds = 0.8f;
+    [Dependency] private IResourceCache _resourceCache = default!;
 
-    private readonly BoxContainer _root;
-    private readonly KsTguiNoticeBox _notice;
-    private readonly KsTguiLabeledList _wireList;
+    // The stock panel's gap at each end of the row of wires.
+    private const float WireRowEndMargin = 20f;
+    // Room for a cut wire's halves to tilt without meeting the next wire.
+    private const int WireGap = 8;
+    private const int StatusColumns = 3;
+    private const int StatusGap = 6;
+
+    private readonly KsTguiSection _wireSection;
+    private readonly BoxContainer _wiresBox;
     private readonly KsTguiSection _statusSection;
-    private readonly BoxContainer _statusBox;
-    private readonly Label _serialLabel;
+    private readonly GridContainer _statusGrid;
+
+    // The wires shown, in order, and the seed that bent them: a state with the same wires only updates them, so a cut can
+    //     spring apart.
+    private readonly List<(int Id, WireColor Color, WireLetter Letter, KsTguiWireControl Control)> _wires = new();
+    private int _shownSeed;
 
     public event Action<int, WiresAction>? OnAction;
 
     public KsTguiWiresWindow()
     {
-        Title = Loc.GetString("ks-tgui-wires-title");
-        SetSize = new Vector2(350f, 330f); // Populate sets the height from the wire count
-        MinSize = new Vector2(350f, 150f);
+        IoCManager.InjectDependencies(this);
 
-        _root = new BoxContainer
+        Title = Loc.GetString("ks-tgui-wires-title");
+        Resizable = false;
+        MinWidth = 320f;
+
+        var root = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = KsTguiSection.Gap,
             Margin = new Thickness(6f),
         };
 
-        _notice = new KsTguiNoticeBox { HorizontalExpand = true };
-
-        var noticeRow = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = KsTguiSection.Gap };
-        noticeRow.AddChild(_notice);
-        noticeRow.AddChild(new KsTguiButton
+        // The title bar has the guidebook's "?", so the panel's own help is the bay's tooltip. A wire's tooltip wins over it.
+        _wireSection = new KsTguiSection
         {
-            Icon = KsTguiIcons.Question,
-            ToolTip = Loc.GetString("wires-menu-help-popup"),
-            VerticalAlignment = VAlignment.Stretch,
-        });
-        _root.AddChild(noticeRow);
-
-        var wireSection = new KsTguiSection { Fill = true, Scrollable = true, VerticalExpand = true };
-        _wireList = new KsTguiLabeledList { Candystripe = true };
-        wireSection.AddChild(_wireList);
-        _root.AddChild(wireSection);
+            ToolTip = Loc.GetString("ks-tgui-wires-help"),
+            MouseFilter = MouseFilterMode.Pass,
+        };
+        _wiresBox = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = WireGap,
+            HorizontalAlignment = HAlignment.Center,
+            Margin = new Thickness(WireRowEndMargin, 0f),
+        };
+        _wireSection.AddChild(_wiresBox);
+        root.AddChild(_wireSection);
 
         _statusSection = new KsTguiSection();
-        _statusBox = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        _statusSection.AddChild(_statusBox);
-        _serialLabel = new Label { Modulate = Color.Gray };
-        _statusSection.AddChild(_serialLabel);
-        _root.AddChild(_statusSection);
+        // Equal gaps both ways: GridContainer measures and arranges them crossed (see the ui skill).
+        _statusGrid = new GridContainer
+        {
+            Columns = StatusColumns,
+            HSeparationOverride = StatusGap,
+            VSeparationOverride = StatusGap,
+        };
+        _statusSection.AddChild(_statusGrid);
+        root.AddChild(_statusSection);
 
-        ContentsContainer.AddChild(_root);
+        ContentsContainer.AddChild(root);
     }
 
     public void Populate(WiresBoundUserInterfaceState state)
     {
-        _notice.Text = Loc.GetString("ks-tgui-wires-configuration", ("name", state.BoardName));
+        Title = state.BoardName;
+        _wireSection.Title = state.SerialNumber == null
+            ? null
+            : Loc.GetString("ks-tgui-wires-serial", ("serial", state.SerialNumber));
 
-        // tgui's window height, 150 + wires * 30, with room for the statuses. Without it the wire list takes the whole window and the statuses vanish.
-        var height = 150f + (float)state.WiresList.Length * 30f + (float)state.Statuses.Length * 16f + (state.SerialNumber != null ? 16f : 0f)
-            + Content.Client._KS14.BaronUI.KsBaronPortedWindowUIController.ExtraHeight(this); // Baron's taller header; 0 under tgui
-        if (!MathHelper.CloseTo(SetSize.Y, height))
-            SetSize = new Vector2(350f, height);
-
-        _wireList.RemoveAllChildren();
-        foreach (var wire in state.WiresList)
+        if (SameWires(state))
         {
-            var wireId = wire.Id;
-            var isCut = wire.IsCut;
-            var row = _wireList.AddItem(wire.Color.Name());
-            row.LabelColor = wire.Color.ColorValue();
-            row.Colon = false;
-
-            var letter = new Label
+            for (var i = 0; i < _wires.Count; i++)
             {
-                Text = $"({wire.Letter.Letter()})",
-                ToolTip = wire.Letter.Name(),
-                Modulate = Color.Gray,
-                MouseFilter = Control.MouseFilterMode.Stop,
-            };
-            row.AddChild(letter);
-
-            var buttons = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal };
-            var cutButton = new KsTguiButton
-            {
-                Text = Loc.GetString(isCut ? "ks-tgui-wires-mend" : "ks-tgui-wires-cut"),
-            };
-            cutButton.OnPressed += _ => OnAction?.Invoke(wireId, isCut ? WiresAction.Mend : WiresAction.Cut);
-            var pulseButton = new KsTguiButton { Text = Loc.GetString("ks-tgui-wires-pulse") };
-            pulseButton.OnPressed += _ => OnAction?.Invoke(wireId, WiresAction.Pulse);
-            buttons.AddChild(cutButton);
-            buttons.AddChild(pulseButton);
-            row.Buttons = buttons;
+                _wires[i].Control.SetCut(state.WiresList[i].IsCut);
+            }
+        }
+        else
+        {
+            BuildWires(state);
         }
 
-        _statusBox.RemoveAllChildren();
+        _statusGrid.RemoveAllChildren();
         foreach (var status in state.Statuses)
         {
             if (status.Value is StatusLightData lightData)
-                _statusBox.AddChild(CreateLight(lightData));
+                _statusGrid.AddChild(new KsTguiStatusLight(lightData, _resourceCache));
             else
-                _statusBox.AddChild(new Label { Text = status.ToString() });
+                _statusGrid.AddChild(new Label { Text = status.ToString() });
         }
 
-        _serialLabel.Text = state.SerialNumber == null
-            ? string.Empty
-            : Loc.GetString("ks-tgui-wires-serial", ("serial", state.SerialNumber));
-        _serialLabel.Visible = state.SerialNumber != null;
-        _statusSection.Visible = state.Statuses.Length > 0 || state.SerialNumber != null;
+        _statusSection.Visible = state.Statuses.Length > 0;
     }
 
-    private static Control CreateLight(StatusLightData data)
+    private bool SameWires(WiresBoundUserInterfaceState state)
     {
-        var icon = new KsTguiIcon
-        {
-            Glyph = KsTguiIcons.Circle,
-            IconColor = data.State == StatusLightState.Off ? data.Color.WithAlpha(0.25f) : data.Color,
-            VerticalAlignment = Control.VAlignment.Center,
-        };
+        var wires = state.WiresList;
+        if (state.WireSeed != _shownSeed || wires.Length != _wires.Count)
+            return false;
 
-        Animation? animation = null;
-        switch (data.State)
+        for (var i = 0; i < wires.Length; i++)
         {
-            case StatusLightState.BlinkingFast:
-                animation = CreateBlink(BlinkFastSeconds);
-                break;
-            case StatusLightState.BlinkingSlow:
-                animation = CreateBlink(BlinkSlowSeconds);
-                break;
+            var (id, color, letter, _) = _wires[i];
+            if ((id, color, letter) != (wires[i].Id, wires[i].Color, wires[i].Letter))
+                return false;
         }
 
-        if (animation != null)
+        return true;
+    }
+
+    private void BuildWires(WiresBoundUserInterfaceState state)
+    {
+        _wiresBox.RemoveAllChildren();
+        _wires.Clear();
+        _shownSeed = state.WireSeed;
+
+        // Seeded by the board, so each wire hangs the same way every time the panel is opened.
+        var random = new Random(state.WireSeed);
+        foreach (var wire in state.WiresList)
         {
-            icon.PlayAnimation(animation, "blink");
-            icon.AnimationCompleted += name =>
+            var control = new KsTguiWireControl(wire.Color, wire.Letter, wire.IsCut, KsTguiWireShape.FromRandom(random), _resourceCache)
             {
-                if (name == "blink")
-                    icon.PlayAnimation(animation, name);
+                VerticalAlignment = VAlignment.Bottom,
             };
+            _wiresBox.AddChild(control);
+            _wires.Add((wire.Id, wire.Color, wire.Letter, control));
+
+            var wireId = wire.Id;
+            control.WireClicked += () => OnAction?.Invoke(wireId, control.IsCut ? WiresAction.Mend : WiresAction.Cut);
+            control.ContactsClicked += () => OnAction?.Invoke(wireId, WiresAction.Pulse);
         }
-
-        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
-        row.AddChild(icon);
-        row.AddChild(new Label { Text = data.Text });
-        return row;
-    }
-
-    private static Animation CreateBlink(float seconds)
-    {
-        return new Animation
-        {
-            Length = TimeSpan.FromSeconds(seconds),
-            AnimationTracks =
-            {
-                new AnimationTrackControlProperty
-                {
-                    Property = nameof(Control.Modulate),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new AnimationTrackProperty.KeyFrame(Color.White, 0f),
-                        new AnimationTrackProperty.KeyFrame(Color.White, seconds * 0.45f),
-                        new AnimationTrackProperty.KeyFrame(Color.Transparent, 0.05f * seconds),
-                        new AnimationTrackProperty.KeyFrame(Color.Transparent, seconds * 0.45f),
-                        new AnimationTrackProperty.KeyFrame(Color.White, 0.05f * seconds),
-                    },
-                },
-            },
-        };
     }
 }

@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Shuttles.BUIStates;
@@ -39,7 +41,7 @@ public readonly record struct KsSensorDetection(
     Box2 LocalBounds,
     Vector2 LocalCenter,
     string? Name,
-    Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Intel,
+    Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Intel,
     bool Obscured = false,
     KsSensorType? TypeOverride = null,
     KsPositionQuality? QualityOverride = null,
@@ -99,7 +101,7 @@ public record struct KsSensorPointVisibleEvent(Entity<KsSensorComponent> Sensor,
 
 /// <summary>
 ///     Broadcast-raised by console state builders to fetch the contact snapshot for a
-///         grid. Answered by <see cref="KsSensorSystem"/>.
+///         grid. Answered by <see cref="KsContactPictureSystem"/>.
 ///     <see cref="Contacts"/> stays null when the grid has no pool (no sensor coverage);
 ///         <see cref="Regions"/> stays null when it has no drawable sensor coverage.
 /// </summary>

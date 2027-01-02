@@ -620,6 +620,7 @@ public sealed partial class ChatUIController : UIController
     public override void FrameUpdate(FrameEventArgs delta)
     {
         UpdateQueuedSpeechBubbles(delta);
+        KsRemoveFinishedSpeechBubbles(); // KS14: hidden ones never time out by themselves
     }
 
     private void UpdateQueuedSpeechBubbles(FrameEventArgs delta)
@@ -871,6 +872,9 @@ public sealed partial class ChatUIController : UIController
         // BS: UPSTREAM-BS-TRANSLATION-001, highlights must not split the hidden translation's source template.
         var ksWrappedTemplate = msg.WrappedMessage;
         KsApplyChatHighlights(msg);
+        // KS14: a visible line's too, kept only by what is translated and was changed, as the history is not capped
+        if (msg.MessageId != null && !string.Equals(msg.WrappedMessage, ksWrappedTemplate, StringComparison.Ordinal))
+            msg.KsWrappedTemplate = ksWrappedTemplate;
 
         // Log all incoming chat to repopulate when filter is un-toggled
         if (!msg.HideChat)
@@ -984,29 +988,16 @@ public sealed partial class ChatUIController : UIController
             if (stored.MessageId != messageId)
                 continue;
 
-            // KS14: DeepL translates the raw (uncensored) text, so censor the translation here on the
-            // client the same way the original line already was, otherwise a reader with the slur filter
-            // on would see slurs leak back in through translated lines.
-            if (_ksSlurFilterEnabled && _wordFilterSystem is { })
-                _wordFilterSystem.FilterAndReplaceString(ref translated, Shared._KS14.WordFilter.WordFilterCategory.Slur);
-
-            // Rebuild the wrapped line so client-side highlights/codewords survive: replace the escaped
-            // original span with the escaped translation, then prepend a hover marker.
-            var escapedOriginal = FormattedMessage.EscapeText(stored.Message);
-            var idx = stored.WrappedMessage.LastIndexOf(escapedOriginal, StringComparison.Ordinal);
-            if (idx < 0)
-                // A client highlight/codeword split the message span, so we can't cleanly swap it. Leave the
-                // line untranslated (and unmarked) rather than show a misleading marker over original text.
+            // Swap the body in the line as it was before the highlights, which may have split it, put them back, then
+            // prepend a hover marker.
+            var original = stored.Message;
+            if (!KsTrySwapBody(stored, stored.KsWrappedTemplate ?? stored.WrappedMessage, translated))
+                // Leave the line untranslated (and unmarked) rather than show a misleading marker over original text.
                 return true;
 
-            _translationOriginals[messageId] = stored.Message;
-            var rebuilt = stored.WrappedMessage[..idx]
-                + FormattedMessage.EscapeText(translated)
-                + stored.WrappedMessage[(idx + escapedOriginal.Length)..];
-            rebuilt = $"[{KsTranslatedMarkerTag.TagName} {KsTranslatedMarkerTag.IdParam}={messageId}]{rebuilt}";
-
-            stored.Message = translated;
-            stored.WrappedMessage = rebuilt;
+            _translationOriginals[messageId] = original;
+            stored.KsWrappedTemplate = null;
+            stored.WrappedMessage = $"[{KsTranslatedMarkerTag.TagName} {KsTranslatedMarkerTag.IdParam}={messageId}]{stored.WrappedMessage}";
             UpdateTranslatedSpeechBubbles(stored); // KS14: refresh already visible bubbles; queued bubbles share this message.
             // KS14: re-render only this one line, not the whole history. A full Repopulate() here is
             // O(History) markup-parse + relayout per swap, and History is uncapped over a round.

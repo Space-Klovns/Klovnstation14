@@ -148,11 +148,22 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Pardons a ban. The server checks the Ban flag, pardons, and answers with the page asked for here, read after it.
+    ///     Pardons a ban. The server checks the Ban flag, pardons, and answers with what became of it.
     /// </summary>
-    public void RequestPardon(int banId, KsAdminBanQueryParams refresh)
+    public void RequestPardon(int banId)
     {
-        RaiseNetworkEvent(new KsAdminMenuPardonEvent(banId, ++_bansRequestId, refresh));
+        RaiseNetworkEvent(new KsAdminMenuPardonEvent(banId));
+    }
+
+    /// <summary>
+    ///     Raised when a pardon is over, whatever became of it. The database has it by now, so a page asked for now shows it.
+    /// </summary>
+    public event Action<KsAdminMenuPardonResultEvent>? PardonAnswered;
+
+    [SubscribeNetworkEvent]
+    private void OnPardonResult(KsAdminMenuPardonResultEvent message)
+    {
+        PardonAnswered?.Invoke(message);
     }
 
     [SubscribeNetworkEvent]

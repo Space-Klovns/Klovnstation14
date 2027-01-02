@@ -213,14 +213,18 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
 
     /// <summary>
     ///     Someone who isn't a contractor (a ghost, an admin, a mob nobody owns) is turned away at the hatch rather than
-    ///         given a window that can't sell; a contractor beside them gets it.
+    ///         given a window that can't sell; a contractor beside them gets it. A sell message sent past that check (a
+    ///         window left open, a forged client) sells nothing on either side.
     /// </summary>
     [Test]
-    public async Task NonContractorCannotOpen()
+    public async Task NonContractorCannotOpenOrSell()
     {
         await SetUpWorld();
+        EntityUid lootUid = default;
         await Server.WaitAssertion(() =>
         {
+            lootUid = SpawnLoot();
+            StartRaid();
             Assert.That(SEntMan.HasComponent<KsRaidBodyComponent>(A2), Is.False, "precondition: the second human isn't a contractor");
             var interactionSystem = SEntMan.System<SharedInteractionSystem>();
             interactionSystem.InteractHand(A2, HatchUid);
@@ -233,27 +237,11 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
             var uiSystem = SEntMan.System<SharedUserInterfaceSystem>();
             Assert.That(uiSystem.IsUiOpen(HatchUid, KsRaidSellPointUiKey.Key, A1), "precondition: a contractor opens the window");
             Assert.That(uiSystem.IsUiOpen(HatchUid, KsRaidSellPointUiKey.Key, A2), Is.False, "the hatch opened for someone who isn't a contractor");
-        });
-    }
-
-    /// <summary>
-    ///     A sell message from someone who isn't a contractor, past the open check (a window left open, a forged
-    ///         client), sells nothing on either side.
-    /// </summary>
-    [Test]
-    public async Task NonContractorSellMessageSellsNothing()
-    {
-        await SetUpWorld();
-        EntityUid lootUid = default;
-        await Server.WaitAssertion(() =>
-        {
-            lootUid = SpawnLoot();
-            StartRaid();
-            Assert.That(SEntMan.HasComponent<KsRaidBodyComponent>(A2), Is.False, "precondition: the second human isn't a contractor");
+            Assert.That(ScripFor(lootUid), Is.GreaterThan(0), "precondition: the loot is worth scrip");
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(A2, lootUid), "precondition: held");
         });
-        var bui = await OpenSellUi(A2);
 
+        var bui = await OpenSellUi(A2);
         await ClientSell(bui, lootUid);
         await Client.WaitRunTicks(KsRaidTestHelpers.ClientOnlyTicks);
         await Client.WaitAssertion(() =>
@@ -263,6 +251,15 @@ public sealed class KsRaidSellHatchTest : KsRaidSellHatchFixture
         {
             Assert.That(SEntMan.Deleted(lootUid), Is.False, "the server sold for a non-contractor");
             Assert.That(GetScrip(), Is.EqualTo(StartingScrip), "the contractor was paid for another's sale");
+
+            SEntMan.System<KsRaidOwnershipSystem>().SetOwner(A2, new Robust.Shared.Network.NetUserId(Guid.NewGuid()));
         });
+        await Pair.RunTicksSync(5);
+
+        // The control: the same message does arrive, and sells once its sender is a contractor.
+        await ClientSell(bui, lootUid);
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.Deleted(lootUid), "control: the same message from a contractor should sell"));
     }
 }

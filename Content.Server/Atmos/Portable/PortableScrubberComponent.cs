@@ -40,7 +40,7 @@ namespace Content.Server.Atmos.Portable
 
         // KS14 start: Fluidmos
         /// <summary>
-        ///     Whether scrubbing also draws in the smoke on the scrubber's tile, as droplets.
+        ///     Whether scrubbing also takes the reagent vapor out of the air, and draws in the smoke on the scrubber's tile, as droplets.
         /// </summary>
         [DataField]
         public bool KsScrubAerosols = true;

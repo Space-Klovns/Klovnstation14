@@ -41,6 +41,12 @@ public sealed partial class KsTtsPreviewManager
     /// </summary>
     private readonly Dictionary<ProtoId<TtsVoicePrototype>, string> _bakedBackends = new();
 
+    /// <summary>
+    ///     Voices the endpoint failed to say, the latest failure last. They are tried after the others, latest last, so
+    ///         one voice an endpoint can't say doesn't hold back the rest.
+    /// </summary>
+    private readonly List<ProtoId<TtsVoicePrototype>> _failedVoices = new();
+
     private ISawmill _sawmill = default!;
     private bool _baking;
     private TimeSpan _nextAttempt;
@@ -106,6 +112,7 @@ public sealed partial class KsTtsPreviewManager
     {
         if (!_mayBeMissing ||
             _baking ||
+            _gameTiming.RealTime < _nextAttempt ||
             !_entitySystemManager.TryGetEntitySystem<TtsSystem>(out var ttsSystem) ||
             !ttsSystem.Enabled)
             return;
@@ -118,9 +125,6 @@ public sealed partial class KsTtsPreviewManager
             SendToAll(new KsTtsPreviewMessage { Status = Status });
             return;
         }
-
-        if (_gameTiming.RealTime < _nextAttempt)
-            return;
 
         _ = Bake(ttsSystem);
     }
@@ -146,7 +150,7 @@ public sealed partial class KsTtsPreviewManager
 
         try
         {
-            foreach (var voice in MissingVoices().ToList())
+            foreach (var voice in MissingVoices().OrderBy(voice => _failedVoices.IndexOf(voice.ID)).ToList())
             {
                 if (!ttsSystem.Enabled)
                     break;
@@ -155,8 +159,12 @@ public sealed partial class KsTtsPreviewManager
                 {
                     // Stop at the first failure: a down endpoint would otherwise log a warning for every voice.
                     failed = true;
+                    _failedVoices.Remove(voice.ID);
+                    _failedVoices.Add(voice.ID);
                     break;
                 }
+
+                _failedVoices.Remove(voice.ID);
 
                 // A reload during the request may have removed or repointed this voice: don't file it under a
                 //      prototype it no longer describes.

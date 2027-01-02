@@ -4,6 +4,8 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Behaviors;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
@@ -28,6 +30,7 @@ public sealed class KsSensorLosTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Sensor = "KsLosTestVisualSensor";
+    private const string Jammer = "KsLosTestJammer";
     private const string Occluder = "KsLosTestOccluder";
     private const string ConsoleProto = "KsLosTestShuttleConsole";
 
@@ -42,6 +45,14 @@ public sealed class KsSensorLosTest : GameTest
     providesName: true
     requireExternalMount: false
   - type: KsVisualSearch
+
+- type: entity
+  id: KsLosTestJammer
+  name: test jammer
+  components:
+  - type: KsJammer
+    enabled: true
+    requireExternalMount: false
 
 - type: entity
   id: KsLosTestOccluder
@@ -367,6 +378,97 @@ public sealed class KsSensorLosTest : GameTest
     }
 
     /// <summary>
+    ///     A hull so long that its corners, middle and centre are all out of range is seen from alongside it, but
+    ///         not from further off than the sensor reaches.
+    /// </summary>
+    [Test]
+    [TestCase(5f, true)]
+    [TestCase(210f, false)]
+    public async Task TestALongHullIsSeenFromAlongside(float distance, bool expected)
+    {
+        const int length = 900;
+
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+
+        var map = await Pair.CreateTestMap();
+        var hullUid = EntityUid.Invalid;
+        var sensorGridUid = EntityUid.Invalid;
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+
+            var hullEntity = mapSystem.CreateGridEntity(map.MapId);
+            var tiles = new List<(Vector2i, Tile)>();
+            for (var x = 0; x < length; x++)
+                tiles.Add((new Vector2i(x, 0), new Tile(1)));
+            mapSystem.SetTiles(hullEntity.Owner, hullEntity.Comp, tiles);
+            hullUid = hullEntity.Owner;
+
+            // A quarter of the way along, as far from every sample as it gets.
+            sensorGridUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            xformSystem.SetLocalPosition(sensorGridUid, new Vector2(length / 4f, distance));
+            entManager.SpawnEntity(Sensor, new EntityCoordinates(sensorGridUid, new Vector2(0.5f, 0.5f)));
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitAssertion(() =>
+        {
+            var seen = entManager.TryGetComponent<KsSensorContactPoolComponent>(sensorGridUid, out var pool)
+                && pool.Contacts.ContainsKey(hullUid);
+            Assert.That(seen, Is.EqualTo(expected), "a long hull is seen if any of it is in range");
+        });
+    }
+
+    /// <summary>
+    ///     A picture asked for between two sensor ticks shows the coverage where the ship is now, not where it
+    ///         was when the last picture was built.
+    /// </summary>
+    [Test]
+    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks([Values(Sensor, Jammer)] string mounted)
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+
+        var map = await Pair.CreateTestMap();
+        var gridUid = EntityUid.Invalid;
+        var mount = new Vector2(0.5f, 0.5f);
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+            gridUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            entManager.SpawnEntity(mounted, new EntityCoordinates(gridUid, mount));
+        });
+
+        await Pair.RunTicksSync(60);
+
+        // Several rounds, as a sensor tick may fall within one of them and hide the fault.
+        for (var i = 1; i <= 4; i++)
+        {
+            await server.WaitAssertion(() => Assert.That((GetApex() - mount).Length(), Is.LessThan(0.01f)));
+            await server.WaitPost(() => xformSystem.SetLocalPosition(gridUid, new Vector2(8f * i, 0f)));
+            await Pair.RunTicksSync(1);
+            await server.WaitAssertion(() => Assert.That((GetApex() - mount).Length(), Is.LessThan(0.01f),
+                "the coverage was drawn where the ship used to be"));
+            await Pair.RunTicksSync(1);
+        }
+
+        Vector2 GetApex()
+        {
+            var ev = new KsCollectNavContactsEvent(gridUid);
+            entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            return ev.Regions!.Single().Points[0];
+        }
+    }
+
+    /// <summary>
     ///     A watched hull turning must force a console push even in an otherwise dead
     ///         sector, and the pushed fan must be unchanged: its boundary offsets ride
     ///         world-fixed ray angles, so yawing the mount grid reorients nothing.
@@ -409,16 +511,13 @@ public sealed class KsSensorLosTest : GameTest
 
         await Pair.RunTicksSync(120);
 
-        var stateBefore = default(ShuttleBoundUserInterfaceState);
+        var stateBefore = await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, console);
         var pointsBefore = default(List<Vector2>);
 
         await server.WaitAssertion(() =>
         {
             var sensorNet = entManager.GetNetEntity(sensor);
-            Assert.That(uiSystem.TryGetUiState(console, ShuttleConsoleUiKey.Key, out stateBefore),
-                "console has no replicated BUI state");
-
-            var region = stateBefore!.NavState.KsSensorNav?.Regions?.FirstOrDefault(r => r.Sensor == sensorNet);
+            var region = stateBefore.NavState.KsSensorNav?.Regions?.FirstOrDefault(r => r.Sensor == sensorNet);
             Assert.That(region, Is.Not.Null, "the sensor's coverage region was not delivered");
             pointsBefore = new List<Vector2>(region!.Points);
         });

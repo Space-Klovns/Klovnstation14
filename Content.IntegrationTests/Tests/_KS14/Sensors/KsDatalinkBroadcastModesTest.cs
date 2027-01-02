@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Contacts;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;

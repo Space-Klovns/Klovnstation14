@@ -1,25 +1,20 @@
 using Content.Server._KS14.TileEffects;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
-using Content.Shared._KS14.Atmos.ChemicalFire;
 using Content.Shared._KS14.Atmos.FoamBlanket;
-using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Temperature;
 using Content.Shared.Atmos;
-using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Fluids.Components;
-using Content.Shared.Popups;
 using Content.Shared.Temperature.HeatContainer;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Atmos.FoamBlanket;
 
 /// <summary>
-///     Drains and boils foam blankets off. Laying and smothering is in the shared system; this supplies the atmos and
-///         flammable state only the server has, and runs the fight between foam and a chemfire that resists it.
+///     Drains foam blankets and boils them off, trading heat with the puddles under them, the air over them and the fires
+///         by them. Laying them is in the shared system.
 /// </summary>
 public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
 {
@@ -29,46 +24,11 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
     [Dependency] private KsTileEffectAtmosSystem _tileEffectAtmosSystem = default!;
     [Dependency] private PuddleSystem _puddleSystem = default!;
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedChemicalFireSystem _chemicalFireSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
-
-    [Dependency] private EntityQuery<KsFoamContestComponent> _contestQuery = default!;
-
-    /// <summary>
-    ///     How often a chemfire burning on under foam may play its <see cref="ChemicalFireComponent.FoamResistSound"/>:
-    ///         about the length of the default sound, so that it roars on without piling up.
-    /// </summary>
-    private static readonly TimeSpan ResistSoundInterval = TimeSpan.FromSeconds(2);
-
-    /// <summary>
-    ///     How often foam landing on a chemfire it does not put out at once may say so.
-    /// </summary>
-    private static readonly TimeSpan PopupInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>
     ///     The area, in m², of a tile's floor, which a blanket covers and radiates from.
     /// </summary>
     private const float TileArea = 1f;
-
-    protected override bool IsBurning(Entity<FlammableComponent> flammable)
-        => flammable.Comp.OnFire && flammable.Comp.CanExtinguish;
-
-    /// <remarks>
-    ///     Only while the air is cooler than the foam's boiling point (<see cref="HoldsBackGasFire"/>). A gas fire whose
-    ///         air is hotter burns in the air itself, which foam on the floor does nothing about: putting its flame out
-    ///         would only hide it until the air lit it again.
-    /// </remarks>
-    protected override bool SmotherTileAtmos(Entity<KsFoamBlanketComponent> blanket, EntityUid gridUid, Vector2i tile)
-    {
-        // Not IsHotspotActive: chemfires answer that for their tiles too, which would sizzle over one the foam cannot
-        //     touch. The chemfires on the tile are the shared system's to deal with.
-        if (!_atmosphereSystem.HasGasHotspot(gridUid, tile) || !HoldsBackGasFire(blanket.Comp, _tileEffectAtmosSystem.GetTileAir(gridUid, tile)))
-            return false;
-
-        _atmosphereSystem.HotspotExtinguish(gridUid, tile);
-        return true;
-    }
 
     /// <summary>
     ///     Whether the blanket keeps gas from catching fire, and what is in it from burning: only while the air over it
@@ -80,7 +40,7 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
     ///         not a fire that has heated the air it burns in. Venting or carbon dioxide is for that.
     ///     A tile with no air has nothing to burn, so it does not matter, and vacuum counts as cold.
     /// </remarks>
-    private static bool HoldsBackGasFire(KsFoamBlanketComponent component, GasMixture? air)
+    public static bool HoldsBackGasFire(KsFoamBlanketComponent component, GasMixture? air)
         => air == null || air.Temperature < component.BoilingPoint;
 
     /// <summary>
@@ -88,14 +48,6 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
     /// </summary>
     public bool SmothersIgnition(EntityUid gridUid, Vector2i tile, GasMixture? air)
         => TryGetBlanket(gridUid, tile, out var blanket) && HoldsBackGasFire(blanket.Comp, air);
-
-    protected override bool ProtectsOccupants(Entity<KsFoamBlanketComponent> blanket)
-    {
-        if (blanket.Comp.LocalGridUid is not { } gridUid)
-            return true;
-
-        return HoldsBackGasFire(blanket.Comp, _tileEffectAtmosSystem.GetTileAir(gridUid, blanket.Comp.LocalTile));
-    }
 
     public override void Update(float frameTime)
     {
@@ -251,11 +203,13 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
                 component.BoilingPoint, component.PuddleConductance, seconds);
 
             boiled = MathF.Min(MathF.Min(component.PuddleBoilRate * seconds, component.Foam), boilingHeat / component.LatentHeat);
-            if (boiled <= 0f || !AddBoiledGas(blanket, gridUid, tile, boiled))
-                boiled = 0f;
         }
 
+        // Before any boils off: this is the heat that all of the foam takes, and less foam would be left hotter by it.
         HeatContainerHelpers.AddHeat(ref component.Heat, toFoam);
+
+        if (boiled <= 0f || !AddBoiledGas(blanket, gridUid, tile, boiled))
+            boiled = 0f;
 
         var fromPuddle = toFoam + boiled * component.LatentHeat;
         if (fromPuddle != 0f)
@@ -356,39 +310,6 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
         component.RadiatingTiles.Clear();
     }
 
-    /// <returns>False on a sealed tile, in which case nothing changed.</returns>
-    private bool AddBoiledGas(Entity<KsFoamBlanketComponent> blanket, EntityUid gridUid, Vector2i tile, float boiled)
-    {
-        var component = blanket.Comp;
-        if (!_tileEffectAtmosSystem.TryAddBoiledGas(gridUid, tile, component.BoiledGas, boiled, boiled * component.SpecificHeat * component.BoilingPoint))
-            return false;
-
-        SetFoam(blanket, component.Foam - boiled);
-        return true;
-    }
-
-    #region Fighting a chemfire
-
-    /// <summary>
-    ///     Foam has landed on a chemfire it does not put out at once: says so, at most every
-    ///         <see cref="PopupInterval"/>. One that fights the foam starts losing to it on its next heat tick, through
-    ///         <see cref="ContestFire"/>, and roars from there; one the foam cannot touch roars now.
-    /// </summary>
-    protected override void OnFoamReachedResistingFire(Entity<ChemicalFireComponent> fire)
-    {
-        var contestComponent = EnsureComp<KsFoamContestComponent>(fire.Owner);
-        var curTime = _gameTiming.CurTime;
-
-        if (!fire.Comp.FoamSmotherable)
-            TryPlayResistSound(fire, contestComponent, curTime);
-
-        if (curTime < contestComponent.NextPopupTime)
-            return;
-
-        contestComponent.NextPopupTime = curTime + PopupInterval;
-        PopupAboutFire(fire, fire.Comp.FoamSmotherable ? "chemical-fire-foam-resisting" : "chemical-fire-foam-immune");
-    }
-
     /// <summary>
     ///     Spends heat from a chemfire boiling away the foam blanket over it, if there is one: how a hot fire fights
     ///         the foam smothering it.
@@ -420,73 +341,14 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
         return boiled * energyPerUnit;
     }
 
-    /// <summary>
-    ///     A heat tick of a chemfire that fights foam: a blanket over it adds its foam over the fire's
-    ///         <see cref="ChemicalFireComponent.FoamSmotherResistance"/> to the progress, and puts it out once that
-    ///         reaches 1; without one, the fire recovers. The fire roars for as long as it is under foam.
-    /// </summary>
-    /// <remarks>
-    ///     Called from <c>ChemicalFireSystem.OnHeatTile</c> rather than subscribed: only one system may take a
-    ///         chemfire's heat tick, and the heat the fire spends on the foam comes out of the same budget.
-    /// </remarks>
-    /// <returns>Whether the foam put the fire out.</returns>
-    public bool ContestFire(Entity<ChemicalFireComponent> fire, EntityUid gridUid, Vector2i tile, float seconds)
+    /// <returns>False on a sealed tile, in which case nothing changed.</returns>
+    private bool AddBoiledGas(Entity<KsFoamBlanketComponent> blanket, EntityUid gridUid, Vector2i tile, float boiled)
     {
-        if (!fire.Comp.FoamSmotherable || fire.Comp.FoamSmotherResistance <= 0f)
+        var component = blanket.Comp;
+        if (!_tileEffectAtmosSystem.TryAddBoiledGas(gridUid, tile, component.BoiledGas, boiled, boiled * component.SpecificHeat * component.BoilingPoint))
             return false;
 
-        if (TryGetBlanket(gridUid, tile, out var blanket))
-        {
-            var contestComponent = EnsureComp<KsFoamContestComponent>(fire.Owner);
-            contestComponent.Progress += blanket.Comp.Foam * seconds / fire.Comp.FoamSmotherResistance;
-
-            if (contestComponent.Progress >= 1f)
-            {
-                PopupAboutFire(fire, "chemical-fire-foam-smothered");
-                _audioSystem.PlayPvs(blanket.Comp.SmotherSound, Transform(fire.Owner).Coordinates);
-                _chemicalFireSystem.ExtinguishChemicalFire(fire);
-                return true;
-            }
-
-            TryPlayResistSound(fire, contestComponent, _gameTiming.CurTime);
-            _chemicalFireSystem.SetSmotherProgress(fire, contestComponent.Progress);
-            return false;
-        }
-
-        if (!_contestQuery.TryComp(fire.Owner, out var recoveringComponent) || recoveringComponent.Progress <= 0f)
-            return false;
-
-        recoveringComponent.Progress = MathF.Max(recoveringComponent.Progress - fire.Comp.SmotherRecoveryRate * seconds, 0f);
-        _chemicalFireSystem.SetSmotherProgress(fire, recoveringComponent.Progress);
-        return false;
+        SetFoam(blanket, component.Foam - boiled);
+        return true;
     }
-
-    /// <summary>
-    ///     Plays the fire's <see cref="ChemicalFireComponent.FoamResistSound"/>, at most every
-    ///         <see cref="ResistSoundInterval"/>: an extinguisher lands foam several times a second.
-    /// </summary>
-    private void TryPlayResistSound(Entity<ChemicalFireComponent> fire, KsFoamContestComponent contestComponent, TimeSpan curTime)
-    {
-        if (curTime < contestComponent.NextResistSoundTime)
-            return;
-
-        contestComponent.NextResistSoundTime = curTime + ResistSoundInterval;
-        _audioSystem.PlayPvs(fire.Comp.FoamResistSound, Transform(fire.Owner).Coordinates);
-    }
-
-    /// <summary>
-    ///     A popup over the fire, naming it, for everyone who can see it.
-    /// </summary>
-    private void PopupAboutFire(Entity<ChemicalFireComponent> fire, string messageId)
-    {
-        if (Prototype(fire.Owner) is not { } prototype)
-            return;
-
-        _popupSystem.PopupCoordinates(
-            KsPopupMessage.Create(messageId, ("fire", new KsPopupPrototypeName(prototype.ID))),
-            Transform(fire.Owner).Coordinates,
-            PopupType.SmallCaution);
-    }
-
-    #endregion
 }

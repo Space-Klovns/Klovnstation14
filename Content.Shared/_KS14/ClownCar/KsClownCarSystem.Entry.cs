@@ -127,14 +127,15 @@ public sealed partial class KsClownCarSystem
     private void CompleteEnter(Entity<KsClownCarComponent> car, EntityUid entrant)
     {
         if (InsertOccupant(car, entrant, canDrive: true))
-            PlayEnterFeedback(car, entrant, firstTimeOnly: false);
+            PlayEnterFeedback(car, entrant, entrant, firstTimeOnly: false);
     }
 
     /// <summary>
     ///     Puts <paramref name="mob"/> inside <paramref name="car"/> without a do-after: a fireman-carried mob used on
     ///         it, or an already-down mob it was driven over.
     /// </summary>
-    public void ForceInsert(Entity<KsClownCarComponent> car, EntityUid mob)
+    /// <param name="user">Whose action it is, if not the mob's own: their client predicts the sound.</param>
+    public void ForceInsert(Entity<KsClownCarComponent> car, EntityUid mob, EntityUid? user = null)
     {
         if (TerminatingOrDeleted(mob) || !CanInsert(car, mob))
             return;
@@ -143,15 +144,15 @@ public sealed partial class KsClownCarSystem
             return;
 
         RemComp<KsCrewVehicleUnderHullComponent>(mob);
-        PlayEnterFeedback(car, mob, firstTimeOnly: true);
+        PlayEnterFeedback(car, mob, user ?? mob, firstTimeOnly: true);
     }
 
-    private void PlayEnterFeedback(Entity<KsClownCarComponent> car, EntityUid entrant, bool firstTimeOnly)
+    private void PlayEnterFeedback(Entity<KsClownCarComponent> car, EntityUid entrant, EntityUid user, bool firstTimeOnly)
     {
         if (firstTimeOnly && !_gameTiming.IsFirstTimePredicted)
             return;
 
-        _audioSystem.PlayPredicted(car.Comp.EnterSound, car.Owner, entrant);
+        _audioSystem.PlayPredicted(car.Comp.EnterSound, car.Owner, user);
         if (_gameTiming.IsFirstTimePredicted)
             _popupSystem.PopupEntity(KsPopupMessage.Create(EnterPopup), car.Owner, entrant);
     }
@@ -163,7 +164,7 @@ public sealed partial class KsClownCarSystem
             return;
 
         _firemanCarrySystem.StopCarrying(args.Carried);
-        ForceInsert(car, args.Carried);
+        ForceInsert(car, args.Carried, user: args.User);
         args.Handled = true;
     }
 

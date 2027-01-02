@@ -1,5 +1,4 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Client._KS14.Minigames;
@@ -11,6 +10,7 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames;
 
@@ -22,18 +22,6 @@ namespace Content.IntegrationTests.Tests._KS14.Minigames;
 [TestOf(typeof(KsMinigamePlayersSection))]
 public sealed class KsMinigameLobbyUpdateTest : KsMinigameTestBase
 {
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
-    }
-
     /// <summary>The viewer hosting a lobby with one dummy in it, and the viewer's minigames window open on it.</summary>
     private async Task<(KsMinigamesWindow Window, ICommonSession Other)> HostWithOther()
     {

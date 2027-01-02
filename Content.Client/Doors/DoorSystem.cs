@@ -12,6 +12,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
     [Dependency] private AnimationPlayerSystem _animationSystem = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private Content.Client._KS14.Doors.KsDoorEffectsSystem _ksDoorEffectsSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -157,7 +158,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                 {
                     _animationSystem.Stop(entity, null, DoorComponent.OpenKey);
-                    _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.CloseKey);
+                    _animationSystem.Play(entity, (Animation)entity.Comp.ClosingAnimation/* KS14: was OpeningAnimation, showing a closing door as opening */, DoorComponent.CloseKey);
                 }
 
                 foreach (var (layer, layerState) in entity.Comp.ClosedSpriteStates)
@@ -174,6 +175,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                     return;
 
+                _animationSystem.Stop(entity, null, DoorComponent.CloseKey); // KS14: a door turning round halfway played both at once
                 _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.OpenKey);
 
                 return;
@@ -184,6 +186,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.CloseKey))
                     return;
 
+                _animationSystem.Stop(entity, null, DoorComponent.OpenKey); // KS14: a door turning round halfway played both at once
                 _animationSystem.Play(entity, (Animation)entity.Comp.ClosingAnimation, DoorComponent.CloseKey);
 
                 return;
@@ -215,5 +218,6 @@ public sealed partial class DoorSystem : SharedDoorSystem
             return;
 
         _sprite.SetBaseRsi(sprite.AsNullable(), targetSprite.BaseRSI);
+        _ksDoorEffectsSystem.Refresh(sprite.AsNullable()); // KS14: overlays follow the new style
     }
 }

@@ -34,13 +34,14 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 /// (<see cref="PathfindingSystem.GetTacticalCandidates"/>) and scored with the same utility-curve machinery
 /// used for markers, plus a reservation-table penalty so concurrent NPCs don't converge on the same spot.
 /// </summary>
-public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditionalShutdown
+public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditionalShutdown, IKsContestedOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private NPCUtilitySystem _npcUtilitySystem = default!;
     [Dependency] private NpcGridSystem _npcGridSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
@@ -50,6 +51,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
+    [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcTacticalPositionDebugSystem _npcTacticalPositionDebugSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -303,7 +305,8 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [DataField] public bool DeferWhenOverBudget;
 
     /// <summary>
-    /// Blackboard float key read at claim time to size the claim's TTL (e.g. CampingTime/AdvanceTime).
+    /// Blackboard float key read at claim time to size the claim's TTL (e.g. CampingTime/AdvanceTime). The claim holds for as
+    /// long as the plan does whatever this is: it only bounds one whose plan never gets to end.
     /// </summary>
     [DataField] public string ClaimDurationKey = "CampingTime";
 
@@ -357,6 +360,12 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         public MapCoordinates? LosReference;
 
         /// <summary>
+        ///     What <see cref="LosReferenceCoordinatesKey"/> is on: the hostile, for its own coordinates, which can be solid
+        ///         itself, a turret say, and is not in the way of a shot at itself.
+        /// </summary>
+        public EntityUid LosReferenceUid;
+
+        /// <summary>
         ///     The owner's vision radius, which distance is scored against.
         /// </summary>
         public float VisionRadius;
@@ -396,7 +405,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         ///         shooting it.
         /// </summary>
         public float Crossfire;
-        public Vector2 CrossfireTargetPosition;
+        public MapCoordinates CrossfireTargetCoordinates;
         public readonly List<Vector2> CrossfireDirections = new();
         public readonly HashSet<EntityUid> CrossfireSquadmates = new();
     }

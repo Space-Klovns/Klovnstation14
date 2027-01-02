@@ -1,10 +1,12 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server.NPC;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared.DoAfter;
@@ -32,6 +34,9 @@ public sealed class KsNpcDoorFirelockTest : GameTest
 
     private const string Firelock = "KsDoorFirelockTestFirelock";
     private const string Walker = "KsDoorFirelockTestMobWalker";
+    private const string FirelockPrier = "KsDoorFirelockTestMobFirelockPrier";
+    private const string CounterWindoor = "Windoor";
+    private const string CounterTable = "TableReinforced";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -48,12 +53,20 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     templateId: human
   - type: ContainerContainer
   - type: DoAfter
+  - type: Climbing
   - type: InputMover
   - type: MobMover
   - type: MovementSpeedModifier
   - type: NpcDoorUser
     breachWhenBlocked: true
     maxDetourExtraDistance: 0
+
+- type: entity
+  parent: KsDoorFirelockTestMobWalker
+  id: KsDoorFirelockTestMobFirelockPrier
+  components:
+  - type: NpcDoorUser
+    priesLockedFirelocks: true
 ";
 
     private sealed class Scene
@@ -70,9 +83,19 @@ public sealed class KsNpcDoorFirelockTest : GameTest
 
     /// <summary>
     ///     A wall across the whole grid at x = 2 with an airlock and a firelock on its one gap, a walker holding a pistol
-    ///         with jaws of life on its belt, and the navmesh settled.
+    ///         with jaws of life on its belt, and the navmesh settled. The airlock can be another door, set across the way
+    ///         through (<paramref name="airlockRotation"/>), and there can be a table on the tile too, put there before the
+    ///         doors or after them.
     /// </summary>
-    private async Task<Scene> SetUp(bool lockedFirelock, bool airlockFirst, string airlock = TestAirlock)
+    private async Task<Scene> SetUp(
+        bool lockedFirelock,
+        bool airlockFirst,
+        string airlock = TestAirlock,
+        Angle airlockRotation = default,
+        string? table = null,
+        bool tableFirst = true,
+        bool firelockPowered = true,
+        string walker = FirelockPrier)
     {
         var server = Pair.Server;
         var scene = new Scene { EntManager = server.ResolveDependency<IEntityManager>() };
@@ -91,13 +114,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
                     SpawnAt(entManager, TestWall, scene.GridUid, 2, y);
             }
 
-            if (airlockFirst)
-                scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
-
-            scene.FirelockUid = SpawnPoweredDoorAt(entManager, Firelock, scene.GridUid, 2, 0);
-
-            if (!airlockFirst)
-                scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
+            SpawnDoors(scene, airlockFirst, airlock, airlockRotation, table, tableFirst, firelockPowered);
 
             // Firelocks start open: shut it, as one that has come down on an alarm is.
             var doorSystem = entManager.System<SharedDoorSystem>();
@@ -109,19 +126,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
             //      would put the staged value right: without its airtight body, it leaves the firelock alone.
             entManager.RemoveComponent<Content.Server.Atmos.Components.AirtightComponent>(scene.FirelockUid);
 
-            scene.WalkerUid = SpawnAt(entManager, Walker, scene.GridUid, 0, 0);
-
-            var handsSystem = entManager.System<SharedHandsSystem>();
-            handsSystem.AddHand(scene.WalkerUid, "right", HandLocation.Right);
-            handsSystem.AddHand(scene.WalkerUid, "left", HandLocation.Left);
-            var coordinates = entManager.GetComponent<TransformComponent>(scene.WalkerUid).Coordinates;
-            scene.GunUid = entManager.SpawnEntity(TestPistol, coordinates);
-            Assert.That(handsSystem.TryPickup(scene.WalkerUid, scene.GunUid, "right"));
-            scene.BeltUid = entManager.SpawnEntity(TestBelt, coordinates);
-            Assert.That(entManager.System<Content.Shared.Inventory.InventorySystem>().TryEquip(scene.WalkerUid, scene.BeltUid, "belt", silent: true, force: true), "the belt should be worn");
-            scene.JawsUid = entManager.SpawnEntity(TestJawsOfLife, coordinates);
-            Assert.That(entManager.System<SharedStorageSystem>().Insert(scene.BeltUid, scene.JawsUid, out _, playSound: false));
-            handsSystem.TrySetActiveHand(scene.WalkerUid, "right");
+            SpawnWalker(scene, walker);
         });
 
         await Pair.RunTicksSync(120);
@@ -130,7 +135,61 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         return scene;
     }
 
-    private async Task SendWalker(Scene scene)
+    /// <summary>
+    ///     The airlock and the firelock on the gap, in the order asked for, with the table on the tile if any.
+    /// </summary>
+    private static void SpawnDoors(Scene scene,
+        bool airlockFirst,
+        string airlock,
+        Angle airlockRotation,
+        string? table,
+        bool tableFirst,
+        bool firelockPowered)
+    {
+        var entManager = scene.EntManager;
+
+        if (table != null && tableFirst)
+            SpawnAt(entManager, table, scene.GridUid, 2, 0);
+
+        if (airlockFirst)
+            scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
+
+        scene.FirelockUid = firelockPowered
+            ? SpawnPoweredDoorAt(entManager, Firelock, scene.GridUid, 2, 0)
+            : SpawnAt(entManager, Firelock, scene.GridUid, 2, 0);
+
+        if (!airlockFirst)
+            scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
+
+        entManager.System<SharedTransformSystem>().SetLocalRotation(scene.AirlockUid, airlockRotation);
+
+        if (table != null && !tableFirst)
+            SpawnAt(entManager, table, scene.GridUid, 2, 0);
+    }
+
+    /// <summary>
+    ///     The walker, holding a pistol, with jaws of life on its belt.
+    /// </summary>
+    private static void SpawnWalker(Scene scene, string walker)
+    {
+        var entManager = scene.EntManager;
+
+        scene.WalkerUid = SpawnAt(entManager, walker, scene.GridUid, 0, 0);
+
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        handsSystem.AddHand(scene.WalkerUid, "right", HandLocation.Right);
+        handsSystem.AddHand(scene.WalkerUid, "left", HandLocation.Left);
+        var coordinates = entManager.GetComponent<TransformComponent>(scene.WalkerUid).Coordinates;
+        scene.GunUid = entManager.SpawnEntity(TestPistol, coordinates);
+        Assert.That(handsSystem.TryPickup(scene.WalkerUid, scene.GunUid, "right"));
+        scene.BeltUid = entManager.SpawnEntity(TestBelt, coordinates);
+        Assert.That(entManager.System<Content.Shared.Inventory.InventorySystem>().TryEquip(scene.WalkerUid, scene.BeltUid, "belt", silent: true, force: true), "the belt should be worn");
+        scene.JawsUid = entManager.SpawnEntity(TestJawsOfLife, coordinates);
+        Assert.That(entManager.System<SharedStorageSystem>().Insert(scene.BeltUid, scene.JawsUid, out _, playSound: false));
+        handsSystem.TrySetActiveHand(scene.WalkerUid, "right");
+    }
+
+    private async Task SendWalker(Scene scene, bool climbs = false, bool pries = false)
     {
         var entManager = scene.EntManager;
 
@@ -138,6 +197,8 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         {
             var htnComponent = entManager.GetComponent<HTNComponent>(scene.WalkerUid);
             htnComponent.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
+            htnComponent.Blackboard.SetValue(NPCBlackboard.NavClimb, climbs);
+            htnComponent.Blackboard.SetValue(NPCBlackboard.NavPry, pries);
             entManager.System<NPCSteeringSystem>().Register(scene.WalkerUid, new EntityCoordinates(scene.GridUid, new Vector2(4.5f, 0.5f)));
             entManager.System<NPCSystem>().WakeNPC(scene.WalkerUid, htnComponent);
         });
@@ -218,6 +279,86 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     }
 
     /// <summary>
+    ///     A locked firelock is left shut by one that is not set to pry them, jaws of life or not: it does not so much as take them
+    ///         out, and its move ends rather than go on at the door for good.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestLockedFirelockIsLeftShut(bool airlockFirst)
+    {
+        var scene = await SetUp(lockedFirelock: true, airlockFirst, walker: Walker);
+        var entManager = scene.EntManager;
+        await SendWalker(scene);
+
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var (handChanges, breachStarts, log) = await Watch(scene, 10 * tickRate);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(breachStarts, Is.Zero, $"it should not force a firelock its lights warn it off: {log}");
+            Assert.That(handChanges, Is.Zero, $"nor take anything out for it: {log}");
+            Assert.That(entManager.GetComponent<DoorComponent>(scene.FirelockUid).State, Is.EqualTo(DoorState.Closed), "the firelock should still be shut");
+            Assert.That(entManager.GetComponent<NPCSteeringComponent>(scene.WalkerUid).Status, Is.EqualTo(SteeringStatus.NoPath), "it should have given the move up");
+        });
+    }
+
+    /// <summary>
+    ///     With another way, much longer than walking through the firelock is, one that leaves locked firelocks shut takes it,
+    ///         and one that pries them and goes on no detours does not.
+    /// </summary>
+    [Test]
+    public async Task TestPathsGoRoundALockedFirelockForThoseThatLeaveItShut([Values] bool pries)
+    {
+        var scene = await SetUp(lockedFirelock: true, airlockFirst: true, walker: pries ? FirelockPrier : Walker);
+        var entManager = scene.EntManager;
+        await Pair.Server.WaitPost(() => OpenALongWayRound(scene));
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var breachStarts = 0;
+
+        // Sent again whenever it gives up, as a plan would.
+        for (var i = 0; i < 90 && transformSystem.GetWorldPosition(scene.WalkerUid).X <= 3f; i++)
+        {
+            if (!entManager.TryGetComponent<NPCSteeringComponent>(scene.WalkerUid, out var steeringComponent) || steeringComponent.Status == SteeringStatus.NoPath)
+            {
+                await Pair.Server.WaitPost(() => entManager.System<NPCSteeringSystem>().Unregister(scene.WalkerUid));
+                await SendWalker(scene);
+            }
+
+            breachStarts += (await Watch(scene, tickRate)).BreachStarts;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X, Is.GreaterThan(3f), "it should have got to the other side");
+            Assert.That(breachStarts > 0, Is.EqualTo(pries), "only one that pries locked firelocks goes through it");
+        });
+    }
+
+    /// <summary>
+    ///     Opens the top end of the wall, with a wall along the way there to go to the far end of first, and another beyond it.
+    /// </summary>
+    private static void OpenALongWayRound(Scene scene)
+    {
+        var entManager = scene.EntManager;
+        var topOfWall = new EntityCoordinates(scene.GridUid, new Vector2(2.5f, 6.5f));
+
+        foreach (var uid in entManager.System<EntityLookupSystem>().GetEntitiesInRange(topOfWall, 0.1f))
+        {
+            if (uid != scene.GridUid)
+                entManager.DeleteEntity(uid);
+        }
+
+        for (var x = -5; x <= 5; x++)
+        {
+            if (x != 2)
+                SpawnAt(entManager, TestWall, scene.GridUid, x, 3);
+        }
+    }
+
+    /// <summary>
     ///     Not locked, the firelock opens by hand like the airlock: no tool is drawn.
     /// </summary>
     [TestCase(true)]
@@ -241,9 +382,64 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     }
 
     /// <summary>
+    ///     A shut firelock and a windoor over a table, as on a counter: it opens the doors, or forces the one it has to, and
+    ///         then climbs the table. The table does not hide the doors from it, nor the doors the table: one that will not
+    ///         climb goes nowhere. Whichever was built first.
+    /// </summary>
+    [TestCase(false, true, true)]
+    [TestCase(false, false, true)]
+    [TestCase(true, true, true)]
+    [TestCase(true, false, true)]
+    [TestCase(false, true, false)]
+    [TestCase(false, true, true, true)] // one that pries doors for itself climbs what they stood over, too
+    public async Task TestDoorsOverATableAreOpenedThenClimbed(bool lockedFirelock, bool tableFirst, bool climbs, bool pries = false)
+    {
+        var scene = await SetUp(lockedFirelock, airlockFirst: false, CounterWindoor, Angle.FromDegrees(-90), CounterTable, tableFirst);
+        await SendWalker(scene, climbs, pries);
+
+        var transformSystem = scene.EntManager.System<SharedTransformSystem>();
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+
+        // Prying and climbing take a few seconds; this is several times that.
+        for (var i = 0; i < 30 && transformSystem.GetWorldPosition(scene.WalkerUid).X <= 3f; i++)
+        {
+            await Pair.RunTicksSync(tickRate);
+        }
+
+        Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X > 3f, Is.EqualTo(climbs), "only one that climbs gets over the counter");
+    }
+
+    /// <summary>
+    ///     A firelock without power opens by hand for nobody, whatever holds it back: the NPC sees that it is dark and
+    ///         forces it, rather than trying the handle for ever.
+    /// </summary>
+    [Test]
+    public async Task TestUnpoweredFirelockIsForced()
+    {
+        var scene = await SetUp(lockedFirelock: false, airlockFirst: true, firelockPowered: false);
+        var entManager = scene.EntManager;
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(entManager.System<NpcDoorSystem>().GetDoorAccess(scene.WalkerUid, scene.FirelockUid), Is.EqualTo(NpcDoorAccess.Locked)));
+
+        await SendWalker(scene);
+
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+
+        for (var i = 0; i < 60 && transformSystem.GetWorldPosition(scene.WalkerUid).X <= 3f; i++)
+        {
+            await Pair.RunTicksSync(tickRate);
+        }
+
+        Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X, Is.GreaterThan(3f), "it should have forced the firelock");
+    }
+
+    /// <summary>
     ///     A pry that starts nothing is not a breach: with the same pry already on the clock (a duplicate do-after is
     ///         refused, though the prying system still reports the attempt as made), starting one is refused, and leaves
-    ///         no breach and the weapon in hand.
+    ///         no breach and the weapon in hand. A door steering failed to start forcing like that is left alone for a
+    ///         while: no new try (and no swap of hands) each tick.
     /// </summary>
     [Test]
     public async Task TestRefusedPryIsNoBreach()
@@ -251,27 +447,37 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         var scene = await SetUp(lockedFirelock: true, airlockFirst: true);
         var entManager = scene.EntManager;
         var doorSystem = entManager.System<NpcDoorSystem>();
-        var handsSystem = entManager.System<SharedHandsSystem>();
-        var started = true;
-        var breaching = true;
-        var activeHand = "";
+        var doAfterSystem = entManager.System<SharedDoAfterSystem>();
+        var retryDelay = TimeSpan.Zero;
 
-        await Pair.Server.WaitPost(() =>
+        await Pair.Server.WaitAssertion(() =>
+        {
+            StartPry();
+            Assert.That(doorSystem.TryStartBreach(scene.WalkerUid, scene.FirelockUid, scene.JawsUid, NpcDoorSystem.DefaultBreachTimeout, fromSteering: false),
+                Is.False, "a pry that could not start should not count as a breach");
+            Assert.That(entManager.HasComponent<NpcBreachingComponent>(scene.WalkerUid), Is.False, "and leaves no breach behind");
+            Assert.That(entManager.System<SharedHandsSystem>().GetActiveHand(scene.WalkerUid), Is.EqualTo("right"), "with the weapon still in hand");
+            Assert.That(doorSystem.IsBreachRetryPending(scene.WalkerUid, scene.FirelockUid), Is.False, "a breach steering did not ask for should not hold it off the door");
+
+            // The refused one also ended the pry it was a duplicate of. Steering's does too, so its second try is up against nothing but the wait.
+            var steeringPryId = StartPry();
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "steering's start should fail while the other pry runs");
+            Assert.That(doAfterSystem.GetStatus(steeringPryId), Is.Not.EqualTo(DoAfterStatus.Running), "precondition: no pry is left to refuse the next as a duplicate");
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), Is.False, "and steering should not try again straight away");
+            retryDelay = entManager.GetComponent<NpcDoorUserComponent>(scene.WalkerUid).BreachRetryDelay;
+        });
+
+        // Only the wait held it back: with that over, the same start works.
+        await Pair.RunTicksSync((int) ((retryDelay.TotalSeconds + 0.5) * Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate));
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid), "a while later steering should force the door"));
+
+        DoAfterId? StartPry()
         {
             Assert.That(entManager.System<PryingSystem>().TryPry(scene.FirelockUid, scene.WalkerUid, out var pryId, scene.JawsUid) && pryId != null,
                 "the pry that is already under way should start");
-
-            started = doorSystem.TryStartBreach(scene.WalkerUid, scene.FirelockUid, scene.JawsUid, NpcDoorSystem.DefaultBreachTimeout, fromSteering: false);
-            breaching = entManager.HasComponent<NpcBreachingComponent>(scene.WalkerUid);
-            activeHand = handsSystem.GetActiveHand(scene.WalkerUid) ?? "";
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(started, Is.False, "a pry that could not start should not count as a breach");
-            Assert.That(breaching, Is.False, "and leaves no breach behind");
-            Assert.That(activeHand, Is.EqualTo("right"), "with the weapon still in hand");
-        });
+            return pryId;
+        }
     }
 
     /// <summary>
@@ -302,34 +508,6 @@ public sealed class KsNpcDoorFirelockTest : GameTest
         {
             Assert.That(running, Is.False, "the pry should not outlive the breach");
             Assert.That(secondStarted, "so the next breach on the same door starts");
-        });
-    }
-
-    /// <summary>
-    ///     A door steering failed to start forcing is left alone for a while: no new try (and no swap of hands) each tick.
-    /// </summary>
-    [Test]
-    public async Task TestFailedStartBacksOff()
-    {
-        var scene = await SetUp(lockedFirelock: true, airlockFirst: true);
-        var entManager = scene.EntManager;
-        var doorSystem = entManager.System<NpcDoorSystem>();
-        var first = true;
-        var second = true;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            // A pry already on the clock makes steering's own start fail.
-            Assert.That(entManager.System<PryingSystem>().TryPry(scene.FirelockUid, scene.WalkerUid, out var pryId, scene.JawsUid) && pryId != null);
-            first = doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid);
-            entManager.System<SharedDoAfterSystem>().Cancel(pryId);
-            second = doorSystem.TryBreachBlockingDoor(scene.WalkerUid, scene.FirelockUid);
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(first, Is.False, "the start fails while the other pry runs");
-            Assert.That(second, Is.False, "and steering does not try again straight away");
         });
     }
 

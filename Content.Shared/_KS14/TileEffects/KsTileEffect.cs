@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
+using Content.Shared.Atmos;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.TileEffects;
 
@@ -42,6 +45,55 @@ public abstract partial class KsTileEffect
         var context = new KsTileEffectContext(0f, null, null);
         return Execute(tileRef, scale, ref context);
     }
+
+    /// <summary>
+    ///     The solution and reagent an effect of a reagent in a solution is running for, if it is running for one.
+    /// </summary>
+    protected static bool TryGetSubject(
+        in KsTileEffectContext context,
+        IPrototypeManager prototypeManager,
+        [NotNullWhen(true)] out Solution? solution,
+        out ReagentId reagent,
+        [NotNullWhen(true)] out ReagentPrototype? reagentPrototype)
+    {
+        solution = context.Solution;
+        reagent = context.Reagent ?? default;
+        reagentPrototype = null;
+        return solution != null &&
+               context.Reagent != null &&
+               prototypeManager.TryIndex(reagent.Prototype, out reagentPrototype);
+    }
+
+    /// <summary>
+    ///     What earlier effects of this reagent left unclaimed. What they claimed is removed afterwards, along with its heat
+    ///         capacity.
+    /// </summary>
+    /// <param name="heatCapacity">The solution's, without what is claimed.</param>
+    /// <param name="available">Units of the reagent.</param>
+    /// <returns>Whether there is some of both.</returns>
+    protected static bool TryGetUnclaimed(
+        in KsTileEffectContext context,
+        IPrototypeManager prototypeManager,
+        Solution solution,
+        ReagentId reagent,
+        ReagentPrototype reagentPrototype,
+        out float heatCapacity,
+        out float available)
+    {
+        heatCapacity = solution.GetHeatCapacity(prototypeManager) - context.RemovedVolume * reagentPrototype.SpecificHeat;
+        available = (float)solution.GetReagentQuantity(reagent) - context.RemovedVolume;
+        return !(heatCapacity <= 0f || available <= 0f);
+    }
+
+    /// <summary>
+    ///     The air of a tile, or null where it has none.
+    /// </summary>
+    protected GasMixture? GetTileAir(TileRef tileRef)
+    {
+        var airQuery = new KsTileEffectAirQueryEvent(tileRef.GridUid, tileRef.GridIndices);
+        EntityManager.EventBus.RaiseEvent(EventSource.Local, ref airQuery);
+        return airQuery.Mixture;
+    }
 }
 
 /// <summary>
@@ -66,4 +118,12 @@ public record struct KsTileEffectContext(
     ReagentId? Reagent = null,
     float? FlameTemperature = null,
     TimeSpan? RefreshedWithin = null
-);
+)
+{
+    /// <summary>
+    ///     Units of <see cref="Reagent"/> that earlier runs owe but could not use up, being less than the 0.01u a solution
+    ///         stores. An effect that works at a rate adds what it falls short by, spends it with its next, and zeroes it
+    ///         when it stops. Kept between runs on <see cref="KsTileEffectCarryComponent"/>.
+    /// </summary>
+    public float CarriedUnits;
+}

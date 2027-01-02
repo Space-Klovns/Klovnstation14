@@ -9,42 +9,44 @@ namespace Content.Shared._KS14.MassDriver.Components;
 /// Stores configuration and state data for a mass driver.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
+[AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
+[Access(typeof(SharedMassDriverSystem))]
 public sealed partial class MassDriverComponent : Component
 {
     /// <summary>
     /// Current Mass Driver Throw Speed
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float CurrentThrowSpeed = 10.0f;
 
     /// <summary>
     /// Max Mass Driver Throw Speed which can be setted by console.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float MaxThrowSpeed = 10.0f;
 
     /// <summary>
     /// Min Mass Driver Throw Speed which can be setted by console.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float MinThrowSpeed = 5.0f;
 
     /// <summary>
     /// Current Mass Driver Throw Distance
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float CurrentThrowDistance = 5.0f;
 
     /// <summary>
     /// Max Mass Driver Throw Distance which can be setted by console.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float MaxThrowDistance = 15.0f;
 
     /// <summary>
     /// Min Mass Driver Throw Distance which can be setted by console.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public float MinThrowDistance = 2.0f;
 
     /// <summary>
@@ -63,7 +65,7 @@ public sealed partial class MassDriverComponent : Component
     /// <summary>
     /// Determines which mode is used by mass driver
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public MassDriverMode Mode = MassDriverMode.Auto;
 
     /// <summary>
@@ -87,7 +89,7 @@ public sealed partial class MassDriverComponent : Component
     /// <summary>
     /// Determines whether it has been hacked.
     /// </summary>
-    [Access(typeof(SharedMassDriverSystem))]
+    [AutoNetworkedField]
     public bool Hacked = false;
 
     /// <summary>

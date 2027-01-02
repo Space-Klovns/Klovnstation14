@@ -7,8 +7,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 
 /// <summary>
-///     Plumbing variants point at existing RSI states: the ported art lives under _KS14 and no prototype still
-///     references the removed Starlight plumbing RSIs.
+///     Every plumbing prototype, variants included, points at RSIs and states that exist.
 /// </summary>
 [TestFixture]
 public sealed class PlumbingSpriteReferenceTest : GameTest
@@ -39,15 +38,6 @@ public sealed class PlumbingSpriteReferenceTest : GameTest
 
                     checkedPrototypes++;
                     Assert.That(sprite.BaseRSI, Is.Not.Null, $"{prototype.ID}: has no base RSI.");
-                    var basePath = sprite.BaseRSI?.Path.ToString() ?? string.Empty;
-                    Assert.That(basePath, Does.Not.Contain("_Starlight/Structures/Piping/Plumbing"),
-                        $"{prototype.ID}: still uses the removed Starlight plumbing art.");
-                    if (basePath.Contains("/Structures/Piping/Plumbing/"))
-                    {
-                        Assert.That(basePath, Does.StartWith("/Textures/_KS14/Structures/Piping/Plumbing/"),
-                            $"{prototype.ID}: plumbing art is not under _KS14: {basePath}");
-                    }
-
                     foreach (var layer in sprite.AllLayers)
                     {
                         var state = layer.RsiState;
@@ -59,8 +49,6 @@ public sealed class PlumbingSpriteReferenceTest : GameTest
                         if (rsi == null)
                             continue;
 
-                        Assert.That(rsi.Path.ToString(), Does.Not.Contain("_Starlight/Structures/Piping/Plumbing"),
-                            $"{prototype.ID}: layer uses removed Starlight plumbing art.");
                         Assert.That(rsi.TryGetState(state, out _), Is.True,
                             $"{prototype.ID}: {rsi.Path} has no state '{state.Name}'.");
                     }

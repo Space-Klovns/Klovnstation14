@@ -42,12 +42,18 @@ public enum KsIntegrityReportVerdict : byte
 }
 
 /// <summary>
-///     How a challenge ended. Only the server can know the last two.
+///     How a challenge ended. Only the server can know.
 /// </summary>
 public enum KsIntegrityChallengeOutcome : byte
 {
-    /// <summary>A report and its echo command both arrived.</summary>
+    /// <summary>A report covering every check asked for and its echo command both arrived.</summary>
     Answered,
+
+    /// <summary>
+    ///     Both arrived, but some of the checks asked for had not run since the client's last report. A slow or
+    ///         loading client does this too: see <see cref="KsIntegrityRunHistory"/>.
+    /// </summary>
+    Incomplete,
 
     /// <summary>
     ///     A valid report arrived and the console command beside it never did: something on the client drops
@@ -70,7 +76,7 @@ public enum KsIntegrityChallengeOutcome : byte
 public sealed partial class KsIntegrityServerManager
 {
     /// <summary>
-    ///     How long after connecting a client gets its first challenge. Its copy of the replicated cvars has to
+    ///     How long after connecting, or after the feature is turned on, a client gets its first challenge. Its copy of the replicated cvars has to
     ///         arrive first, or it would take the feature for off and stay silent.
     /// </summary>
     private static readonly TimeSpan FirstChallengeDelay = TimeSpan.FromSeconds(5);
@@ -104,14 +110,26 @@ public sealed partial class KsIntegrityServerManager
         public readonly byte[] Nonce;
         public readonly string NonceHex;
         public readonly TimeSpan ExpiresAt;
+
+        /// <summary>
+        ///     The checks a full answer covers.
+        /// </summary>
+        public readonly uint ExpectedMask;
+
+        /// <summary>
+        ///     Those of <see cref="ExpectedMask"/> the report left out.
+        /// </summary>
+        public uint MissingMask;
+
         public bool ReportReceived;
         public bool EchoReceived;
 
-        public OpenChallenge(byte[] nonce, TimeSpan expiresAt)
+        public OpenChallenge(byte[] nonce, TimeSpan expiresAt, uint probeMask)
         {
             Nonce = nonce;
             NonceHex = Convert.ToHexString(nonce);
             ExpiresAt = expiresAt;
+            ExpectedMask = probeMask & KsIntegrityRunHistory.ExpectedMask;
         }
     }
 
@@ -124,6 +142,8 @@ public sealed partial class KsIntegrityServerManager
         ///     The sequence number of the last report accepted, or -1 before the first.
         /// </summary>
         public long LastSequence = -1;
+
+        public readonly KsIntegrityRunHistory Runs = new();
 
         /// <summary>
         ///     The token this account held when the session began, which its first report should return. Null if
@@ -177,11 +197,27 @@ public sealed partial class KsIntegrityServerManager
         _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
 
         // The manager lives as long as the process, so nothing here is ever unsubscribed.
-        _configurationManager.OnValueChanged(KsCCVars.IntegrityEnabled, value => _enabled = value, invokeImmediately: true);
+        _configurationManager.OnValueChanged(KsCCVars.IntegrityEnabled, OnEnabledChanged, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.IntegrityChallengeInterval,
             value => _challengeInterval = TimeSpan.FromSeconds(Math.Clamp(value, 1f, 86400f)),
             invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.IntegrityResponseTimeout, OnResponseTimeoutChanged, invokeImmediately: true);
+    }
+
+    private void OnEnabledChanged(bool value)
+    {
+        if (value && !_enabled)
+        {
+            // Sessions that were here first are long overdue, and their clients have yet to hear of the change.
+            var earliest = _gameTiming.RealTime + FirstChallengeDelay;
+            foreach (var state in _sessions.Values)
+            {
+                if (state.NextChallengeAt < earliest)
+                    state.NextChallengeAt = earliest;
+            }
+        }
+
+        _enabled = value;
     }
 
     private void OnResponseTimeoutChanged(float value)
@@ -325,7 +361,7 @@ public sealed partial class KsIntegrityServerManager
             message.Token = token;
         }
 
-        state.Challenge = new OpenChallenge(nonce, now + _responseTimeout);
+        state.Challenge = new OpenChallenge(nonce, now + _responseTimeout, probeMask);
 
         var jitter = 1f + (_random.NextFloat() * 2f - 1f) * IntervalJitter;
         state.NextChallengeAt = now + _challengeInterval * (double)jitter;
@@ -340,6 +376,14 @@ public sealed partial class KsIntegrityServerManager
         // Promoted, or the feature turned off, while the challenge was open: a client told it is off never answers.
         if (!_enabled || _policy.IsExempt(session))
             return;
+
+        if (challenge.MissingMask != 0)
+        {
+            _sawmill.Info("{User} ({UserId}) sent an incomplete report. Missing: {Probes}",
+                session.Name,
+                session.UserId,
+                DescribeMask(challenge.MissingMask));
+        }
 
         KsIntegrityChallengeOutcome outcome;
         if (!challenge.ReportReceived)
@@ -357,6 +401,10 @@ public sealed partial class KsIntegrityServerManager
                 session.Name,
                 session.UserId);
         }
+        else if (challenge.MissingMask != 0)
+        {
+            outcome = KsIntegrityChallengeOutcome.Incomplete;
+        }
         else
         {
             outcome = KsIntegrityChallengeOutcome.Answered;
@@ -364,6 +412,19 @@ public sealed partial class KsIntegrityServerManager
 
         _policy.ChallengeClosed(session, outcome);
         ChallengeClosed?.Invoke(session, outcome);
+    }
+
+    private static string DescribeMask(uint probeMask)
+    {
+        var names = new List<string>();
+        for (var i = 0; i < KsIntegrityProbes.Count; i++)
+        {
+            var probe = (KsIntegrityProbeId)i;
+            if ((probeMask & KsIntegrityProbes.MaskOf(probe)) != 0)
+                names.Add(probe.ToString());
+        }
+
+        return string.Join(", ", names);
     }
 
     /// <summary>
@@ -457,10 +518,12 @@ public sealed partial class KsIntegrityServerManager
 
         state.LastSequence = report.Sequence;
         LogReport(session, state, report, unsolicited);
+        var ranMask = state.Runs.Record(report.Runs);
 
         if (!unsolicited)
         {
             challenge!.ReportReceived = true;
+            challenge.MissingMask = challenge.ExpectedMask & ~ranMask;
             CompareToken(session, state, report);
         }
 

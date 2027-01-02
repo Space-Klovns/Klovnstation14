@@ -110,8 +110,7 @@ public sealed partial class RespiratorSystem : EntitySystem
 
             if (respirator.Saturation < respirator.SuffocationThreshold)
             {
-                if (hasRequiredBreathingOrgan && // KS14: how can you gasp without a head, LCDC TODO: make general blocker for emotes when you dont have a head
-                    _gameTiming.CurTime >= respirator.LastGaspEmoteTime + respirator.GaspEmoteCooldown)
+                if (_gameTiming.CurTime >= respirator.LastGaspEmoteTime + respirator.GaspEmoteCooldown)
                 {
                     respirator.LastGaspEmoteTime = _gameTiming.CurTime;
                     _chat.TryEmoteWithChat(uid,
@@ -157,6 +156,7 @@ public sealed partial class RespiratorSystem : EntitySystem
             return;
 
         var gas = ev.Gas.RemoveVolume(entity.Comp.BreathVolume);
+        KsBreatheInVapor(entity.Owner, ev.Gas, gas, entity.Comp.BreathVolume); // KS14: a dose of the fumes around it
 
         var inhaleEv = new InhaledGasEvent(gas);
         RaiseLocalEvent(entity, ref inhaleEv);

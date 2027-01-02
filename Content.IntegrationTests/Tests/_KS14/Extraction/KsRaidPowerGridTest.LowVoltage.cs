@@ -243,47 +243,50 @@ public sealed partial class KsRaidPowerGridTest
     [Test]
     [TestCase(1)]
     [TestCase(2)]
-    public async Task NoLowVoltageNetworkSpansTwoDistricts(int seed)
+    public async Task DistrictsShareNoCableAndNoOtherSource(int seed)
     {
         var raidMapUid = await MakeCabledRaid(seed);
-        await Server.WaitAssertion(() =>
+        await Server.WaitAssertion(() => AssertNoLowVoltageNetworkSpansTwoDistricts(raidMapUid));
+        await Server.WaitAssertion(() => AssertEveryRivalSourceIsDead(raidMapUid));
+    }
+
+    private void AssertNoLowVoltageNetworkSpansTwoDistricts(EntityUid raidMapUid)
+    {
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        var gridSystem = SEntMan.System<KsRaidPowerGridSystem>();
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var grid = SComp<MapGridComponent>(raidMap.GridUid);
+
+        var districtsOfGroup = new Dictionary<object, HashSet<int>>();
+        var tilesOfGroup = new Dictionary<object, int>();
+        var query = SEntMan.AllEntityQueryEnumerator<CableComponent, NodeContainerComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var cableComponent, out var nodeContainerComponent, out var transformComponent))
         {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-            var gridSystem = SEntMan.System<KsRaidPowerGridSystem>();
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
+            if (cableComponent.CableType != CableType.Apc || !transformComponent.Anchored || transformComponent.GridUid != raidMap.GridUid)
+                continue;
 
-            var districtsOfGroup = new Dictionary<object, HashSet<int>>();
-            var tilesOfGroup = new Dictionary<object, int>();
-            var query = SEntMan.AllEntityQueryEnumerator<CableComponent, NodeContainerComponent, TransformComponent>();
-            while (query.MoveNext(out var uid, out var cableComponent, out var nodeContainerComponent, out var transformComponent))
-            {
-                if (cableComponent.CableType != CableType.Apc || !transformComponent.Anchored || transformComponent.GridUid != raidMap.GridUid)
-                    continue;
+            var group = nodeContainerComponent.Nodes.Values.OfType<CableNode>().First().NodeGroup!;
+            var tile = mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformComponent.Coordinates);
+            var district = gridSystem.GetLowVoltageDistrict(gridComponent, tile);
+            if (!districtsOfGroup.TryGetValue(group, out var districts))
+                districtsOfGroup[group] = districts = [];
 
-                var group = nodeContainerComponent.Nodes.Values.OfType<CableNode>().First().NodeGroup!;
-                var tile = mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformComponent.Coordinates);
-                var district = gridSystem.GetLowVoltageDistrict(gridComponent, tile);
-                if (!districtsOfGroup.TryGetValue(group, out var districts))
-                    districtsOfGroup[group] = districts = [];
+            districts.Add(district);
+            tilesOfGroup[group] = tilesOfGroup.GetValueOrDefault(group) + 1;
+        }
 
-                districts.Add(district);
-                tilesOfGroup[group] = tilesOfGroup.GetValueOrDefault(group) + 1;
-            }
+        foreach (var (group, districts) in districtsOfGroup)
+        {
+            Assert.That(districts, Has.Count.EqualTo(1), $"a low-voltage network of {tilesOfGroup[group]} cables spans the districts {string.Join(", ", districts.Select(KsRaidDistricts.GetName))}");
+        }
 
-            foreach (var (group, districts) in districtsOfGroup)
-            {
-                Assert.That(districts, Has.Count.EqualTo(1), $"a low-voltage network of {tilesOfGroup[group]} cables spans the districts {string.Join(", ", districts.Select(KsRaidDistricts.GetName))}");
-            }
-
-            // Not vacuous: every district's own network is a real one, with the strip's cable on it.
-            foreach (var strip in gridComponent.Strips.Values)
-            {
-                var stripGroup = districtsOfGroup.Where(pair => pair.Value.Contains(strip.District)).Select(pair => tilesOfGroup[pair.Key]).DefaultIfEmpty(0).Max();
-                Assert.That(stripGroup, Is.GreaterThan(StripCableTiles), $"the {KsRaidDistricts.GetName(strip.District)} should have a low-voltage network beyond its strip's own cable");
-            }
-        });
+        // Not vacuous: every district's own network is a real one, with the strip's cable on it.
+        foreach (var strip in gridComponent.Strips.Values)
+        {
+            var stripGroup = districtsOfGroup.Where(pair => pair.Value.Contains(strip.District)).Select(pair => tilesOfGroup[pair.Key]).DefaultIfEmpty(0).Max();
+            Assert.That(stripGroup, Is.GreaterThan(StripCableTiles), $"the {KsRaidDistricts.GetName(strip.District)} should have a low-voltage network beyond its strip's own cable");
+        }
     }
 
     /// <summary>
@@ -291,48 +294,43 @@ public sealed partial class KsRaidPowerGridTest
     /// </summary>
     private const int StripCableTiles = 4;
 
-    [Test]
-    public async Task EveryRivalSourceOfEveryVoltageIsDead()
+    private void AssertEveryRivalSourceIsDead(EntityUid raidMapUid)
     {
-        var raidMapUid = await MakeCabledRaid(1);
-        await Server.WaitAssertion(() =>
+        var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
+        var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
+        var generatorUid = SComp<KsRaidPowerComponent>(raidMapUid).Generator!.Value;
+        var chain = gridComponent.Strips.Values.SelectMany(strip => new[] { strip.Substation, strip.Apc }).ToHashSet();
+
+        var enabledSuppliers = new List<EntityUid>();
+        var enabledBatteries = new List<EntityUid>();
+        var rivals = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<TransformComponent>();
+        while (query.MoveNext(out var uid, out var transformComponent))
         {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var gridComponent = SComp<KsRaidPowerGridComponent>(raidMapUid);
-            var generatorUid = SComp<KsRaidPowerComponent>(raidMapUid).Generator!.Value;
-            var chain = gridComponent.Strips.Values.SelectMany(strip => new[] { strip.Substation, strip.Apc }).ToHashSet();
+            if (transformComponent.GridUid != raidMap.GridUid)
+                continue;
 
-            var enabledSuppliers = new List<EntityUid>();
-            var enabledBatteries = new List<EntityUid>();
-            var rivals = 0;
-            var query = SEntMan.AllEntityQueryEnumerator<TransformComponent>();
-            while (query.MoveNext(out var uid, out var transformComponent))
+            if (SEntMan.TryGetComponent(uid, out PowerSupplierComponent? supplierComponent))
             {
-                if (transformComponent.GridUid != raidMap.GridUid)
-                    continue;
-
-                if (SEntMan.TryGetComponent(uid, out PowerSupplierComponent? supplierComponent))
-                {
-                    rivals++;
-                    if (supplierComponent.Enabled)
-                        enabledSuppliers.Add(uid);
-                }
-
-                if (SEntMan.TryGetComponent(uid, out PowerNetworkBatteryComponent? batteryComponent) && batteryComponent.Enabled)
-                    enabledBatteries.Add(uid);
+                rivals++;
+                if (supplierComponent.Enabled)
+                    enabledSuppliers.Add(uid);
             }
 
-            Assert.That(rivals, Is.GreaterThan(1), "the config should have strewn rival suppliers about");
-            Assert.That(enabledSuppliers, Is.EquivalentTo(new[] { generatorUid }), "the plant's generator should be the only supplier left on");
-            Assert.That(enabledBatteries.Where(uid => !chain.Contains(uid)).Select(uid => SEntMan.ToPrettyString(uid)), Is.Empty, "no battery but the strips' own should be on");
+            if (SEntMan.TryGetComponent(uid, out PowerNetworkBatteryComponent? batteryComponent) && batteryComponent.Enabled)
+                enabledBatteries.Add(uid);
+        }
 
-            var apcs = SEntMan.AllEntityQueryEnumerator<ApcComponent, TransformComponent>();
-            while (apcs.MoveNext(out var uid, out _, out var transformComponent))
-            {
-                if (transformComponent.GridUid == raidMap.GridUid)
-                    Assert.That(chain, Does.Contain(uid), $"{SEntMan.ToPrettyString(uid)} is an APC that is not a strip's");
-            }
-        });
+        Assert.That(rivals, Is.GreaterThan(1), "the config should have strewn rival suppliers about");
+        Assert.That(enabledSuppliers, Is.EquivalentTo(new[] { generatorUid }), "the plant's generator should be the only supplier left on");
+        Assert.That(enabledBatteries.Where(uid => !chain.Contains(uid)).Select(uid => SEntMan.ToPrettyString(uid)), Is.Empty, "no battery but the strips' own should be on");
+
+        var apcs = SEntMan.AllEntityQueryEnumerator<ApcComponent, TransformComponent>();
+        while (apcs.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.GridUid == raidMap.GridUid)
+                Assert.That(chain, Does.Contain(uid), $"{SEntMan.ToPrettyString(uid)} is an APC that is not a strip's");
+        }
     }
 
     [Test]
@@ -344,25 +342,7 @@ public sealed partial class KsRaidPowerGridTest
         var strip = PickCuttableStrip(raidMapUid);
         await AssertOnlyDoorsDark(raidMapUid, int.MinValue, "at the start");
 
-        await Server.WaitPost(() =>
-        {
-            var raidMap = SComp<KsRaidMapComponent>(raidMapUid);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var grid = SComp<MapGridComponent>(raidMap.GridUid);
-            var anchored = mapSystem.GetAnchoredEntitiesEnumerator(raidMap.GridUid, grid, strip.LeadTile!.Value);
-            var leads = new List<EntityUid>();
-            while (anchored.MoveNext(out var uid))
-            {
-                if (SEntMan.GetComponent<MetaDataComponent>(uid.Value).EntityPrototype?.ID == LeadCable.Id)
-                    leads.Add(uid.Value);
-            }
-
-            Assert.That(leads, Is.Not.Empty, "the strip's lead tile should hold a lead cable");
-            foreach (var lead in leads)
-            {
-                SEntMan.DeleteEntity(lead);
-            }
-        });
+        await CutLead(raidMapUid, strip);
 
         await AssertOnlyDoorsDark(raidMapUid, strip.District, "after its lead was cut");
     }

@@ -1,0 +1,6 @@
+# The head of security starts with a telescopic shield.
+- type: !PartialOnly entityTable
+  id: LockerFillHeadOfSecurityNoHardsuit
+  table: !type:AllSelector
+    children:
+    - id: TelescopicShield

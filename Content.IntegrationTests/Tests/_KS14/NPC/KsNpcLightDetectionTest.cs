@@ -28,8 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcLightDetectionTest : GameTest
 {
-    // Light levels need a server light tree, which the server only builds if told to at startup.
-    public override PoolSettings PoolSettings => new() { ServerLightTree = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -81,7 +80,8 @@ public sealed class KsNpcLightDetectionTest : GameTest
 
     /// <summary>
     ///     Goggles let an NPC see a target in the dark from afar, as if it were lit, and taking them off puts it back in
-    ///         the dark.
+    ///         the dark. How far they see into it is theirs to say: ones too weak to bring a pitch dark target up to what
+    ///         the NPC needs to spot it leave it unseen.
     /// </summary>
     [Test]
     public async Task TestGogglesSeeInTheDark()
@@ -101,13 +101,19 @@ public sealed class KsNpcLightDetectionTest : GameTest
         {
             Assert.That(Sees(), Is.False, "without goggles, the target in the dark should go unseen");
 
-            var gogglesUid = entManager.SpawnEntity(Goggles, entManager.GetComponent<TransformComponent>(farNpcUid).Coordinates);
-            Assert.That(inventorySystem.TryEquip(farNpcUid, gogglesUid, EyesSlot, silent: true, force: true));
+            var coordinates = entManager.GetComponent<TransformComponent>(farNpcUid).Coordinates;
+            var gogglesUid = entManager.SpawnEntity(Goggles, coordinates);
+            Assert.That(inventorySystem.TryEquip(farNpcUid, gogglesUid, EyesSlot, silent: true, force: true), "the test needs it wearing the goggles");
             Assert.That(Sees(), "with goggles on, it should be seen");
 
-            Assert.That(inventorySystem.TryUnequip(farNpcUid, EyesSlot, silent: true, force: true));
+            Assert.That(inventorySystem.TryUnequip(farNpcUid, EyesSlot, silent: true, force: true), "the test needs the goggles off again");
             perceptionSystem.ForgetContact(farNpcUid, darkTargetUid);
             Assert.That(Sees(), Is.False, "with them off again, it should go unseen");
+
+            var weakGogglesUid = entManager.SpawnEntity(WeakGoggles, coordinates);
+            Assert.That(inventorySystem.TryEquip(farNpcUid, weakGogglesUid, EyesSlot, silent: true, force: true), "the test needs it wearing the weak goggles");
+            perceptionSystem.ForgetContact(farNpcUid, darkTargetUid);
+            Assert.That(Sees(), Is.False, "with goggles too weak for a pitch dark target, it should go unseen");
         });
     }
 
@@ -138,28 +144,6 @@ public sealed class KsNpcLightDetectionTest : GameTest
     }
 
     /// <summary>
-    ///     How far goggles see into the dark is theirs to say: too weak to bring a pitch dark target up to what the NPC
-    ///         needs to spot it, it stays unseen.
-    /// </summary>
-    [Test]
-    public async Task TestWeakGogglesDoNotSeeEverything()
-    {
-        await OverrideCVar(Side.Server, KsCCVars.NpcLightDetection, true);
-        var (entManager, _, farNpcUid, _, darkTargetUid) = await SetUp(ObserverWithEyes);
-        var perceptionSystem = entManager.System<NpcPerceptionSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var gogglesUid = entManager.SpawnEntity(WeakGoggles, entManager.GetComponent<TransformComponent>(farNpcUid).Coordinates);
-            Assert.That(entManager.System<InventorySystem>().TryEquip(farNpcUid, gogglesUid, EyesSlot, silent: true, force: true));
-
-            perceptionSystem.UpdateNow(farNpcUid);
-
-            Assert.That(perceptionSystem.TryGetContact(farNpcUid, darkTargetUid, out var contact) && contact.State == NpcContactState.Visible, Is.False);
-        });
-    }
-
-    /// <summary>
     ///     Content: every wearable night vision in the game works for an NPC, however it is made. Goes by what makes a thing
     ///         wearable night vision, so goggles added later are covered without touching this.
     /// </summary>
@@ -179,7 +163,7 @@ public sealed class KsNpcLightDetectionTest : GameTest
 
             foreach (var proto in protoManager.EnumeratePrototypes<EntityPrototype>())
             {
-                if (proto.Abstract || !proto.TryGetComponent<Content.Shared._KS14.NightVision.WearablePhosphorNightVisionComponent>(out _, factory))
+                if (proto.Abstract || Pair.IsTestPrototype(proto) || !proto.TryGetComponent<Content.Shared._KS14.NightVision.WearablePhosphorNightVisionComponent>(out _, factory))
                     continue;
 
                 found++;

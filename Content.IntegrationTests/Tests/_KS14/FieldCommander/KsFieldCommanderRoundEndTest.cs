@@ -2,10 +2,13 @@
 using System.Linq;
 using Content.Client.RoundEnd;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.FieldCommander;
 using Content.Server.GameTicking;
+using Content.Server.Voting.Managers;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Trigger.Systems;
 using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -27,6 +30,7 @@ public sealed class KsFieldCommanderRoundEndTest : GameTest
 
     // Ids that exist only in the test prototypes below.
     private readonly EntProtoId _commanderRule = "KsTestFieldCommanderRoundEndRule";
+    private readonly EntProtoId _uplinkRule = "KsTestFieldCommanderRoundEndUplinkRule";
     private readonly EntProtoId _defender = "KsTestFieldCommanderRoundEndDefender";
 
     [TestPrototypes]
@@ -48,7 +52,69 @@ public sealed class KsFieldCommanderRoundEndTest : GameTest
     phases:
     - name: ks-fieldcommander-phase-landfall
       start: 1000
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestFieldCommanderRoundEndUplinkRule
+  components:
+  - type: KsFieldCommanderRule
+    minSpawnDistance: 6
+    maxSpawnDistance: 16
+    minDefenderDistance: 2
+    defenderSightRange: 1
+    safeZoneRadius: 1
+    briefingAnnouncement: null
+    endlessVote: true
+    endlessVoteDuration: 600
+    phases:
+    - name: ks-fieldcommander-phase-final
+      start: 0
+      deployUplink: true
 ";
+
+    /// <summary>
+    ///     An admin ending the rule while something that follows the uplink's loss holds the round open (here the vote on
+    ///         endless mode) must not leave it open for good.
+    /// </summary>
+    [Test]
+    public async Task EndingTheRuleDuringTheVoteEndsTheRoundOverTheUplink()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        EntityUid defenderUid = default, commanderUid = default;
+
+        await server.WaitPost(() =>
+        {
+            KsFieldCommanderTestHelpers.FillFloor(server, testMap, halfExtent: 20);
+            server.EntMan.SpawnAtPosition(NanotrasenObjective, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            defenderUid = server.EntMan.SpawnAtPosition(_defender, new EntityCoordinates(testMap.Grid, 2.5f, 0.5f));
+            server.PlayerMan.SetAttachedEntity(Pair.Player!, defenderUid);
+            commanderUid = KsFieldCommanderTestHelpers.StartRules(server, _uplinkRule).CommanderUid;
+        });
+        await Pair.RunTicksSync(5);
+
+        await server.WaitPost(() =>
+        {
+            var uplinkUid = server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid).UplinkUid;
+            Assert.That(uplinkUid, Is.Not.Null, "precondition: the uplink landed");
+            server.System<TriggerSystem>().Trigger(uplinkUid!.Value, defenderUid, key: "win");
+        });
+        await Pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var ticker = server.System<GameTicker>();
+            Assert.That(server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid).EndlessVoteRunning, Is.True, "precondition: the vote runs");
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.InRound), "precondition: the vote holds the round open");
+
+            ticker.EndGameRule(commanderUid);
+            Assert.That(ticker.RunLevel, Is.EqualTo(GameRunLevel.PostRound), "with no commander left to hold it, the round should end");
+
+            // Not left running for whatever comes after.
+            foreach (var vote in server.ResolveDependency<IVoteManager>().ActiveVotes.ToList())
+                vote.Cancel();
+        });
+    }
 
     private bool IsSummaryOpen()
     {

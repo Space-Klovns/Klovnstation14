@@ -113,7 +113,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         return shell.Lines;
     }
 
-    private sealed class RecordingShell(IConsoleHost host, ICommonSession? player) : IConsoleShell
+    internal sealed class RecordingShell(IConsoleHost host, ICommonSession? player) : IConsoleShell
     {
         public readonly List<(string Text, bool Error)> Lines = new();
 
@@ -144,45 +144,44 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         return raidMapUid;
     }
 
-    private static void AssertRefusedWith(List<(string Text, bool Error)> lines, string expected)
+    private async Task AssertRefuses(string command, string expected)
     {
-        Assert.That(lines.Where(line => line.Error).Select(line => line.Text), Does.Contain(expected), "the command should have refused with its message");
+        var lines = await RunDirect(command);
+        Assert.That(lines.Where(line => line.Error).Select(line => line.Text), Does.Contain(expected), $"'{command}' should have refused with its message");
     }
 
     [Test]
-    public async Task EveryCommandRefusesWithoutARunningRound()
+    public async Task EveryCommandHasHelpAndRefusesWithoutARunningRound()
     {
         await MakeCallerAdmin();
         var noRule = Localize("ks-raid-admin-no-rule");
 
         foreach (var command in new[] { "ks_raid_regenerate", "ks_raid_time 10", "ks_raid_power off", "ks_raid_state", "ks_raid_tp insertion", "ks_raid_response" })
         {
-            AssertRefusedWith(await RunDirect(command), noRule);
+            await AssertRefuses(command, noRule);
         }
+
+        await Server.WaitAssertion(AssertHelpAndCompletionInTheCallersLanguage);
     }
 
-    [Test]
-    public async Task EveryCommandHasHelpAndCompletionInTheCallersLanguage()
+    private void AssertHelpAndCompletionInTheCallersLanguage()
     {
         var host = Server.ResolveDependency<IConsoleHost>();
         var commands = new[] { "ks_raid_regenerate", "ks_raid_time", "ks_raid_power", "ks_raid_state", "ks_raid_tp", "ks_raid_response" };
 
-        await Server.WaitAssertion(() =>
+        foreach (var name in commands)
         {
-            foreach (var name in commands)
-            {
-                Assert.That(host.AvailableCommands.TryGetValue(name, out var command), Is.True, $"{name} should be registered");
-                Assert.That(command!.Description, Is.Not.Empty.And.Not.StartWith("ks-raid-"), $"{name} should have a description");
-                Assert.That(command.Help, Is.Not.Empty.And.Not.StartWith("ks-raid-"), $"{name} should have help text");
-                Assert.That(command.Help, Does.Contain(name), $"{name}'s help should show how to type it");
-            }
+            Assert.That(host.AvailableCommands.TryGetValue(name, out var command), Is.True, $"{name} should be registered");
+            Assert.That(command!.Description, Is.Not.Empty.And.Not.StartWith("ks-raid-"), $"{name} should have a description");
+            Assert.That(command.Help, Is.Not.Empty.And.Not.StartWith("ks-raid-"), $"{name} should have help text");
+            Assert.That(command.Help, Does.Contain(name), $"{name}'s help should show how to type it");
+        }
 
-            var shell = new ConsoleShell(host, null, true);
-            var themeHints = host.AvailableCommands["ks_raid_regenerate"].GetCompletion(shell, new[] { "" });
-            Assert.That(themeHints.Options.Select(option => option.Value), Does.Contain(_otherTheme.Id), "the theme argument should complete to theme ids");
-            Assert.That(host.AvailableCommands["ks_raid_tp"].GetCompletion(shell, new[] { "" }).Options, Is.Not.Empty, "the teleport target should complete");
-            Assert.That(host.AvailableCommands["ks_raid_power"].GetCompletion(shell, new[] { "" }).Options, Is.Not.Empty, "the power argument should complete");
-        });
+        var shell = new ConsoleShell(host, null, true);
+        var themeHints = host.AvailableCommands["ks_raid_regenerate"].GetCompletion(shell, new[] { "" });
+        Assert.That(themeHints.Options.Select(option => option.Value), Does.Contain(_otherTheme.Id), "the theme argument should complete to theme ids");
+        Assert.That(host.AvailableCommands["ks_raid_tp"].GetCompletion(shell, new[] { "" }).Options, Is.Not.Empty, "the teleport target should complete");
+        Assert.That(host.AvailableCommands["ks_raid_power"].GetCompletion(shell, new[] { "" }).Options, Is.Not.Empty, "the power argument should complete");
     }
 
     [Test]
@@ -271,15 +270,20 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A command refuses arguments it can't use, and what this raid (no response force, no power plant) doesn't have.
+    /// </summary>
     [Test]
-    public async Task RegenerateRefusesBadArguments()
+    public async Task CommandsRefuseBadArgumentsAndWhatTheRaidLacks()
     {
         await MakeCallerAdmin();
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _longRule);
         var mapUid = await WaitForRaid(ruleUid);
 
-        AssertRefusedWith(await RunDirect("ks_raid_regenerate NoSuchRaidTheme"), Localize("ks-raid-regenerate-command-bad-theme", ("theme", "NoSuchRaidTheme")));
-        AssertRefusedWith(await RunDirect("ks_raid_regenerate - notanumber"), Localize("ks-raid-regenerate-command-bad-seed", ("seed", "notanumber")));
+        await AssertRefuses("ks_raid_regenerate NoSuchRaidTheme", Localize("ks-raid-regenerate-command-bad-theme", ("theme", "NoSuchRaidTheme")));
+        await AssertRefuses("ks_raid_regenerate - notanumber", Localize("ks-raid-regenerate-command-bad-seed", ("seed", "notanumber")));
+        await AssertRefuses("ks_raid_response", Localize("ks-raid-response-command-refused"));
+        await AssertRefuses("ks_raid_power off", Localize("ks-raid-power-command-no-plant"));
 
         await Server.WaitAssertion(() => Assert.That(SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid, Is.EqualTo(mapUid), "a refused command should leave the raid alone"));
     }
@@ -304,8 +308,8 @@ public sealed class KsRaidAdminCommandsTest : GameTest
             Assert.That(remaining!.Value.TotalSeconds, Is.EqualTo(asked).Within(2f), "the raid should have the time asked for left");
         });
 
-        AssertRefusedWith(await RunDirect("ks_raid_time -5"), Localize("ks-raid-time-command-bad-seconds", ("seconds", "-5")));
-        AssertRefusedWith(await RunDirect("ks_raid_time soon"), Localize("ks-raid-time-command-bad-seconds", ("seconds", "soon")));
+        await AssertRefuses("ks_raid_time -5", Localize("ks-raid-time-command-bad-seconds", ("seconds", "-5")));
+        await AssertRefuses("ks_raid_time soon", Localize("ks-raid-time-command-bad-seconds", ("seconds", "soon")));
         await Server.WaitAssertion(() =>
         {
             var remaining = ruleSystem.GetTimeRemaining((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid)));
@@ -317,7 +321,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         Assert.That(KsRaidTestHelpers.GetPhase(Pair, ruleUid), Is.EqualTo(KsRaidPhase.Collapsing), "no time left should begin the purge");
 
         // And the clock can't be set once it has.
-        AssertRefusedWith(await RunDirect("ks_raid_time 100"), Localize("ks-raid-time-command-not-active"));
+        await AssertRefuses("ks_raid_time 100", Localize("ks-raid-time-command-not-active"));
     }
 
     [Test]
@@ -338,7 +342,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
             Assert.That(lines.Select(line => line.Text), Does.Contain(Localize("ks-raid-state-command-power", ("power", on ? "on" : "off"))), "the state should report the power");
         }
 
-        AssertRefusedWith(await RunDirect("ks_raid_power maybe"), Localize("shell-wrong-arguments-number"));
+        await AssertRefuses("ks_raid_power maybe", Localize("shell-wrong-arguments-number"));
     }
 
     [Test]
@@ -358,28 +362,8 @@ public sealed class KsRaidAdminCommandsTest : GameTest
             Assert.That(state.TriggerIndex, Is.EqualTo(-1), "an admin, not a trigger, should have sent it");
         });
 
-        AssertRefusedWith(await RunDirect("ks_raid_response"), Localize("ks-raid-response-command-refused"));
-        AssertRefusedWith(await RunDirect("ks_raid_response now"), Localize("shell-wrong-arguments-number"));
-    }
-
-    [Test]
-    public async Task ResponseRefusesOnARaidWithoutOne()
-    {
-        await MakeCallerAdmin();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _longRule);
-        await WaitForRaid(ruleUid);
-
-        AssertRefusedWith(await RunDirect("ks_raid_response"), Localize("ks-raid-response-command-refused"));
-    }
-
-    [Test]
-    public async Task PowerRefusesOnARaidWithoutAPlant()
-    {
-        await MakeCallerAdmin();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _longRule);
-        await WaitForRaid(ruleUid);
-
-        AssertRefusedWith(await RunDirect("ks_raid_power off"), Localize("ks-raid-power-command-no-plant"));
+        await AssertRefuses("ks_raid_response", Localize("ks-raid-response-command-refused"));
+        await AssertRefuses("ks_raid_response now", Localize("shell-wrong-arguments-number"));
     }
 
     [Test]
@@ -485,7 +469,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
 
         // A place the map has none of leaves the body where it is.
         await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(mobUid, testMap.GridCoords));
-        AssertRefusedWith(await RunDirect("ks_raid_tp insertion 999"), Localize("ks-raid-tp-command-no-destination", ("target", "insertion"), ("index", 999)));
+        await AssertRefuses("ks_raid_tp insertion 999", Localize("ks-raid-tp-command-no-destination", ("target", "insertion"), ("index", 999)));
         Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.Not.EqualTo(raidMapUid), "a refused teleport should not move the body");
     }
 
@@ -499,7 +483,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _longRule);
         await WaitForRaid(ruleUid);
 
-        AssertRefusedWith(await RunDirect("ks_raid_tp insertion"), Localize("ks-raid-tp-command-no-body"));
+        await AssertRefuses("ks_raid_tp insertion", Localize("ks-raid-tp-command-no-body"));
 
         // With a body but between raids.
         EntityUid mobUid = default;
@@ -511,7 +495,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
 
         await Run("ks_raid_time 0");
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Finished, GenerationCapSeconds);
-        AssertRefusedWith(await RunDirect("ks_raid_tp insertion"), Localize("ks-raid-admin-no-raid"));
+        await AssertRefuses("ks_raid_tp insertion", Localize("ks-raid-admin-no-raid"));
         Assert.That(KsRaidTestHelpers.MapOf(SEntMan, mobUid), Is.EqualTo(testMap.MapUid), "the body should not have moved");
     }
 

@@ -3,6 +3,8 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.Squad;
+using Content.Server.NPC.Components;
+using Content.Server.NPC.Events;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -29,40 +31,46 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
 
     private static readonly Vector2 ThreatPosition = new(10.5f, 0.5f);
 
-    [Test]
-    public async Task TestOwnLaneThroughTeammateIsPenalised()
-    {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 0.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.LessThan(1f), "A's line to the threat runs straight through B");
-    }
-
-    [Test]
-    public async Task TestStandingInTeammateLaneIsPenalised()
-    {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(6.5f, 0.5f), aimAtThreat: false);
-        Assert.That(penalty, Is.LessThan(1f), "the spot is between B and the threat B is covering");
-    }
-
     /// <summary>
-    ///     Control: a spot clear of B and of B's line, whose own line misses B, is not penalised at all.
+    ///     A spot is penalised for its own line through B and for standing in B's, and one clear of both is not at all. With
+    ///         the cvar off, even a line straight through a teammate costs nothing.
     /// </summary>
     [Test]
-    public async Task TestClearLaneIsNotPenalised()
+    public async Task TestSpotsThatCrossALaneArePenalised()
     {
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 4.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.EqualTo(1f));
-    }
+        var (entManager, gridUid, aUid, _) = await SetUpSquad(bAt: new Vector2i(3, 0));
+        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var threatCoordinates = new EntityCoordinates(gridUid, ThreatPosition);
 
-    /// <summary>
-    ///     With the cvar off, even a lane straight through a teammate costs nothing.
-    /// </summary>
-    [Test]
-    public async Task TestDisabledByCVar()
-    {
+        float GetPenaltyForA(Vector2 candidate, bool aimAtThreat)
+        {
+            return fireLaneSystem.GetFireLanePenalty(
+                aUid,
+                transformSystem.ToMapCoordinates(new EntityCoordinates(gridUid, candidate)),
+                aimAtThreat ? transformSystem.ToMapCoordinates(threatCoordinates) : null);
+        }
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.System<NpcSquadSystem>().ReportThreat(aUid, threatCoordinates);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetPenaltyForA(new Vector2(0.5f, 0.5f), aimAtThreat: true), Is.LessThan(1f),
+                    "A's line to the threat runs straight through B");
+                Assert.That(GetPenaltyForA(new Vector2(6.5f, 0.5f), aimAtThreat: false), Is.LessThan(1f),
+                    "the spot is between B and the threat B is covering");
+                Assert.That(GetPenaltyForA(new Vector2(0.5f, 4.5f), aimAtThreat: true), Is.EqualTo(1f),
+                    "a spot clear of B and of B's line, whose own line misses B, should cost nothing");
+            });
+        });
+
         await OverrideCVar(Side.Server, KsCCVars.NpcSquadFireLanes, false);
 
-        var penalty = await GetPenaltyForA(candidate: new Vector2(0.5f, 0.5f), aimAtThreat: true);
-        Assert.That(penalty, Is.EqualTo(1f));
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(GetPenaltyForA(new Vector2(0.5f, 0.5f), aimAtThreat: true), Is.EqualTo(1f),
+                "with the cvar off, a line through a teammate should cost nothing"));
     }
 
     /// <summary>
@@ -264,6 +272,75 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A juke moves an NPC about instead of the walk it is on, backing it off a target it can shoot. One that holds fire for
+    ///         a friend, and has a spot to go to, is let walk there, all the way: also once it is on the move, with the friend
+    ///         still in its way. There, or with no spot, or only walking up to its target, it jukes: that may clear its shot.
+    /// </summary>
+    [Test]
+    public async Task TestNoJukeOnTheWayToASpotWhileHoldingFire()
+    {
+        var (entManager, gridUid, shooterUid) = await SetUpShooter(StraightGun);
+        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        EntityUid targetUid = default;
+
+        // Long enough to be given somewhere else to go. It takes to shooting after: its shot is clear, which would end the hold.
+        await Pair.Server.WaitPost(() =>
+        {
+            targetUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 4, 0);
+            fireLaneSystem.NoteHeldFire(shooterUid);
+        });
+        await Pair.RunSeconds((float) NpcSquadFireLaneSystem.HoldFireTime.TotalSeconds + 0.1f);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var spot = new EntityCoordinates(gridUid, new Vector2(0.5f, 4.5f));
+            var atTarget = new EntityCoordinates(targetUid, Vector2.Zero);
+
+            entManager.EnsureComponent<NPCRangedCombatComponent>(shooterUid).Target = targetUid;
+            var jukeComponent = entManager.EnsureComponent<NPCJukeComponent>(shooterUid);
+            jukeComponent.JukeType = JukeType.Away;
+            jukeComponent.KsMaxFiringDistance = 9f; // a dead straight gun would have it back off for ever
+
+            Assert.That(fireLaneSystem.NoteHeldFire(shooterUid), "the test needs it to have held fire for long enough");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(JukesInstead(entManager, shooterUid, spot, SteeringStatus.Moving), Is.False, "it should be let walk to its spot");
+                Assert.That(JukesInstead(entManager, shooterUid, atTarget, SteeringStatus.Moving), "its target is no spot of its own");
+                Assert.That(JukesInstead(entManager, shooterUid, spot, SteeringStatus.InRange), "it is there, with nowhere to go");
+
+                // Further than it can go and still be holding fire where it was.
+                transformSystem.SetCoordinates(shooterUid, new EntityCoordinates(gridUid, new Vector2(0.5f, 2.5f)));
+                fireLaneSystem.NoteHeldFire(shooterUid);
+                Assert.That(JukesInstead(entManager, shooterUid, spot, SteeringStatus.Moving), Is.False, "it should be let walk the rest of the way");
+
+                fireLaneSystem.NoteClearShot(shooterUid);
+                Assert.That(JukesInstead(entManager, shooterUid, spot, SteeringStatus.Moving), "with a clear shot it should back off");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     Whether a juke steers <paramref name="uid"/> in place of its walk to <paramref name="destination"/>.
+    /// </summary>
+    private static bool JukesInstead(IEntityManager entManager, EntityUid uid, EntityCoordinates destination, SteeringStatus status)
+    {
+        var steeringComponent = entManager.EnsureComponent<NPCSteeringComponent>(uid);
+        steeringComponent.Coordinates = destination;
+        steeringComponent.Status = status;
+        steeringComponent.CanSeek = true;
+        System.Array.Clear(steeringComponent.Interest);
+
+        var steeringEvent = new NPCSteeringEvent(steeringComponent,
+            entManager.GetComponent<TransformComponent>(uid),
+            entManager.System<SharedTransformSystem>().GetWorldPosition(uid),
+            Angle.Zero);
+        entManager.EventBus.RaiseLocalEvent(uid, ref steeringEvent);
+        return !steeringComponent.CanSeek;
+    }
+
     private const string StraightGun = "KsFireLaneTestStraightGun";
     private const string SprayGun = "KsFireLaneTestSprayGun";
     private const string BurstGun = "KsFireLaneTestBurstGun";
@@ -402,45 +479,5 @@ public sealed class KsNpcSquadFireLaneTest : GameTest
                 "A and B should share a squad"));
 
         return (entManager, gridUid, aUid, bUid);
-    }
-
-    private async Task<float> GetPenaltyForA(Vector2 candidate, bool aimAtThreat)
-    {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var squadSystem = entManager.System<NpcSquadSystem>();
-        var fireLaneSystem = entManager.System<NpcSquadFireLaneSystem>();
-        var transformSystem = entManager.System<SharedTransformSystem>();
-        var map = await Pair.CreateTestMap();
-
-        EntityUid gridUid = default;
-        EntityUid aUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-5, -5), new Vector2i(12, 5)).Owner;
-            aUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
-            SpawnAt(entManager, SyndicateMob, gridUid, 3, 0);
-        });
-
-        await Pair.RunTicksSync(SquadUpdateTicks);
-
-        var penalty = 0f;
-        await server.WaitPost(() =>
-        {
-            Assert.That(squadSystem.TryGetSquad(aUid, out var squad) && squad.Value.Comp.Members.Count == 2,
-                "A and B should share a squad");
-
-            var threatCoordinates = new EntityCoordinates(gridUid, ThreatPosition);
-            squadSystem.ReportThreat(aUid, threatCoordinates);
-
-            penalty = fireLaneSystem.GetFireLanePenalty(
-                aUid,
-                transformSystem.ToMapCoordinates(new EntityCoordinates(gridUid, candidate)),
-                aimAtThreat ? transformSystem.ToMapCoordinates(threatCoordinates) : null);
-        });
-
-        return penalty;
     }
 }

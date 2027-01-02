@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
 
 namespace Content.Server._KS14.Packet.Modules.Base;
@@ -16,16 +15,21 @@ public sealed class InitWidgetMethod : ModuleMethod
         if (Module is not {  } module)
             return;
 
-        if (module.Executor.Comp1.Widgets.Count > module.Executor.Comp1.MaxWidgetCount + 1)
+        var executorComponent = module.Executor.Comp1;
+        if (!executorComponent.Widgets.ContainsKey(widget.Id) && executorComponent.Widgets.Count >= executorComponent.MaxWidgetCount)
+        {
+            module.Log(LogState.Error, "executor-log-widget-limit");
             return;
+        }
 
-        module.Executor.Comp1.Widgets.Remove(widget.Id);
+        if (!module.PacketSystem.TryCopyWidgetElement(executorComponent, widget, out var copy))
+        {
+            module.Log(LogState.Error, "executor-log-widget-too-large");
+            return;
+        }
 
-        module.Executor.Comp1.Widgets.Add(widget.Id, widget);
-        module.PacketSystem.TryWrapSystemCall(() => module.PacketSystem.UserInterfaceSystem.ServerSendUiMessage(
-            module.Executor.Owner,
-            ExecutorUiKey.Key,
-            new WidgetSendMessage(widget)));
+        executorComponent.Widgets[widget.Id] = widget;
+        module.PacketSystem.QueueWidget(executorComponent, copy);
     }
 
     public InitWidgetMethod(PacketModule? module) : base(module)

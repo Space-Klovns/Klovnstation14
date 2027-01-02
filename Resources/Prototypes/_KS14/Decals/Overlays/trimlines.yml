@@ -65,24 +65,134 @@
     state: trimline_se
 
 ## TrimlineArrowCcw
-# LCDC TODO: Sprite
-# - type: decal
-#   id: TrimlineArrowCcw
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_arrow_ccw
+- type: decal
+  id: TrimlineArrowCcwS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_s
+
+- type: decal
+  id: TrimlineArrowCcwN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_n
+
+- type: decal
+  id: TrimlineArrowCcwE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_e
+
+- type: decal
+  id: TrimlineArrowCcwW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_w
+
+- type: decal
+  id: TrimlineArrowCcwSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_se
+
+- type: decal
+  id: TrimlineArrowCcwSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_sw
+
+- type: decal
+  id: TrimlineArrowCcwNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_ne
+
+- type: decal
+  id: TrimlineArrowCcwNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_nw
 
 ## TrimlineArrowCw
-# LCDC TODO: Sprite
-# - type: decal
-#   id: TrimlineArrowCw
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_arrow_cw
+- type: decal
+  id: TrimlineArrowCwS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_s
+
+- type: decal
+  id: TrimlineArrowCwN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_n
+
+- type: decal
+  id: TrimlineArrowCwE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_e
+
+- type: decal
+  id: TrimlineArrowCwW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_w
+
+- type: decal
+  id: TrimlineArrowCwSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_se
+
+- type: decal
+  id: TrimlineArrowCwSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_sw
+
+- type: decal
+  id: TrimlineArrowCwNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_ne
+
+- type: decal
+  id: TrimlineArrowCwNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_nw
 
 ## TrimlineBox
 - type: decal
@@ -193,80 +303,438 @@
     state: trimline_mid_w
 
 ## TrimlineWarn
-# TODO LCDC: Fix sprites for these
-# - type: decal
-#   id: TrimlineWarn
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_warn
+- type: decal
+  id: TrimlineWarnS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_s
+
+- type: decal
+  id: TrimlineWarnN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_n
+
+- type: decal
+  id: TrimlineWarnE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_e
+
+- type: decal
+  id: TrimlineWarnW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_w
+
+- type: decal
+  id: TrimlineWarnSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_se
+
+- type: decal
+  id: TrimlineWarnSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_sw
+
+- type: decal
+  id: TrimlineWarnNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_ne
+
+- type: decal
+  id: TrimlineWarnNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_nw
 
 ## FILLED TRIMLINES
-# TODO LCDC: Fix sprites for these
-# - type: decal
-#   id: TrimlineFill
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_fill
+## TrimlineFill
+- type: decal
+  id: TrimlineFillS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_s
 
-# - type: decal
-#   id: TrimlineFillArrowCcw
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_arrow_ccw_fill
+- type: decal
+  id: TrimlineFillN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_n
 
-# - type: decal
-#   id: TrimlineFillArrowCw
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_arrow_cw_fill
+- type: decal
+  id: TrimlineFillE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_e
 
-# - type: decal
-#   id: TrimlineFillBox
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_box_fill
+- type: decal
+  id: TrimlineFillW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_w
 
-# - type: decal
-#   id: TrimlineFillCorner
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_corner_fill
+- type: decal
+  id: TrimlineFillSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_se
 
-# - type: decal
-#   id: TrimlineFillEnd
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_end_fill
+- type: decal
+  id: TrimlineFillSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_sw
 
-# - type: decal
-#   id: TrimlineFillMid
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_mid_fill
+- type: decal
+  id: TrimlineFillNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_ne
 
-# - type: decal
-#   id: TrimlineFillWarn
-#   tags: ["station", "overlay"]
-#   defaultCustomColor: true
-#   sprite:
-#     sprite: _KS14/Decals/Overlays/trimline.rsi
-#     state: trimline_warn_fill
+- type: decal
+  id: TrimlineFillNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_fill_nw
+
+## TrimlineFillArrowCcw
+- type: decal
+  id: TrimlineFillArrowCcwS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_s
+
+- type: decal
+  id: TrimlineFillArrowCcwN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_n
+
+- type: decal
+  id: TrimlineFillArrowCcwE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_e
+
+- type: decal
+  id: TrimlineFillArrowCcwW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_w
+
+- type: decal
+  id: TrimlineFillArrowCcwSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_se
+
+- type: decal
+  id: TrimlineFillArrowCcwSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_sw
+
+- type: decal
+  id: TrimlineFillArrowCcwNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_ne
+
+- type: decal
+  id: TrimlineFillArrowCcwNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_ccw_fill_nw
+
+## TrimlineFillArrowCw
+- type: decal
+  id: TrimlineFillArrowCwS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_s
+
+- type: decal
+  id: TrimlineFillArrowCwN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_n
+
+- type: decal
+  id: TrimlineFillArrowCwE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_e
+
+- type: decal
+  id: TrimlineFillArrowCwW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_w
+
+- type: decal
+  id: TrimlineFillArrowCwSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_se
+
+- type: decal
+  id: TrimlineFillArrowCwSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_sw
+
+- type: decal
+  id: TrimlineFillArrowCwNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_ne
+
+- type: decal
+  id: TrimlineFillArrowCwNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_arrow_cw_fill_nw
+
+## TrimlineFillBox
+- type: decal
+  id: TrimlineFillBox
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_box_fill
+
+## TrimlineFillCorner
+- type: decal
+  id: TrimlineFillCornerSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_corner_fill_se
+
+- type: decal
+  id: TrimlineFillCornerNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_corner_fill_nw
+
+- type: decal
+  id: TrimlineFillCornerNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_corner_fill_ne
+
+- type: decal
+  id: TrimlineFillCornerSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_corner_fill_sw
+
+## TrimlineFillEnd
+- type: decal
+  id: TrimlineFillEndS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_end_fill_s
+
+- type: decal
+  id: TrimlineFillEndN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_end_fill_n
+
+- type: decal
+  id: TrimlineFillEndE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_end_fill_e
+
+- type: decal
+  id: TrimlineFillEndW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_end_fill_w
+
+## TrimlineFillMid
+- type: decal
+  id: TrimlineFillMidS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_mid_fill_s
+
+- type: decal
+  id: TrimlineFillMidN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_mid_fill_n
+
+- type: decal
+  id: TrimlineFillMidE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_mid_fill_e
+
+- type: decal
+  id: TrimlineFillMidW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_mid_fill_w
+
+## TrimlineFillWarn
+- type: decal
+  id: TrimlineFillWarnS
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_s
+
+- type: decal
+  id: TrimlineFillWarnN
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_n
+
+- type: decal
+  id: TrimlineFillWarnE
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_e
+
+- type: decal
+  id: TrimlineFillWarnW
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_w
+
+- type: decal
+  id: TrimlineFillWarnSe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_se
+
+- type: decal
+  id: TrimlineFillWarnSw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_sw
+
+- type: decal
+  id: TrimlineFillWarnNe
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_ne
+
+- type: decal
+  id: TrimlineFillWarnNw
+  tags: ["station", "overlay"]
+  defaultCustomColor: true
+  sprite:
+    sprite: _KS14/Decals/Overlays/trimline.rsi
+    state: trimline_warn_fill_nw
 
 ### UNIQUE TRIMLINES
 ## TrimlineShrinkCcw

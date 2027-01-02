@@ -58,7 +58,11 @@ public sealed class KsSomethingTest : GameTest
 - **Advance time** with `await Pair.RunTicksSync(n)`, which ticks both sides and lets state reach the client. A
   client assertion straight after a server change, with no ticks between, reads stale state.
 - **A test map:** `var testMap = await Pair.CreateTestMap();`. Spawn on `testMap.MapId`, or on `testMap.Grid` for
-  anything that needs floor.
+  anything that needs floor. Deleted when the pair is recycled, as is what `SSpawn` and its variants made. **Nothing else is**: not a
+  `LoadTestMap` map, nor the first of two `CreateTestMap` maps. A test that makes those, or spawns off the test map by
+  other means, deletes them itself or sets `Dirty = true`.
+- **An empty planet pauses itself**, usually as soon as it is made (`KsPlanetSystem.Pausing.cs`), and `EntityQueryEnumerator`
+  then finds nothing on it. Pass `pauseWhenEmpty: false` to `CreatePlanet` or `MakePlanet` (setting it later unpauses nothing), or put a player there.
 - **Read client state** with `client.WaitPost`, and use `AllEntityQueryEnumerator` unless you mean to skip paused
   entities (CONTRIBUTING §4). Client-only entities, such as stand-in lights or effects, exist only there.
 
@@ -107,9 +111,11 @@ local uid number, as in the `component-state` skill (*`[Access]` and ViewVariabl
 
 ### CVars
 
-- `await OverrideCVar(Side.Server, KsCCVars.Something, true)` for a `SERVER | REPLICATED` cvar. It reaches the
-  client after a tick.
+- `await OverrideCVar(Side.Server, KsCCVars.Something, true)` for a `SERVER | REPLICATED` cvar. The call
+  returns once the client has it.
 - A `CLIENT` cvar can only be set with `Side.Client`. Setting it on the server is silently ignored (CONTRIBUTING §6).
+- That means `OverrideCVar` runs ticks (unless passed `sync: false`). Set cvars before the moment you measure from, not between setting
+  up a state and asserting on it.
 - Toggle the feature within the test and assert both ways. "Nothing happens while it's off" is half of the proof.
 - **A recycled pair turns changed defaults into explicit values.** Before reuse, the pool resets every cvar a test
   changed by calling `SetCVar` with the old value (the log reads `Resetting cvar <name> to <value>`). An explicit
@@ -148,18 +154,30 @@ report anything visual as unverified until it has been seen in game.
 
 ```sh
 # one feature, Debug, with a readable failure list
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~_KS14.Portal" \
-  --logger "trx;LogFileName=portal.trx"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug \
+  --logger "trx;LogFileName=portal.trx" -- RunConfiguration.TreatNoTestsAsError=true NUnit.Where="test =~ '_KS14[.]Portal'"
 
 # a single test, when proving it red or when it only fails in a batch
-dotnet test ... -c Debug --filter "FullyQualifiedName~KsPortalTravelTest.TestWalkingMoverLoopsAHallway"
+dotnet test ... -c Debug -- NUnit.Where="test =~ 'KsPortalTravelTest[.]TestWalkingMoverLoopsAHallway'"
 ```
+
+- **`NUnit.Where`, not `--filter`**: `--filter` spends minutes choosing tests on this suite, which is why CI doesn't use it.
+  Two regexes join with `|`. There are no backslash escapes, so `\.` matches nothing: write `[.]`, and pass
+  `TreatNoTestsAsError` so that an empty selection fails instead of passing.
+- **A run has a time limit** (`MaximumTotalTestingTimeLimit` in `PoolManagerTestEventHandler`). Past it the pool shuts down, and every test still waiting fails
+  at once with "Pool manager has not been initialized". That is the limit, not those tests: split the run by folder or class.
+- **`--no-build` runs whatever is in `bin/`**, which Release and Debug share. Build Debug again after a Release build, and
+  stop when a build fails, or the tests pass on old code.
+- **Run new tests without the private modules too**, as one of CI's two runs does (swap the `_KsModule*` folders for empty
+  ones, and put them back). Build first and test with `--no-build`, as a build restores the modules unless
+  `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE` exists. What usually fails is a test prototype that leaves out a field whose default names a private
+  prototype: set every such field.
 
 - **A running client or server locks `bin/`.** Build into another folder two levels down, so the content root is
   still found at `../../`: `-p:OutputPath="<repo>/bin/kstest/"`. Delete it afterwards.
 - **"NotExecuted: Test was dirty-disposed"** in a batch can hide a real assertion failure. Rerun that test alone
   (the `npc-htn` skill has the details).
-- **A filter selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
+- **A `--filter` selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
   adapter runs every test and only reports the ones that match the filter. The run reports its own tests as passed,
   then keeps running unreported ones until a timeout kills it, and the kill shows as "Test host process crashed".
   Per-prototype tests reach that limit alone (`ConstructionComponentValid`, `TestDamageableComponents`). Append
@@ -189,13 +207,34 @@ left (`KsCrewVehicleDriveTestBase`'s `SimulateLatencyAsync` and `KsReleaseMoveme
 
 Finding the leaker:
 
-1. Run the failing test after one suspect: `--filter "FullyQualifiedName~Suspect|FullyQualifiedName~Victim"`.
+1. Run the failing test after one suspect: `NUnit.Where="test =~ 'Suspect|Victim'"`.
 2. Bisect the batch by halves until the smallest set that still fails is found.
 3. While hunting, assert the suspected state at the start of the victim (the key state, the pending inputs, a
    system's field): the run then names the leak instead of failing strangely two tests later.
 
 The rule: a test that changes pair-wide state restores it on teardown, preferably through a helper that does it
 (`KsReleaseMovementKeys`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
+
+## Tests that fail now and then
+
+A test that fails at random has a cause, in the game or in the test. Find it: rerunning hides both kinds. The usual ones:
+
+- **A random seed nobody reports.** Set the seed, or put it in the assertion message, so a failure can be replayed.
+- **A random outcome tried once.** Loop until it happens, up to a generous cap.
+- **Someone else's message.** A pooled map has other creatures and devices on it: assert on the popup or sound your subject
+  makes, not on there being none.
+- **A gap between setting up and measuring.** A periodic pass (atmos, power, regeneration) can run in between. Do both in one
+  tick.
+- **A value still settling**, such as power on a large grid that has just started. Wait until it stops changing.
+- **A random layout that happened to be far enough.** A generated map promises no distance: place the "far" thing yourself, and
+  on floor, or it isn't there to be found at all.
+- **The server's age.** Tests share servers, so `CurTime` is anything by the time yours starts. Measure from a time the test
+  took, and set the hour of a time-of-day test rather than waiting for it.
+- **Watching on after the point is proven.** What an NPC does next is its own business: stop at the thing you test.
+- **A wall-clock or allocation bound met once.** Take the quietest of several rounds; a real regression fails them all.
+
+Say in the message what was found (which popup, which entity), not only that something was. Most CI failures can't be rerun
+with a debugger.
 
 ## A test that never fails is worse than no test
 
@@ -206,6 +245,13 @@ nobody looks again. Two ways to get there without carelessness:
   passed with the obstruction event unsubscribed, because the ordinary slice-crossing path put the faller on that map
   anyway. When a subsystem has two routes to the same outcome, name the one the test pins and test the other separately.
 - **The environment is more permissive than production**, as with PVS below.
+- **"It doesn't happen", with nothing to show that it could.** The mob may have been asleep, the map paused, or the periodic
+  update that does it not due yet. Add a control in the same test where it does happen, and wait at least as long as that
+  update's period.
+- **An NPC doing the right thing for another reason.** One with solo settings keeps its distance whatever its orders say,
+  so an order it never got looks obeyed: give it a squadmate, or assert on the order's own effect.
+- **Breaking a file the subject doesn't use.** Raid NPCs and station NPCs have HTN files of their own. Follow the prototype's
+  root task before deciding what to break.
 
 Fix the test in the same change as the bug; deleting it beats leaving it. The reverse happens too: in a batch, a failed
 `GameTest` can show as `Skipped` or `NotExecuted` with only `Test was dirty-disposed.` in the trx and console. Treat that
@@ -219,6 +265,9 @@ The cheapest way to break the code and watch the test go red:
 2. Run just that test in Debug and see it fail **with the message you wrote**. A failure somewhere else means the
    test is broken, not proven.
 3. Put the line back, rerun, and see it pass.
+
+A fix with several parts is proven **one part at a time**: with all of them out, any single test goes red and says nothing
+about the rest. A part that nothing needs is either untested or not needed.
 
 If it can't be made to fail, it is checking something other than your code. Find the second route to the same
 outcome and pin the one you mean.

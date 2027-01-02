@@ -49,7 +49,7 @@ public sealed partial class NpcDoorSystem
             !CanBeOpenedByHand(doorComponent) ||
             doorComponent.State == DoorState.Welded ||
             IsBolted(doorUid) ||
-            IsUnpoweredAirlock(doorUid) ||
+            IsUnpowered(doorUid) ||
             IsFirelockHoldingBack(npcUid, doorUid))
             return NpcDoorAccess.Locked;
 
@@ -67,14 +67,24 @@ public sealed partial class NpcDoorSystem
 
     /// <summary>
     ///     Whether <paramref name="doorUid"/> is a powered firelock holding back pressure or fire, which anyone can see by
-    ///         its warning lights, and which only opens for someone its access reader lets override that.
+    ///         its warning lights, and which only opens for someone its access reader lets override that. Once it has refused
+    ///         <paramref name="npcUid"/>, that is not them, whatever their access looks like.
     /// </summary>
     private bool IsFirelockHoldingBack(EntityUid npcUid, EntityUid doorUid)
     {
         return _firelockQuery.TryComp(doorUid, out var firelockComponent) &&
             firelockComponent.Powered &&
             firelockComponent.IsLocked &&
-            !(RequiresAccess(doorUid) && HasAdvertisedAccess(npcUid, doorUid));
+            (IsNoGo(npcUid, doorUid) || !RequiresAccess(doorUid) || !HasAdvertisedAccess(npcUid, doorUid));
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="npcUid"/> pries open firelocks that are holding something back. See
+    ///         <see cref="NpcDoorUserComponent.PriesLockedFirelocks"/>.
+    /// </summary>
+    public bool PriesLockedFirelocks(EntityUid npcUid)
+    {
+        return _doorUserQuery.TryComp(npcUid, out var doorUserComponent) && doorUserComponent.PriesLockedFirelocks;
     }
 
     private bool IsBolted(EntityUid doorUid)
@@ -82,9 +92,14 @@ public sealed partial class NpcDoorSystem
         return _doorBoltQuery.TryComp(doorUid, out var doorBoltComponent) && doorBoltComponent.BoltsDown;
     }
 
-    private bool IsUnpoweredAirlock(EntityUid doorUid)
+    /// <summary>
+    ///     Whether <paramref name="doorUid"/> needs power to open by hand, and has none: an airlock or a firelock. Dark, so
+    ///         anyone can see it.
+    /// </summary>
+    private bool IsUnpowered(EntityUid doorUid)
     {
-        return _airlockQuery.TryComp(doorUid, out var airlockComponent) && !airlockComponent.Powered;
+        return _airlockQuery.TryComp(doorUid, out var airlockComponent) && !airlockComponent.Powered ||
+            _firelockQuery.TryComp(doorUid, out var firelockComponent) && !firelockComponent.Powered;
     }
 
     /// <summary>

@@ -62,7 +62,6 @@ public sealed partial class KsMinigameLobbySystem
         }
 
         _matchesStarted.Clear();
-        _createAllowedAt.Clear();
     }
 
     public override void Update(float frameTime)
@@ -72,14 +71,7 @@ public sealed partial class KsMinigameLobbySystem
         var now = _gameTiming.CurTime;
         var recheck = now >= _nextRearm;
         if (recheck)
-        {
             _nextRearm = now + RearmInterval;
-            foreach (var (key, allowedAt) in _createAllowedAt)
-            {
-                if (allowedAt <= now)
-                    _createAllowedAt.Remove(key);
-            }
-        }
 
         var query = EntityQueryEnumerator<KsMinigameLobbyComponent>();
         while (query.MoveNext(out var uid, out var lobby))
@@ -87,8 +79,8 @@ public sealed partial class KsMinigameLobbySystem
             if (EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
-            if (recheck)
-                RearmCountdown((uid, lobby));
+            if (recheck && _countdown.TryRearm((uid, lobby)))
+                Changed();
 
             if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt == null && now >= lobby.IdleCloseAt)
                 _due.Add(((uid, lobby), KsMinigameCloseReason.Idle));
@@ -113,7 +105,7 @@ public sealed partial class KsMinigameLobbySystem
             if (CanStart(lobby) is { } cannotStart)
             {
                 // Something changed under the countdown: cancel it and say why, rather than start anyone unprepared.
-                CancelCountdown(lobby);
+                _countdown.Cancel(lobby);
                 TellMembers(lobby, cannotStart);
                 Changed();
                 continue;

@@ -163,6 +163,15 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         // Heavy attack.
         if (altDown == BoundKeyState.Down)
         {
+            // KS14 start: shove a mob clicked on directly, and wide swing anywhere else
+            if (weaponUid == entity && TryComp<KsShoveOrSwingComponent>(entity, out var ksShoveOrSwing))
+            {
+                var clickedUid = (_stateManager.CurrentState as GameplayStateBase)?.GetClickedEntity(mousePos);
+                KsShoveOrSwing((entity, ksShoveOrSwing), clickedUid, coordinates, weapon);
+                return;
+            }
+            // KS14 end
+
             // If it's an unarmed attack then do a disarm
             if (weapon.AltDisarm && (weaponUid == entity || HasComp<Content.Shared._KS14.ShoveWeapon.KsShoveWeaponComponent>(weaponUid) /* KS14: held items that shove */))
             {
@@ -240,7 +249,10 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
             distance = component.Range;
         }
 
-        var entities = GetNetEntityList(ArcRayCast(userPos, arcAngle, arcWidth, distance, userXform.MapID, user).ToList());
+        // What the swing passes over is dropped here too, or it could crowd the others out of the trim below.
+        var entities = GetNetEntityList(ArcRayCast(userPos, arcAngle, arcWidth, distance, userXform.MapID, user)
+            .Where(targetUid => KsCanWideSwingHit(user, targetUid))
+            .ToList());
         // KS14 end
         RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities.GetRange(0, Math.Min(MaxTargets, entities.Count)), GetNetCoordinates(coordinates)));
     }

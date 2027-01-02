@@ -39,27 +39,19 @@ public sealed class KsSurgicalMovementRiskTest : InteractionTest
     private const string Patient = "KsTestSurgicalMovementPatient";
 
     [Test]
-    public async Task WalkingWithAnOpenIncisionBleeds()
+    public async Task OnlyWalkingWithSomethingOpenIsARisk()
     {
         await SpawnTarget(Patient);
         await SetNode("OpenIncision");
 
         Assert.That(Bleed(), Is.GreaterThan(0f), "walking with the incision open should make it bleed");
         Assert.That(Unconscious(), Is.False, "an incision alone shouldn't knock anyone out");
-    }
 
-    [Test]
-    public async Task WalkingWithTheRibcageOpenKnocksThemOut()
-    {
         await SpawnTarget(Patient);
         await SetNode("Saw open ribcage");
 
         Assert.That(Unconscious(), Is.True, "walking with the ribcage open should knock them out");
-    }
 
-    [Test]
-    public async Task LyingDownIsSafe()
-    {
         await SpawnTarget(Patient);
         await Server.WaitPost(() =>
             SEntMan.System<StandingStateSystem>().Down(STarget!.Value, playSound: false, dropHeldItems: false, force: true));
@@ -68,7 +60,7 @@ public sealed class KsSurgicalMovementRiskTest : InteractionTest
         Assert.Multiple(() =>
         {
             Assert.That(Bleed(), Is.Zero, "lying down shouldn't tear anything");
-            Assert.That(Unconscious(), Is.False);
+            Assert.That(Unconscious(), Is.False, "lying down shouldn't knock anyone out");
         });
     }
 

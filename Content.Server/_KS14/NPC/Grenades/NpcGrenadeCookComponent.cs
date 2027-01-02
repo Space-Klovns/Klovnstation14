@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Grenades;
 ///         <see cref="NpcGrenadeThrowerComponent.Cooks"/>), for as long as it does. Everything that makes the throw safe
 ///         is in <see cref="NpcGrenadeSystem"/>: whatever ends the hold, the grenade leaves the hand first.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(NpcGrenadeSystem))]
 public sealed partial class NpcGrenadeCookComponent : Component
 {
@@ -26,6 +26,7 @@ public sealed partial class NpcGrenadeCookComponent : Component
     ///         short is made with that much fuse still to go.
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan ReleaseAt;
 
     /// <summary>
@@ -33,6 +34,7 @@ public sealed partial class NpcGrenadeCookComponent : Component
     ///         running (a death, a sleeping NPC, a plan dropped without a word) cannot be trusted to end it.
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan LeaseUntil;
 
     /// <summary>

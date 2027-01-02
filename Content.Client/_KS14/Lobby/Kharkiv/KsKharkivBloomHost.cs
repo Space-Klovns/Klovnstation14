@@ -59,7 +59,7 @@ public sealed partial class KsKharkivBloomHost : Control
     {
         IoCManager.InjectDependencies(this);
 
-        _renderScenePass = () => RenderChildren(_passHandle!, _sceneSize);
+        _renderScenePass = () => RenderChildren(_passHandle!);
         _tightHorizontalPass = () => Blit(_passHandle!, _scene!, _tightHorizontalShader!, _tight!.Size);
         _tightVerticalPass = () => Blit(_passHandle!, _tightHorizontal!, _tightVerticalShader!, _tight!.Size);
         _wideHorizontalPass = () => Blit(_passHandle!, _tight!, _wideHorizontalShader!, _wide!.Size);
@@ -128,7 +128,7 @@ public sealed partial class KsKharkivBloomHost : Control
         screen.SetTransform(oldTransform);
     }
 
-    private void RenderChildren(IRenderHandle handle, Vector2i size)
+    private void RenderChildren(IRenderHandle handle)
     {
         var drawing = handle.DrawingHandleScreen;
         var oldTransform = drawing.GetTransform();
@@ -136,23 +136,12 @@ public sealed partial class KsKharkivBloomHost : Control
         drawing.SetTransform(Matrix3x2.Identity);
         drawing.Modulate = Color.White;
 
-        var total = 0;
-        var transform = Matrix3x2.Identity;
-        var scissor = UIBox2i.FromDimensions(Vector2i.Zero, size);
         for (var i = 0; i < ChildCount; i++)
         {
             var child = GetChild(i);
-            var childArguments = new ControlRenderArguments
-            {
-                Handle = handle,
-                Total = ref total,
-                Position = child.PixelPosition,
-                Modulate = Color.White,
-                ScissorBox = scissor,
-                CoordinateTransform = ref transform,
-            };
 
-            UserInterfaceManager.RenderControl(in childArguments, child);
+            // Not a ControlRenderArguments of our own: a client's sandbox can reject its ref fields.
+            UserInterfaceManager.RenderControl(handle, child, child.PixelPosition);
         }
 
         handle.SetScissor(null);

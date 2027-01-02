@@ -1,0 +1,8 @@
+- type: alert
+  id: KsFloodLatched
+  clickEvent: !type:KsFloodReleaseAlertEvent
+  icons:
+  - sprite: _KS14/Flood/infector.rsi
+    state: static
+  name: alerts-ks-flood-latched-name
+  description: alerts-ks-flood-latched-desc

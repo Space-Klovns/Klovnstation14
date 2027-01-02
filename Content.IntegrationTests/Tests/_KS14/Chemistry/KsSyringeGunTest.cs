@@ -193,23 +193,6 @@ public sealed class KsSyringeGunTest : GameTest
         });
     }
 
-    /// <summary>
-    ///     Being ammo is the embedding and injecting components together; a syringe that no gun takes carries neither.
-    /// </summary>
-    [Test]
-    public async Task BluespaceSyringeIsNotAmmo()
-    {
-        var map = await Pair.CreateTestMap();
-
-        await Server.WaitAssertion(() =>
-        {
-            var bluespace = SEntMan.SpawnEntity(BluespaceSyringePrototype, map.GridCoords);
-            Assert.That(SEntMan.HasComponent<EmbeddableProjectileComponent>(bluespace), Is.False);
-            Assert.That(SEntMan.HasComponent<SolutionInjectOnEmbedComponent>(bluespace), Is.False);
-            Assert.That(SEntMan.HasComponent<SolutionInjectWhileEmbeddedComponent>(bluespace), Is.False);
-        });
-    }
-
     [Test]
     public async Task GunsHoldOneOrdinarySyringe()
     {
@@ -218,6 +201,13 @@ public sealed class KsSyringeGunTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var storage = Server.System<SharedStorageSystem>();
+
+            // Being ammo is the embedding and injecting components together; a syringe that no gun takes carries neither.
+            var notAmmo = SEntMan.SpawnEntity(BluespaceSyringePrototype, map.GridCoords);
+            Assert.That(SEntMan.HasComponent<EmbeddableProjectileComponent>(notAmmo), Is.False, "A bluespace syringe sticks in people.");
+            Assert.That(SEntMan.HasComponent<SolutionInjectOnEmbedComponent>(notAmmo), Is.False, "A bluespace syringe injects on impact.");
+            Assert.That(SEntMan.HasComponent<SolutionInjectWhileEmbeddedComponent>(notAmmo), Is.False, "A bluespace syringe injects while stuck in someone.");
+
             foreach (var gunPrototype in new[] { MedicalGun, TraitorGun })
             {
                 var gun = SEntMan.SpawnEntity(gunPrototype, map.GridCoords);

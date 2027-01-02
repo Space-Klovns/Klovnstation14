@@ -15,7 +15,7 @@
     latentHeat: 250
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   metabolisms:
     Bloodstream:
       effects:
@@ -33,6 +33,7 @@
   physicalDesc: reagent-physical-desc-powdery
   flavor: bitter
   color: "#23201e"
+  ksReflectivity: 0
   meltingPoint: 3800
   fluidmos:
     molarMass: 12

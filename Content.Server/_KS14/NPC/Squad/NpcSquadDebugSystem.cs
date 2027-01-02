@@ -1,7 +1,8 @@
 using Content.Server._KS14.NPC.Debug;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Content.Server.Administration;
@@ -28,7 +29,8 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
     [Dependency] private NpcMeterSystem _npcMeterSystem = default!;
     [Dependency] private KillZones.NpcKillZoneSystem _npcKillZoneSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
+    [Dependency] private NpcHuntSystem _npcHuntSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcPerceptionComponent> _perceptionQuery = default!;
@@ -120,7 +122,7 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
         while (lonerEnumerator.MoveNext(out var uid, out var squadMemberComponent))
         {
             if (squadMemberComponent.Squad != null ||
-                !_npcSquadTacticsSystem.TryGetOrder(uid, out _) && !_metersQuery.HasComp(uid))
+                !_npcSquadOrderSystem.TryGetOrder(uid, out _) && !_metersQuery.HasComp(uid))
                 continue;
 
             var netCoordinates = GetNetCoordinates(Transform(uid).Coordinates);
@@ -224,7 +226,7 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
 
     private void AddOrder(SquadDebugSquad squad, EntityUid memberUid, NetCoordinates memberNetCoordinates)
     {
-        if (!_npcSquadTacticsSystem.TryGetOrder(memberUid, out var order) || !TryGetNetSnapshot(order.Coordinates, out var orderNetCoordinates))
+        if (!_npcSquadOrderSystem.TryGetOrder(memberUid, out var order) || !TryGetNetSnapshot(order.Coordinates, out var orderNetCoordinates))
             return;
 
         squad.Orders.Add(new SquadDebugOrder(memberNetCoordinates, orderNetCoordinates, order.Kind));
@@ -245,7 +247,7 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
 
     private void AddHunt(SquadDebugSquad squad, EntityUid issuerUid)
     {
-        if (_npcSquadTacticsSystem.GetHunt(issuerUid) is not { } hunt)
+        if (_npcHuntSystem.GetHunt(issuerUid) is not { } hunt)
             return;
 
         squad.HuntPhase = hunt.Phase;

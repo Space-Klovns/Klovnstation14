@@ -67,30 +67,12 @@ public sealed class KsCanFlashTest : GameTest
     }
 
     /// <summary>
-    ///     Asking can happen any number of times, for a flash that never comes, so it does nothing.
+    ///     Asking can happen any number of times, for a flash that never comes, so it does nothing. Status effects are asked
+    ///         too: what cannot see cannot be flashed. And a flash that pierces protection reaches what is protected, and
+    ///         the answer has to say so.
     /// </summary>
     [Test]
-    public async Task TestAskingChangesNothing()
-    {
-        var entManager = Pair.Server.EntMan;
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var uid = entManager.SpawnEntity(Shade, MapCoordinates.Nullspace);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(entManager.System<SharedFlashSystem>().CanFlash(uid), "nothing protects it");
-                Assert.That(entManager.System<DamageableSystem>().GetTotalDamage(uid).Float(), Is.Zero, "and asking should not have hurt it");
-            });
-        });
-    }
-
-    /// <summary>
-    ///     Status effects are asked too: what cannot see cannot be flashed.
-    /// </summary>
-    [Test]
-    public async Task TestBlindnessStopsFlashes()
+    public async Task TestAskingChangesNothingAndCountsBlindnessAndProtection()
     {
         var entManager = Pair.Server.EntMan;
 
@@ -99,30 +81,15 @@ public sealed class KsCanFlashTest : GameTest
             var flashSystem = entManager.System<SharedFlashSystem>();
             var uid = entManager.SpawnEntity(Shade, MapCoordinates.Nullspace);
 
-            Assert.That(flashSystem.CanFlash(uid), "it can see");
+            Assert.That(flashSystem.CanFlash(uid), "nothing protects it, and it can see");
+            Assert.That(entManager.System<DamageableSystem>().GetTotalDamage(uid).Float(), Is.Zero, "and asking should not have hurt it");
+
             Assert.That(entManager.System<StatusEffectsSystem>().TryAddStatusEffectDuration(uid, Blindness, TimeSpan.FromMinutes(1)), "blindness should apply");
-            Assert.That(flashSystem.CanFlash(uid), Is.False, "now it cannot");
-        });
-    }
+            Assert.That(flashSystem.CanFlash(uid), Is.False, "blinded, it cannot be flashed");
 
-    /// <summary>
-    ///     A flash that pierces protection reaches what is protected, and the answer has to say so.
-    /// </summary>
-    [Test]
-    public async Task TestOverridePiercesProtection()
-    {
-        var entManager = Pair.Server.EntMan;
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var flashSystem = entManager.System<SharedFlashSystem>();
-            var uid = entManager.SpawnEntity(ProtectedShade, MapCoordinates.Nullspace);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(flashSystem.CanFlash(uid), Is.False, "protection stops an ordinary flash");
-                Assert.That(flashSystem.CanFlash(uid, flashOverride: true), "but not this one");
-            });
+            var protectedUid = entManager.SpawnEntity(ProtectedShade, MapCoordinates.Nullspace);
+            Assert.That(flashSystem.CanFlash(protectedUid), Is.False, "protection stops an ordinary flash");
+            Assert.That(flashSystem.CanFlash(protectedUid, flashOverride: true), "but not one that pierces it");
         });
     }
 }

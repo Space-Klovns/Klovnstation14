@@ -24,9 +24,10 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
 
     private ISawmill _sawmill = default!;
 
-    private EntityQuery<MapGridComponent> _gridQuery;
-    private EntityQuery<KsThermalSourceComponent> _thermalSourceQuery;
-    private EntityQuery<KsRadarSourceComponent> _radarSourceQuery;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<KsThermalSourceComponent> _thermalSourceQuery = default!;
+    [Dependency] private EntityQuery<KsRadarSourceComponent> _radarSourceQuery = default!;
+    [Dependency] private EntityQuery<KsGridSignatureComponent> _signatureQuery = default!;
 
     private readonly HashSet<string> _warnedUnknown = new();
 
@@ -38,8 +39,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     // Per-grid totals, recomputed only when the grid's skin geometry changes: the old
     // per-tick crawl re-walked every wall in the game (~2ms, station-size-unbounded).
     // One shared build: heat and RCS differ per wall but share the 8-tile exposure count.
-    private readonly Dictionary<EntityUid, float> _thermalCache = new();
-    private readonly Dictionary<EntityUid, float> _radarCache = new();
     private readonly HashSet<EntityUid> _dirtySignatureGrids = new();
 
     /// <summary>
@@ -61,9 +60,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         base.Initialize();
 
         _sawmill = Logger.GetSawmill("ks.sensors.intel");
-        _gridQuery = GetEntityQuery<MapGridComponent>();
-        _thermalSourceQuery = GetEntityQuery<KsThermalSourceComponent>();
-        _radarSourceQuery = GetEntityQuery<KsRadarSourceComponent>();
     }
 
     // The full geometry-change surface: walls entering/leaving the hull, and tile
@@ -90,8 +86,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGridRemoval(GridRemovalEvent args)
     {
-        _thermalCache.Remove(args.EntityUid);
-        _radarCache.Remove(args.EntityUid);
         _dirtySignatureGrids.Remove(args.EntityUid);
     }
 
@@ -113,7 +107,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (_dirtySignatureGrids.Count > 0)
             BuildSignatureCaches();
 
-        return _thermalCache.GetValueOrDefault(grid);
+        return _signatureQuery.CompOrNull(grid)?.Thermal ?? 0f;
     }
 
     /// <summary>
@@ -128,7 +122,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (_dirtySignatureGrids.Count > 0)
             BuildSignatureCaches();
 
-        return _radarCache.GetValueOrDefault(grid);
+        return _signatureQuery.CompOrNull(grid)?.Radar ?? 0f;
     }
 
     /// <summary>
@@ -140,8 +134,11 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     {
         foreach (var grid in _dirtySignatureGrids)
         {
-            _thermalCache.Remove(grid);
-            _radarCache.Remove(grid);
+            if (_signatureQuery.TryComp(grid, out var staleComponent))
+            {
+                staleComponent.Thermal = 0f;
+                staleComponent.Radar = 0f;
+            }
         }
 
         var thermalQuery = AllEntityQuery<KsThermalSourceComponent, TransformComponent>();
@@ -154,10 +151,11 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (exposed == 0)
                 continue;
 
-            _thermalCache[gridUid] = _thermalCache.GetValueOrDefault(gridUid) + source.Signature * exposed;
+            var signatureComponent = EnsureComp<KsGridSignatureComponent>(gridUid);
+            signatureComponent.Thermal += source.Signature * exposed;
 
             if (_radarSourceQuery.TryGetComponent(uid, out var radarSource))
-                _radarCache[gridUid] = _radarCache.GetValueOrDefault(gridUid) + radarSource.Signature * exposed;
+                signatureComponent.Radar += radarSource.Signature * exposed;
         }
 
         var radarQuery = AllEntityQuery<KsRadarSourceComponent, TransformComponent>();
@@ -173,7 +171,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (exposed == 0)
                 continue;
 
-            _radarCache[gridUid] = _radarCache.GetValueOrDefault(gridUid) + source.Signature * exposed;
+            EnsureComp<KsGridSignatureComponent>(gridUid).Radar += source.Signature * exposed;
         }
 
         _dirtySignatureGrids.Clear();
@@ -218,7 +216,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     ///         <see cref="KsSensorIntelPrototype.NoneLabel"/> line, or is dropped entirely
     ///         when that is null.
     /// </summary>
-    public Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Evaluate(
+    public Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Evaluate(
         List<ProtoId<KsSensorIntelPrototype>> intel,
         EntityUid targetGrid,
         PhysicsComponent physics,
@@ -227,7 +225,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (intel.Count == 0)
             return null;
 
-        var result = new Dictionary<ProtoId<KsSensorIntelPrototype>, string>(intel.Count);
+        var result = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>(intel.Count);
 
         foreach (var id in intel)
         {
@@ -245,19 +243,19 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
                 // The metric is not applicable to this grid (e.g. TopSpeed on an
                 // engineless hull).
                 if (proto.NoneLabel is { } none)
-                    result[id] = Loc.GetString(none);
+                    result[id] = new KsIntelReadout(none);
 
                 continue;
             }
 
-            result[id] = Format(proto, value);
+            result[id] = BuildReadout(proto, value);
         }
 
         return result;
     }
 
     /// <summary>
-    ///     Formats one already-measured value through its prototype's presentation rules
+    ///     Puts one already-measured value through its prototype's presentation rules
     ///         (scale, thresholds, value format), for readouts whose quantity does not come
     ///         from the target grid and so cannot go through <see cref="Evaluate"/>.
     ///     <see cref="KsSensorMetric.EmitterRange"/> is the case: ELINT measures the
@@ -267,7 +265,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     ///     Returns null when the sensor does not declare a readout for
     ///         <paramref name="metric"/>, so the YAML intel list still gates it.
     /// </summary>
-    public (ProtoId<KsSensorIntelPrototype> Id, string Value)? FormatDeclaredMetric(
+    public (ProtoId<KsSensorIntelPrototype> Id, KsIntelReadout Value)? EvaluateDeclaredMetric(
         List<ProtoId<KsSensorIntelPrototype>> declared,
         KsSensorMetric metric,
         float value)
@@ -277,7 +275,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (!ProtoMan.TryIndex(id, out var proto) || proto.Metric != metric)
                 continue;
 
-            return (id, Format(proto, value));
+            return (id, BuildReadout(proto, value));
         }
 
         return null;
@@ -286,7 +284,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     /// <summary>
     ///     The raw physical quantity a metric measures, or null when it does not apply to
     ///         this grid. The only place a metric maps to server computation; presentation
-    ///         (banding/formatting/units) is prototype data handled by <see cref="Format"/>.
+    ///         (banding/formatting/units) is prototype data handled by <see cref="BuildReadout"/>.
     /// </summary>
     private float? ComputeMetric(KsSensorMetric metric, EntityUid targetGrid, PhysicsComponent physics, MapGridComponent grid)
     {
@@ -336,14 +334,14 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Turns a raw metric value into its display string per the prototype's
+    ///     Turns a raw metric value into what the client shows, per the prototype's
     ///         presentation data. Thresholds (when present) classify the scaled
     ///         value into the first band it falls strictly under, with the last
     ///         band a catch-all. Otherwise <see cref="KsSensorIntelPrototype.ValueFormat"/>
     ///         formats the scaled+rounded number; a prototype with neither falls
-    ///         back to the rounded integer as a bare string.
+    ///         back to the bare rounded integer.
     /// </summary>
-    private string Format(KsSensorIntelPrototype proto, float value)
+    private static KsIntelReadout BuildReadout(KsSensorIntelPrototype proto, float value)
     {
         value *= proto.Scale;
 
@@ -351,25 +349,18 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         {
             foreach (var band in proto.Thresholds)
                 if (value < band.Below)
-                    return Loc.GetString(band.Label);
+                    return new KsIntelReadout(band.Label);
 
             // All finite bounds exceeded: a well-formed list ends in a catch-all
             // band (Below defaulting to +inf), so this is that catch-all.
-            return Loc.GetString(proto.Thresholds[^1].Label);
-        }
-
-        if (proto.ValueFormat is { } fmt)
-        {
-            // Round 0 renders an integer ("100", not "100.0"); a positive Round
-            // keeps that many decimals.
-            if (proto.Round <= 0)
-                return Loc.GetString(fmt, ("value", (int) MathF.Round(value)));
-
-            return Loc.GetString(fmt, ("value", MathF.Round(value, proto.Round)));
+            return new KsIntelReadout(proto.Thresholds[^1].Label);
         }
 
         // Misconfigured prototype (no thresholds, no value format): still show
         // something meaningful rather than an empty line.
-        return ((int) MathF.Round(value)).ToString();
+        if (proto.ValueFormat is not { } format)
+            return new KsIntelReadout(null, MathF.Round(value));
+
+        return new KsIntelReadout(format, MathF.Round(value, Math.Max(0, proto.Round)));
     }
 }

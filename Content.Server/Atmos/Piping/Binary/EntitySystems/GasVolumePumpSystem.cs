@@ -79,7 +79,7 @@ namespace Content.Server.Atmos.Piping.Binary.EntitySystems
             var transferRatio = transferVol / inlet.Air.Volume;
 
             // Make sure we don't pump over the pressure limit.
-            var limitRatio = AtmosphereSystem.FractionToMaxPressure(inlet.Air, outlet.Air, pump.HigherThreshold);
+            var limitRatio = _atmosphereSystem/* KS14: AtmosphereSystem -> _atmosphereSystem, no longer static */.FractionToMaxPressure(inlet.Air, outlet.Air, pump.HigherThreshold);
 
             // This might end up negative under overclock conditions, but such cases are handled correctly by the
             // `RemoveRatio` method

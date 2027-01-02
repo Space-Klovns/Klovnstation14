@@ -40,7 +40,7 @@ public sealed partial class KsExpansionValveSystem : EntitySystem
         if (!_nodeContainerSystem.TryGetNodes(entity.Owner, entity.Comp.InletName, entity.Comp.OutletName, out PipeNode? inlet, out PipeNode? outlet))
             return;
 
-        var refrigerant = MainLiquid(inlet.Air) ?? MainLiquid(outlet.Air) ?? MainLinkedGas(outlet.Air) ?? MainLinkedGas(inlet.Air) ?? MainVapor(inlet.Air);
+        var refrigerant = MainRefrigerant(inlet.Air, outlet.Air);
         UpdateReadout(entity, inlet.Air, outlet.Air, refrigerant);
 
         if (entity.Comp.Automatic && entity.Comp.PressureSetpoint > 0f)
@@ -67,6 +67,19 @@ public sealed partial class KsExpansionValveSystem : EntitySystem
             entity.Comp.NextUiUpdate = _gameTiming.CurTime + entity.Comp.UiUpdateInterval;
             UpdateUi(entity);
         }
+    }
+
+    /// <summary>
+    ///     What the valve is passing: the main liquid on either side, else the main linked gas, else the main vapor coming
+    ///         in, for a valve that sees only vapor.
+    /// </summary>
+    private KsFluidReagentProperties? MainRefrigerant(GasMixture inlet, GasMixture outlet)
+    {
+        return _propertiesSystem.GetMainReagent(inlet, KsReagentForm.Liquid) ??
+               _propertiesSystem.GetMainReagent(outlet, KsReagentForm.Liquid) ??
+               _propertiesSystem.GetMainReagent(outlet, KsReagentForm.LinkedGas) ??
+               _propertiesSystem.GetMainReagent(inlet, KsReagentForm.LinkedGas) ??
+               _propertiesSystem.GetMainReagent(inlet, KsReagentForm.Vapor);
     }
 
     /// <summary>
@@ -101,7 +114,7 @@ public sealed partial class KsExpansionValveSystem : EntitySystem
         var outletPressure = outlet.Pressure;
         var pressureDifference = inletPressure - outletPressure;
         // Unlinked vapor lives in the fluid, not the gas moles, and leaves with them by the same ratio.
-        var inletVaporMoles = inlet.TotalMoles + (inlet.Fluid?.VaporMoles ?? 0f);
+        var inletVaporMoles = inlet.KsGasAndVaporMoles;
         if (pressureDifference <= 0f || inletVaporMoles <= 0f || inlet.Temperature <= 0f || outlet.Immutable)
             return;
 
@@ -118,71 +131,6 @@ public sealed partial class KsExpansionValveSystem : EntitySystem
         var vapor = inlet.RemoveRatio(moles / inletVaporMoles,includeLiquid: false);
         _transferThermoSystem.Apply(vapor, inletPressure, outletPressure, doesWork: false);
         _atmosphereSystem.Merge(outlet, vapor);
-    }
-
-    /// <summary>
-    ///     The linked gas a mixture holds the most of, for a valve that sees only vapor.
-    /// </summary>
-    private KsFluidReagentProperties? MainLinkedGas(GasMixture mixture)
-    {
-        KsFluidReagentProperties? main = null;
-        var mainMoles = 0f;
-        var byGas = _propertiesSystem.ByGas;
-        for (var gas = 0; gas < byGas.Length; gas++)
-        {
-            var moles = mixture.GetMoles(gas);
-            if (byGas[gas] is not { } properties || moles <= mainMoles)
-                continue;
-
-            main = properties;
-            mainMoles = moles;
-        }
-
-        return main;
-    }
-
-    /// <summary>
-    ///     The reagent a mixture holds the most liquid of.
-    /// </summary>
-    private KsFluidReagentProperties? MainLiquid(GasMixture mixture)
-    {
-        if (mixture.Fluid is not { } fluid)
-            return null;
-
-        KsFluidReagentProperties? main = null;
-        var mainUnits = 0f;
-        foreach (var (key, amount) in fluid.Reagents)
-        {
-            if (amount.Liquid <= mainUnits || !_propertiesSystem.TryGetProperties(key.Prototype, out var properties))
-                continue;
-
-            main = properties;
-            mainUnits = amount.Liquid;
-        }
-
-        return main;
-    }
-
-    /// <summary>
-    ///     The reagent a mixture holds the most unlinked vapor of, for a valve passing vapor no gas stands for.
-    /// </summary>
-    private KsFluidReagentProperties? MainVapor(GasMixture mixture)
-    {
-        if (mixture.Fluid is not { } fluid)
-            return null;
-
-        KsFluidReagentProperties? main = null;
-        var mainMoles = 0f;
-        foreach (var (key, amount) in fluid.Reagents)
-        {
-            if (amount.Vapor <= mainMoles || !_propertiesSystem.TryGetProperties(key.Prototype, out var properties))
-                continue;
-
-            main = properties;
-            mainMoles = amount.Vapor;
-        }
-
-        return main;
     }
 
     // By-value BUI events: the engine has no Entity<T> handler for them (RA0054).

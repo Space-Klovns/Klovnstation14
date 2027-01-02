@@ -18,6 +18,10 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
 
     public bool IsFinishedShocking(TeslaGateComponent teslaGateComponent) => _gameTiming.CurTime > teslaGateComponent.LastShockTime + teslaGateComponent.ShockLength;
 
+    /// <returns>The time to the next pulse, which the safety wire can change.</returns>
+    protected static TimeSpan GetPulseInterval(TeslaGateComponent teslaGateComponent)
+        => teslaGateComponent.IsIntervalHacked ? teslaGateComponent.HackedPulseInterval : teslaGateComponent.PulseInterval;
+
     protected void UpdateAppearance(Entity<TeslaGateComponent> teslaGate, bool active)
     {
         _appearanceSystem.SetData(teslaGate, TeslaGateVisuals.ShockingState, active ? TeslaGateVisualState.Active : TeslaGateVisualState.Inactive);
@@ -48,9 +52,13 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
         Dirty(teslaGate);
     }
 
+    /// <summary>
+    ///     Switches the gate off for good: without power too, it won't come back on with it.
+    /// </summary>
     public void Disable(Entity<TeslaGateComponent> teslaGate)
     {
         teslaGate.Comp.Enabled = false;
+        teslaGate.Comp.WasDisabledByPower = false;
         ResetAccumulator(teslaGate);
 
         Dirty(teslaGate);
@@ -69,14 +77,15 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
         }
         else
         {
-            teslaGate.Comp.WasDisabledByPower |= teslaGate.Comp.Enabled;
+            var resume = teslaGate.Comp.WasDisabledByPower || teslaGate.Comp.Enabled;
             Disable(teslaGate);
+            teslaGate.Comp.WasDisabledByPower = resume;
         }
     }
 
     protected void ResetAccumulator(TeslaGateComponent teslaGateComponent)
     {
-        teslaGateComponent.NextPulse = _gameTiming.CurTime + teslaGateComponent.PulseInterval;
-        teslaGateComponent.LastShockTime = TimeSpan.MinValue;
+        teslaGateComponent.NextPulse = _gameTiming.CurTime + GetPulseInterval(teslaGateComponent);
+        teslaGateComponent.LastShockTime = TimeSpan.Zero; // Not MinValue, which can't be saved relative to the current time.
     }
 }

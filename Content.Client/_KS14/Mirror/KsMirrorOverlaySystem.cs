@@ -10,10 +10,9 @@ public sealed partial class KsMirrorOverlaySystem : EntitySystem
     [Dependency] private IOverlayManager _overlayManager = default!;
     [Dependency] private SystemCollectionHookManager _systemCollectionHookManager = default!;
 
-    private static readonly ProtoId<ShaderPrototype> MirrorShaderId = "KsMirror";
-    private static readonly ProtoId<ShaderPrototype> WhiteShaderId = "KsWhite";
-    private static readonly ProtoId<ShaderPrototype> StencilMaskId = "StencilMask";
-    private static readonly ProtoId<ShaderPrototype> StencilDrawId = "StencilEqualDraw";
+    private static readonly ProtoId<ShaderPrototype> StencilResetId = "KsMirrorStencilReset";
+    private static readonly ProtoId<ShaderPrototype> StencilMaskId = "KsMirrorStencilMask";
+    private static readonly ProtoId<ShaderPrototype> ReflectionId = "KsMirrorReflection";
 
     public override void Initialize()
     {
@@ -24,10 +23,9 @@ public sealed partial class KsMirrorOverlaySystem : EntitySystem
     private void OnDependenciesReady(IDependencyCollection dependencyCollection)
     {
         var overlay = new KsMirrorOverlay(
-            ProtoMan.Index(MirrorShaderId).InstanceUnique(),
-            ProtoMan.Index(WhiteShaderId).InstanceUnique(),
-            ProtoMan.Index(StencilMaskId).InstanceUnique(),
-            ProtoMan.Index(StencilDrawId).InstanceUnique()
+            ProtoMan.Index(StencilResetId).Instance(),
+            ProtoMan.Index(StencilMaskId).Instance(),
+            ProtoMan.Index(ReflectionId).Instance()
         );
 
         dependencyCollection.InjectDependencies(overlay, oneOff: true);

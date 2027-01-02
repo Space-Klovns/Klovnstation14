@@ -7,7 +7,6 @@ using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
@@ -144,6 +143,9 @@ public sealed class KsNpcMeterTest : GameTest
                 Assert.That(meterSystem.GetValue(firstUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "and then dying, after leaving the squad");
                 Assert.That(meterSystem.GetValue(secondUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "and then dying, after leaving the squad");
             });
+
+            mobStateSystem.ChangeMobState(thirdUid, MobState.Critical);
+            Assert.That(meterSystem.GetValue(firstUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "brought back from the dead, still down, is no loss");
         });
     }
 
@@ -238,19 +240,8 @@ public sealed class KsNpcMeterTest : GameTest
         });
     }
 
-    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
+    private Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid()
     {
-        var server = Pair.Server;
-        var entManager = server.ResolveDependency<IEntityManager>();
-        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
-        var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
-
-        await server.WaitPost(() =>
-        {
-            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-5, -5), new Vector2i(5, 5)).Owner;
-        });
-
-        return (entManager, gridUid);
+        return KsNpcSquadTestHelpers.SetUpGrid(Pair, new Vector2i(-5, -5), new Vector2i(5, 5));
     }
 }

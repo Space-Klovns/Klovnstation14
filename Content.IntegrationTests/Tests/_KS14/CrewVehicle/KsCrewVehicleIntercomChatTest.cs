@@ -86,8 +86,11 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
         SEntMan.System<KsCrewVehicleIntercomSystem>().SetEnabled(SEntity<KsCrewVehicleIntercomComponent>(hull), enabled);
     }
 
+    /// <summary>
+    ///     Speech is amplified while the intercom is on, as far as its own range; LOOC, emotes and whispers never are.
+    /// </summary>
     [Test]
-    public async Task SpeechIsHeardFarOutsideOnlyWithTheIntercomOn()
+    public async Task OnlySpeechIsHeardFarOutsideAndOnlyWithTheIntercomOn()
     {
         _outsideMapId = (await Pair.CreateTestMap()).MapId;
         var (hull, speaker) = await SpawnHumveeWithSpeakerAsync(Vector2.Zero);
@@ -99,6 +102,11 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
         var heard = await AddListenerAsync(new MapCoordinates(new Vector2(distance, 0f), _outsideMapId));
         var beyond = await AddListenerAsync(new MapCoordinates(new Vector2(chatRange + 5f, 0f), _outsideMapId));
 
+        // Within a whisper's reach, and past it.
+        Assert.That(chatRange, Is.GreaterThan(SharedChatSystem.WhisperMuffledRange + 2f), "precondition: the intercom reaches past a whisper");
+        var nearWhisper = await AddListenerAsync(new MapCoordinates(new Vector2(SharedChatSystem.WhisperMuffledRange - 2f, 0f), _outsideMapId));
+        var pastWhisper = await AddListenerAsync(new MapCoordinates(new Vector2(SharedChatSystem.WhisperMuffledRange + 2f, 0f), _outsideMapId));
+
         await Server.WaitAssertion(() =>
         {
             Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Local), Does.Not.ContainKey(heard), "off: a voice carries no further than usual");
@@ -109,49 +117,16 @@ public sealed class KsCrewVehicleIntercomChatTest : GameTest
             Assert.That(recipients[heard].Range, Is.EqualTo(distance).Within(0.01f), "as far off as they stand from the hull, where it comes out");
             Assert.That(recipients, Does.Not.ContainKey(beyond), "the control: not past the intercom's own range");
 
-            SetIntercom(hull, false);
-            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Local), Does.Not.ContainKey(heard), "off again: as usual again");
-        });
-    }
-
-    [Test]
-    public async Task LoocAndEmotesAreNotAmplified()
-    {
-        _outsideMapId = (await Pair.CreateTestMap()).MapId;
-        var (hull, speaker) = await SpawnHumveeWithSpeakerAsync(Vector2.Zero);
-        var chatRange = SComp<KsCrewVehicleIntercomComponent>(hull).ChatRange;
-        var distance = (SharedChatSystem.VoiceRange + chatRange) / 2f;
-        Assert.That(distance, Is.GreaterThan(SharedChatSystem.VoiceRange), "precondition: the intercom reaches further than a voice");
-        var heard = await AddListenerAsync(new MapCoordinates(new Vector2(distance, 0f), _outsideMapId));
-
-        await Server.WaitAssertion(() =>
-        {
-            SetIntercom(hull, true);
-            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Local), Contains.Key(heard),
-                "the control: speech is heard at the amplified range");
             Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.LOOC), Does.Not.ContainKey(heard),
                 "LOOC shares speech's range, and is not amplified");
             Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Emotes), Does.Not.ContainKey(heard),
                 "an emote shares speech's range, and is not amplified");
-        });
-    }
+            var whisperRecipients = Recipients(speaker, SharedChatSystem.WhisperMuffledRange, ChatChannel.Whisper);
+            Assert.That(whisperRecipients, Contains.Key(nearWhisper), "the control: a whisper is heard close by through the hull");
+            Assert.That(whisperRecipients, Does.Not.ContainKey(pastWhisper), "a whisper does not go out through the loudspeaker");
 
-    [Test]
-    public async Task WhispersAreNotAmplified()
-    {
-        _outsideMapId = (await Pair.CreateTestMap()).MapId;
-        var (hull, speaker) = await SpawnHumveeWithSpeakerAsync(Vector2.Zero);
-        Assert.That(SComp<KsCrewVehicleIntercomComponent>(hull).ChatRange, Is.GreaterThan(SharedChatSystem.WhisperMuffledRange + 2f),
-            "precondition: the intercom reaches past a whisper");
-        var near = await AddListenerAsync(new MapCoordinates(new Vector2(SharedChatSystem.WhisperMuffledRange - 2f, 0f), _outsideMapId));
-        var far = await AddListenerAsync(new MapCoordinates(new Vector2(SharedChatSystem.WhisperMuffledRange + 2f, 0f), _outsideMapId));
-
-        await Server.WaitAssertion(() =>
-        {
-            SetIntercom(hull, true);
-            var recipients = Recipients(speaker, SharedChatSystem.WhisperMuffledRange, ChatChannel.Whisper);
-            Assert.That(recipients, Contains.Key(near), "the control: a whisper is heard close by through the hull");
-            Assert.That(recipients, Does.Not.ContainKey(far), "a whisper does not go out through the loudspeaker");
+            SetIntercom(hull, false);
+            Assert.That(Recipients(speaker, SharedChatSystem.VoiceRange, ChatChannel.Local), Does.Not.ContainKey(heard), "off again: as usual again");
         });
     }
 

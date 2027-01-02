@@ -2,6 +2,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Atmos.Piping.Unary;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -81,10 +82,16 @@ public sealed class KsCanisterOverlayStateTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var clientUid = Pair.ToClientUid(serverUid);
-            var clientOverlay = CEntMan.GetComponent<GasCanisterOverlayComponent>(clientUid);
-            Assert.That(clientOverlay.AppearanceGasPercentages.Any(percentage => percentage > 0),
-                Is.True,
-                $"the client received no gas percentages after a change: [{string.Join(",", clientOverlay.AppearanceGasPercentages)}]");
+            var percentages = CEntMan.GetComponent<GasCanisterOverlayComponent>(clientUid).AppearanceGasPercentages;
+            var visibleGases = CEntMan.System<SharedGasTileOverlaySystem>().VisibleGasId;
+            using (Assert.EnterMultipleScope())
+            {
+                // The canister spawned with plasma, so any percentage at all could still be the old one.
+                Assert.That(percentages[Array.IndexOf(visibleGases, (int)Gas.Tritium)], Is.GreaterThan(0),
+                    $"the client was not told of the new gas: [{string.Join(",", percentages)}]");
+                Assert.That(percentages[Array.IndexOf(visibleGases, (int)Gas.Plasma)], Is.Zero,
+                    $"the client still shows the gas that is gone: [{string.Join(",", percentages)}]");
+            }
         });
     }
 }

@@ -109,6 +109,8 @@ public sealed class KsPuddleSpreadTest : GameTest
                     Is.EqualTo(FixedPoint2.New(0.5f)), "A puddle of the thin reagent alone does not spread at its volume.");
                 Assert.That(puddleSystem.KsGetOverflowVolume(puddleComponent, half), Is.EqualTo(FixedPoint2.New(25.25f)),
                     "A half and half puddle does not spread halfway between the two.");
+                Assert.That(puddleSystem.KsGetOverflowVolume(puddleComponent, new Solution(KlovnideReagent.Id, FixedPoint2.New(10))),
+                    Is.LessThan(puddleComponent.OverflowVolume), "Suspended klovnide-trioxide does not spread thin.");
             }
         });
     }
@@ -247,14 +249,6 @@ public sealed class KsPuddleSpreadTest : GameTest
                 }
             }
         });
-    }
-
-    [Test]
-    public async Task KlovnideTrioxideSpreadsThin()
-    {
-        await Pair.Server.WaitAssertion(() =>
-            Assert.That(SProtoMan.Index(KlovnideReagent).KsSpreadVolume, Is.Not.Null.And.LessThanOrEqualTo(FixedPoint2.New(1)),
-                "Suspended klovnide-trioxide doesn't spread thin."));
     }
 
     private async Task LayFloor(TestMapData testMap, int radius)

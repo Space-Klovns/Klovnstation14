@@ -17,24 +17,11 @@ public sealed partial class TeslaGateSafetyWireAction : ComponentWireAction<Tesl
     [DataField("timeout")]
     private int _timeout = 15;
 
-    private void SetSafety(EntityUid owner, TeslaGateComponent teslaGateComponent, bool setting)
-    {
-        var isHacked = !setting;
-        teslaGateComponent.IsIntervalHacked = isHacked;
-
-        if (isHacked)
-            teslaGateComponent.PulseInterval = teslaGateComponent.HackedPulseInterval;
-        else
-            teslaGateComponent.PulseInterval = teslaGateComponent.DefaultPulseInterval;
-
-        teslaGateComponent.IsTimerWireCut = setting;
-    }
-
     public override bool Cut(EntityUid user, Wire wire, TeslaGateComponent teslaGateComponent)
     {
         var owner = wire.Owner;
 
-        SetSafety(owner, teslaGateComponent, false);
+        teslaGateComponent.IsIntervalHacked = true;
         WiresSystem.TryCancelWireAction(owner, TeslaGateSafetyWireKey.StatusKey);
         teslaGateComponent.IsTimerWireCut = true;
 
@@ -43,7 +30,7 @@ public sealed partial class TeslaGateSafetyWireAction : ComponentWireAction<Tesl
 
     public override bool Mend(EntityUid user, Wire wire, TeslaGateComponent teslaGateComponent)
     {
-        SetSafety(wire.Owner, teslaGateComponent, true);
+        teslaGateComponent.IsIntervalHacked = false;
         teslaGateComponent.IsTimerWireCut = false;
 
         return true;
@@ -53,7 +40,7 @@ public sealed partial class TeslaGateSafetyWireAction : ComponentWireAction<Tesl
     {
         var owner = wire.Owner;
 
-        SetSafety(owner, teslaGateComponent, false);
+        teslaGateComponent.IsIntervalHacked = true;
         WiresSystem.StartWireAction(owner, _timeout, TeslaGateSafetyWireKey.StatusKey, new TimedWireEvent(AwaitSafetyTimerFinish, wire));
     }
 
@@ -70,7 +57,7 @@ public sealed partial class TeslaGateSafetyWireAction : ComponentWireAction<Tesl
             return;
 
         if (!wire.IsCut)
-            SetSafety(owner, teslaGateComponent, true);
+            teslaGateComponent.IsIntervalHacked = false;
     }
 
     public override StatusLightState? GetLightState(Wire wire, TeslaGateComponent teslaGateComponent)
@@ -133,7 +120,7 @@ public sealed partial class TeslaGateForceWireAction : ComponentWireAction<Tesla
 
         // if it was enabled & hacked, turn it off
         teslaGateComponent.IsForceHacked = !teslaGateComponent.IsForceHacked;
-        if (!teslaGateComponent.IsForceHacked && teslaGateComponent.Enabled)
+        if (!teslaGateComponent.IsForceHacked)
             _teslaGateSystem.Disable((wire.Owner, teslaGateComponent));
     }
 
@@ -167,7 +154,7 @@ public sealed partial class TeslaGateAuxWireAction : ComponentWireAction<TeslaGa
         var owner = wire.Owner;
 
         teslaGateComponent.IsAuxWireCut = true;
-        if (teslaGateComponent.Enabled && teslaGateComponent.IsForceHacked)
+        if (teslaGateComponent.IsForceHacked)
             _teslaGateSystem.Disable((owner, teslaGateComponent));
 
         return true;

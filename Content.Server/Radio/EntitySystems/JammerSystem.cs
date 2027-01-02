@@ -3,6 +3,7 @@ using Content.Shared.Radio.Components;
 using Content.Shared.Chat; // KS14
 using Content.Shared.Radio; // KS14
 using Robust.Shared.Random; // KS14
+using Robust.Shared.Utility; // KS14
 
 namespace Content.Server.Radio.EntitySystems;
 
@@ -13,6 +14,7 @@ public sealed partial class JammerSystem : SharedJammerSystem
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private static readonly char[] PossibleGarbleCharacters = ['#', '*', '^', '-'];
+    private const string GarbledSpeakerName = "unknown interference";
     // KS14 End
 
     public override void Initialize()
@@ -46,8 +48,8 @@ public sealed partial class JammerSystem : SharedJammerSystem
             ("fontSize", 12),
             ("verb", Loc.GetString("chat-speech-verb-default")),
             ("channel", $"\\[{channel.LocalizedName}\\]"),
-            ("name", "unknown interference"),
-            ("message", garbledMessage));
+            ("name", GarbledSpeakerName),
+            ("message", FormattedMessage.EscapeText(garbledMessage)));
 
         return new MsgChatMessage
         {
@@ -82,6 +84,8 @@ public sealed partial class JammerSystem : SharedJammerSystem
             {
                 var oldMessage = args.OriginalChatMessage.Message.Message;
                 args.NewChatMessage = BuildGarbleSubstitute(args.Channel, GarbleString(oldMessage, radioJammerComponent.GarbleStrength));
+
+                args.KsNewSpeakerName = GarbledSpeakerName;
 
                 // Non-understanders never get clear-derived text; garble the scrambled clone.
                 if (args.KsObfuscatedMessage is { } scrambled)

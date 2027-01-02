@@ -1,0 +1,47 @@
+- type: paintableGroup
+  id: KsAirlockDestiny
+  time: 3
+  cost: 3
+  defaultStyle: basic
+  styles:
+    basic: KsAirlockDestiny
+    basic-alt: KsAirlockDestinyAlt
+    chemistry: KsAirlockDestinyChemistry
+    chemistry-alt: KsAirlockDestinyChemistryAlt
+    command: KsAirlockDestinyCommand
+    command-alt: KsAirlockDestinyCommandAlt
+    engineering: KsAirlockDestinyEngineering
+    engineering-alt: KsAirlockDestinyEngineeringAlt
+    maintenance: KsAirlockDestinyMaint
+    medical: KsAirlockDestinyMedical
+    medical-alt: KsAirlockDestinyMedicalAlt
+    morgue: KsAirlockDestinyMorgue
+    morgue-alt: KsAirlockDestinyMorgueAlt
+    security: KsAirlockDestinySecurity
+    security-alt: KsAirlockDestinySecurityAlt
+    toxins: KsAirlockDestinyToxins
+    toxins-alt: KsAirlockDestinyToxinsAlt
+
+- type: paintableGroup
+  id: KsAirlockDestinyGlass
+  time: 3
+  cost: 3
+  defaultStyle: basic
+  styles:
+    basic: KsAirlockDestinyGlass
+    basic-alt: KsAirlockDestinyAltGlass
+    chemistry: KsAirlockDestinyChemistryGlass
+    chemistry-alt: KsAirlockDestinyChemistryAltGlass
+    command: KsAirlockDestinyCommandGlass
+    command-alt: KsAirlockDestinyCommandAltGlass
+    engineering: KsAirlockDestinyEngineeringGlass
+    engineering-alt: KsAirlockDestinyEngineeringAltGlass
+    maintenance: KsAirlockDestinyMaintGlass
+    medical: KsAirlockDestinyMedicalGlass
+    medical-alt: KsAirlockDestinyMedicalAltGlass
+    morgue: KsAirlockDestinyMorgueGlass
+    morgue-alt: KsAirlockDestinyMorgueAltGlass
+    security: KsAirlockDestinySecurityGlass
+    security-alt: KsAirlockDestinySecurityAltGlass
+    toxins: KsAirlockDestinyToxinsGlass
+    toxins-alt: KsAirlockDestinyToxinsAltGlass

@@ -25,8 +25,14 @@ public sealed partial class DodgingEffectComponent : Component
     public TimeSpan TimeUntilFinished = TimeSpan.MaxValue;
 
     /// <summary>
-    ///     A set of truncated DodgingEffectDatums
+    ///     Where it has been and when, oldest first, no further back than one effect lasts. Only on a client, which
+    ///         draws them.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
-    public List<EntityCoordinates> Data = [];
+    public List<DodgingEffectPoint> Data = [];
 }
+
+/// <summary>
+///     An afterimage: where something dodging was, and when.
+/// </summary>
+public readonly record struct DodgingEffectPoint(EntityCoordinates Coordinates, TimeSpan Time);

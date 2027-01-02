@@ -1,0 +1,20 @@
+- type: entity
+  parent: Smoke
+  id: KsFloodSporeCloud
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SmokeVisuals
+    ksColor: "#D5A52E"
+
+# Bursts into a cloud of spores.
+- type: entity
+  abstract: true
+  parent: KsBaseFloodForm
+  id: KsBaseFloodSporous
+  components:
+  - type: KsFloodSporeRelease
+    cloudPrototype: KsFloodSporeCloud
+    solution:
+      reagents:
+      - ReagentId: Histamine
+        Quantity: 3

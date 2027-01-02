@@ -269,7 +269,7 @@ namespace Content.Server.Construction
                 return false;
 
             // KS14 start: raise events for node change
-            RaiseNodeChangeEvent(uid, node);
+            RaiseNodeChangeEvent((uid, construction), node);
             // KS14 end
 
             UpdatePathfinding(uid, construction);

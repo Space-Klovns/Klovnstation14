@@ -110,22 +110,11 @@ public sealed class KsRaidAnnouncementTest : GameTest
         await Pair.RunTicksSync(1);
     }
 
+    /// <summary>
+    ///     The plant's power switched by hand is announced; coming up as the raid opens, or switched from afar, it is not.
+    /// </summary>
     [Test]
-    public async Task PlantPowerCutAndRestoredByHandIsAnnounced()
-    {
-        var raidMapUid = await EnterRaid(_poweredRule);
-
-        await SwitchByHand(raidMapUid, on: false);
-        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { PowerLost }), "cutting the power by hand should be announced"));
-
-        await SwitchByHand(raidMapUid, on: true);
-        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { PowerLost, PowerRestored }), "restoring it by hand should be announced"));
-
-        await EndRaid(_poweredRule);
-    }
-
-    [Test]
-    public async Task RemoteSwitchAndTheOpeningAreNotAnnounced()
+    public async Task PlantPowerIsAnnouncedOnlyWhenSwitchedByHand()
     {
         var probe = Server.System<KsRaidPowerProbeSystem>();
         await Server.WaitPost(() => probe.Records.Clear());
@@ -134,20 +123,26 @@ public sealed class KsRaidAnnouncementTest : GameTest
 
         // The power came up as the raid opened, which the facility does not announce.
         Assert.That(probe.Records, Is.Not.Empty, "precondition: the opening raised the power event");
-        Assert.That(probe.Records[0].Powered, Is.True);
-        Assert.That(probe.Records[0].Cause, Is.EqualTo(KsRaidPowerChangeCause.Opening));
+        Assert.That(probe.Records[0].Powered, Is.True, "precondition: the power came up");
+        Assert.That(probe.Records[0].Cause, Is.EqualTo(KsRaidPowerChangeCause.Opening), "precondition: with the opening as its cause");
         probe.Records.Clear();
 
         var powerSystem = Server.System<KsRaidPowerSystem>();
         foreach (var on in new[] { false, true })
         {
-            await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True));
+            await Server.WaitAssertion(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True, $"precondition: the power is switched from afar, on: {on}"));
             await Pair.RunTicksSync(SettleTicks);
         }
 
-        Assert.That(probe.Records, Has.Count.EqualTo(2));
-        Assert.That(probe.Records.ConvertAll(record => record.Cause), Is.All.EqualTo(KsRaidPowerChangeCause.Remote));
+        Assert.That(probe.Records, Has.Count.EqualTo(2), "precondition: each switch from afar raised the power event");
+        Assert.That(probe.Records.ConvertAll(record => record.Cause), Is.All.EqualTo(KsRaidPowerChangeCause.Remote), "precondition: with the remote switch as its cause");
         await Client.WaitAssertion(() => Assert.That(Heard, Is.Empty, "a switch from afar should not be announced as the plant's"));
+
+        await SwitchByHand(raidMapUid, on: false);
+        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { PowerLost }), "cutting the power by hand should be announced"));
+
+        await SwitchByHand(raidMapUid, on: true);
+        await Client.WaitAssertion(() => Assert.That(Heard, Is.EqualTo(new[] { PowerLost, PowerRestored }), "restoring it by hand should be announced"));
 
         await EndRaid(_poweredRule);
     }

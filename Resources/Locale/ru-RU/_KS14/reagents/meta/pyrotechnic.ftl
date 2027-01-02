@@ -4,3 +4,5 @@ reagent-desc-sorium = При температуре выше 72,2 К проис�
 reagent-desc-suspended-klovnide-trioxide = Воспламеняющееся вещество... которое, по-видимому, не расходуется и самовозгорается при контакте с окислителем.
 reagent-name-sorium = sorium
 reagent-name-suspended-klovnide-trioxide = суспендированный кловнид-триоксид
+reagent-name-ks-stabilizing-agent = стабилизирующий агент
+reagent-desc-ks-stabilizing-agent = Не даёт некоторым нестабильным смесям взорваться. Действует не на всё.

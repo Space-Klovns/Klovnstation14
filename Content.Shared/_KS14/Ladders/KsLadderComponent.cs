@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Sprite;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Ladders;
@@ -29,4 +30,16 @@ public sealed partial class KsLadderComponent : Component
     /// </summary>
     [DataField]
     public string? LinkKey;
+
+    /// <summary>
+    ///     How whoever climbs this ladder is shown leaving it. Visual only: the move is made at once.
+    /// </summary>
+    [DataField]
+    public KsSpriteTransition? Departure;
+
+    /// <summary>
+    ///     How they are shown arriving at the other end.
+    /// </summary>
+    [DataField]
+    public KsSpriteTransition? Arrival;
 }

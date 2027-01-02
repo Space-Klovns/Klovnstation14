@@ -97,46 +97,32 @@ public sealed class KsBaronTguiControlsTest : GameTest
                 Assert.That(title, Is.Not.Null);
                 title!.ForceRunStyleUpdate();
                 Assert.That(title.PanelOverride, Is.Null, "Baron's sheet draws a section's title row");
+                Assert.That(HasBaronTitleRule(section), Is.True, "Baron's rule for a section's title reaches it");
 
                 // The body lets Baron's window texture through, darkened enough to group.
                 Assert.That(section.PanelOverride, Is.TypeOf<StyleBoxFlat>());
                 var body = ((StyleBoxFlat)section.PanelOverride).BackgroundColor;
                 Assert.That(body.A, Is.GreaterThan(0f).And.LessThan(1f), "a section body is translucent under Baron");
             });
+        });
 
+        // The Baron rules live in the Baron sheet alone: under tgui none of them reaches a control.
+        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
+        await Pair.RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(HasBaronTitleRule(section), Is.False, "Baron's rule for a section's title still reaches it under tgui");
             window.Close();
         });
     }
 
-    /// <summary>
-    ///     The Baron rules live in the Baron sheet alone: under tgui none of them reaches a control.
-    /// </summary>
-    [Test]
-    public async Task TguiGetsNoneOfBaronsRules()
+    private static bool HasBaronTitleRule(KsTguiSection section)
     {
-        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
-        await Pair.RunTicksSync(2);
-
-        DefaultWindow window = null;
-        KsTguiSection section = null;
-
-        await Client.WaitPost(() =>
-        {
-            section = new KsTguiSection { Title = "Section" };
-            window = new DefaultWindow { Title = "Tgui" };
-            window.Contents.AddChild(section);
-            window.OpenCentered();
-        });
-        await Pair.RunTicksSync(5);
-
-        await Client.WaitAssertion(() =>
-        {
-            var title = FindTitle(section);
-            Assert.That(title, Is.Not.Null);
-            title!.ForceRunStyleUpdate();
-            Assert.That(title.TryGetStyleProperty<bool>(KsBaronUiSheetlet.StylePropertySectionTitle, out _), Is.False);
-            window.Close();
-        });
+        var title = FindTitle(section);
+        Assert.That(title, Is.Not.Null, "The section has no title row.");
+        title!.ForceRunStyleUpdate();
+        return title.TryGetStyleProperty<bool>(KsBaronUiSheetlet.StylePropertySectionTitle, out _);
     }
 
     /// <summary>

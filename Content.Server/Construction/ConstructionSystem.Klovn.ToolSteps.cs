@@ -36,7 +36,7 @@ public sealed partial class ConstructionSystem
     /// </summary>
     private bool KsStartToolStep(ToolConstructionGraphStep step, InteractUsingEvent interactUsing, EntityUid uid, ProtoId<ToolQualityPrototype>? quality, out DoAfterId? doAfter)
     {
-        var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing);
+        var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing) { KsStartedStep = step };
 
         if (quality is { } toolQuality)
         {

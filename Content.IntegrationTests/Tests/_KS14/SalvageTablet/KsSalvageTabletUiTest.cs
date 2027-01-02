@@ -293,13 +293,14 @@ public sealed class KsSalvageTabletUiTest : GameTest
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
         await Pair.RunTicksSync(2);
 
-        var requestedColor = tgui ? KsTguiPalettes.Average : Color.FromHex("#E8A33D");
-        var trackedColor = tgui ? KsTguiPalettes.Good : Color.FromHex("#5BA85B");
-
         PanelContainer? requestedRow = null;
         Label? requestedText = null;
         PanelContainer? trackedOutline = null;
         KsTguiButton? amountButton = null;
+        PanelContainer? lowRow = null;
+        PanelContainer? plainRow = null;
+        Label? plainText = null;
+        PanelContainer? plainOutline = null;
         Control? root = null;
         await Client.WaitPost(() =>
         {
@@ -321,6 +322,14 @@ public sealed class KsSalvageTabletUiTest : GameTest
                         Color = KsTguiColor.Transparent,
                         StyleClasses = { KsSalvageTabletStyleClasses.AmountButton },
                     }),
+                    (lowRow = new PanelContainer
+                    {
+                        StyleClasses = { KsSalvageTabletStyleClasses.MaterialRow, KsSalvageTabletStyleClasses.Low },
+                    }),
+                    // The same without the state's class.
+                    (plainRow = new PanelContainer { StyleClasses = { KsSalvageTabletStyleClasses.MaterialRow } }),
+                    (plainText = new Label()),
+                    (plainOutline = new PanelContainer { StyleClasses = { KsSalvageTabletStyleClasses.CardOutline } }),
                 },
             };
             Client.ResolveDependency<IUserInterfaceManager>().PopupRoot.AddChild(root);
@@ -335,12 +344,25 @@ public sealed class KsSalvageTabletUiTest : GameTest
                     ? flat.BorderColor
                     : null;
 
+            Color? TextColor(Control control) => control.TryGetStyleProperty<Color>(Label.StylePropertyFontColor, out var color) ? color : null;
+
+            var requestedColor = Border(requestedRow!);
+            var trackedColor = Border(trackedOutline!);
             Assert.Multiple(() =>
             {
-                Assert.That(Border(requestedRow!), Is.EqualTo(requestedColor), "An asked-for material must be outlined in the theme's colour.");
-                Assert.That(requestedText!.TryGetStyleProperty<Color>(Label.StylePropertyFontColor, out var textColor) ? textColor : (Color?)null,
-                    Is.EqualTo(requestedColor), "An asked-for material's text must be in the theme's colour.");
-                Assert.That(Border(trackedOutline!), Is.EqualTo(trackedColor), "A tracked task must be outlined in the theme's colour.");
+                Assert.That(requestedColor, Is.Not.Null.And.Not.EqualTo(Border(plainRow!)), "An asked-for material must be outlined in a colour of its own.");
+                Assert.That(Border(lowRow!), Is.Not.EqualTo(requestedColor).And.Not.EqualTo(Border(plainRow!)),
+                    "A material that is running low must not look like one that was asked for, nor like any other.");
+                Assert.That(TextColor(requestedText!), Is.EqualTo(requestedColor).And.Not.EqualTo(TextColor(plainText!)),
+                    "An asked-for material's text must be in the same colour as its outline.");
+                Assert.That(trackedColor, Is.Not.Null.And.Not.EqualTo(Border(plainOutline!)).And.Not.EqualTo(requestedColor),
+                    "A tracked task must be outlined in a colour of its own.");
+
+                if (tgui)
+                {
+                    Assert.That(requestedColor, Is.EqualTo(KsTguiPalettes.Average), "Under tgui an asked-for material is the palette's average colour.");
+                    Assert.That(trackedColor, Is.EqualTo(KsTguiPalettes.Good), "Under tgui a tracked task is the palette's good colour.");
+                }
 
                 // Under tgui it is a transparent tgui button; under Baron its class takes the plate away.
                 if (!tgui)
@@ -474,6 +496,100 @@ public sealed class KsSalvageTabletUiTest : GameTest
             Assert.That(account.Tasks.Single(task => task.Task == tasks[1]).Tracked, Is.False,
                 "A message from someone without salvage access must be refused.");
         });
+    }
+
+    /// <summary>
+    ///     The client shows a task as dropped at once, and only a state from the server puts it back: a refusal must send
+    ///         one, or the window goes on showing something that never happened.
+    /// </summary>
+    [Test]
+    public async Task ARefusedDropPutsTheTaskBack()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var taskCount = 0;
+        await Server.WaitPost(() =>
+        {
+            taskCount = SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).Tasks.Count;
+            SEntMan.GetComponent<AccessComponent>(scene.CardUid).Tags.Clear();
+        });
+
+        KsSalvageTabletTaskCard? card = null;
+        await Client.WaitAssertion(() =>
+        {
+            card = FindDescendant<KsSalvageTabletTaskCard>(OpenWindows<KsSalvageTabletWindow>().Single());
+            Assert.That(card, Is.Not.Null, "precondition: the tablet shows a task");
+        });
+        await Press(card!);
+
+        KsTguiConfirmButton? dropButton = null;
+        await Client.WaitPost(() => dropButton = OpenWindows<KsSalvageTabletTaskWindow>().Single().FindControl<KsTguiConfirmButton>("DropButton"));
+        await Press(dropButton!); // asks
+        await Pair.RunTicksSync(10);
+        await Press(dropButton!); // drops
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(OpenWindows<KsSalvageTabletTaskWindow>(), Is.Empty, "precondition: the client showed the task as dropped");
+
+            var clientTabletUid = CEntMan.GetEntity(SEntMan.GetNetEntity(scene.TabletUid));
+            var state = (KsSalvageTabletBuiState)CEntMan.GetComponent<UserInterfaceComponent>(clientTabletUid).States[KsSalvageTabletUiKey.Key];
+            Assert.That(state.Tasks, Has.Count.EqualTo(taskCount), "the refused drop must be undone on screen");
+        });
+    }
+
+    [Test]
+    public async Task ATrackRefusedForTheTaskItselfIsAnswered()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var task = await FirstTasks(scene);
+        await SendAndSettle(scene, new KsSalvageTabletTrackTaskMessage(task[0]));
+
+        // Already tracked, so refused, by someone with every right to ask.
+        var before = await CurrentState(scene);
+        await SendAndSettle(scene, new KsSalvageTabletTrackTaskMessage(task[0]));
+        Assert.That(await CurrentState(scene), Is.Not.SameAs(before), "A refused Track must send a state back.");
+    }
+
+    [Test]
+    public async Task ADropRefusedForTheCooldownIsAnswered()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var task = await FirstTasks(scene);
+        await SendAndSettle(scene, new KsSalvageTabletDropTaskMessage(task[0]));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).NextDropTime, Is.GreaterThan(Server.Timing.CurTime),
+                "precondition: the first drop started a cooldown");
+        });
+
+        var before = await CurrentState(scene);
+        await SendAndSettle(scene, new KsSalvageTabletDropTaskMessage(task[1]));
+        Assert.That(await CurrentState(scene), Is.Not.SameAs(before), "A refused Drop must send a state back.");
+    }
+
+    private async Task<ProtoId<KsSalvageTaskPrototype>[]> FirstTasks(OpenTablet scene)
+    {
+        var tasks = Array.Empty<ProtoId<KsSalvageTaskPrototype>>();
+        await Server.WaitAssertion(() =>
+        {
+            tasks = SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).Tasks.Select(task => task.Task).ToArray();
+            Assert.That(tasks, Has.Length.AtLeast(2), "precondition: the account has two tasks");
+        });
+        return tasks;
+    }
+
+    private async Task SendAndSettle(OpenTablet scene, BoundUserInterfaceMessage message)
+    {
+        await Client.WaitPost(() => SendFromClient(scene, message));
+        await Pair.RunTicksSync(5);
+    }
+
+    private async Task<BoundUserInterfaceState?> CurrentState(OpenTablet scene)
+    {
+        BoundUserInterfaceState? state = null;
+        await Server.WaitPost(() => state = ServerState(scene));
+        return state;
     }
 
     /// <summary>

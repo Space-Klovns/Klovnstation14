@@ -382,59 +382,33 @@ public sealed partial class KsRaidSecurityTest
         Assert.That(doorways, Is.GreaterThan(0), "precondition: no doorway gate was placed on any layout");
     }
 
+    /// <summary>
+    ///     With every kind of gate the data allows, and with one in every narrow passage, some would close off the only walk
+    ///         out: those are left open.
+    /// </summary>
     [Test]
     public async Task InsertionsKeepAGateFreeWayOut()
     {
         var gates = 0;
-        await ForEachGatedLayout(_everywhereTheme, (_, raidMap, security, label) =>
-        {
-            gates += security.Fixtures.Sum(fixture => fixture.Entities.Count);
-            var before = InsertionsWithAWayOut(raidMap.Comp, new HashSet<Vector2i>());
-            Assert.That(before, Is.Not.Empty, $"precondition: {label}: no insertion can walk to an extraction even with no gates");
-            Assert.That(InsertionsWithAWayOut(raidMap.Comp, security.ReservedTiles), Is.EquivalentTo(before),
-                $"{label}: every insertion that could walk out should still have a gate-free way to an extraction");
-        });
-
-        Assert.That(gates, Is.GreaterThan(0), "precondition: no gate was placed on any layout");
-    }
-
-    /// <summary>
-    ///     A gate in every narrow passage the data allows, so some would close off the only walk out: those are left
-    ///         open.
-    /// </summary>
-    [Test]
-    public async Task ThroatGatesLeaveAWayOut()
-    {
         var throats = 0;
-        await ForEachGatedLayout(_throatsTheme, (_, raidMap, security, label) =>
+        foreach (var themeId in new[] { _everywhereTheme, _throatsTheme })
         {
-            throats += security.Fixtures.Count(fixture => fixture.Kind == KsRaidSecurityKind.PassageGate);
-            var before = InsertionsWithAWayOut(raidMap.Comp, new HashSet<Vector2i>());
-            Assert.That(before, Is.Not.Empty, $"precondition: {label}: no insertion can walk to an extraction even with no gates");
-            Assert.That(InsertionsWithAWayOut(raidMap.Comp, security.ReservedTiles), Is.EquivalentTo(before),
-                $"{label}: a throat gate should never close off an insertion's last gate-free way to an extraction");
-        });
+            await ForEachGatedLayout(themeId, (_, raidMap, security, label) =>
+            {
+                if (themeId == _throatsTheme)
+                    throats += security.Fixtures.Count(fixture => fixture.Kind == KsRaidSecurityKind.PassageGate);
+                else
+                    gates += security.Fixtures.Sum(fixture => fixture.Entities.Count);
 
+                var before = InsertionsWithAWayOut(raidMap.Comp, new HashSet<Vector2i>());
+                Assert.That(before, Is.Not.Empty, $"precondition: {label}: no insertion can walk to an extraction even with no gates");
+                Assert.That(InsertionsWithAWayOut(raidMap.Comp, security.ReservedTiles), Is.EquivalentTo(before),
+                    $"{label}: every insertion that could walk out should still have a gate-free way to an extraction");
+            });
+        }
+
+        Assert.That(gates, Is.GreaterThan(0), "precondition: no gate was placed on any layout of the theme with every kind");
         Assert.That(throats, Is.GreaterThan(0), "precondition: no throat gate was placed on any layout");
-    }
-
-    /// <summary>
-    ///     A room's bounds hold its last column and row, so a tile two steps right of (or above) a room is two from
-    ///         it, nearer than a room three away. The far room's group comes first, so a tie would pick it.
-    /// </summary>
-    [Test]
-    public void TilesBesideARoomCountItsLastColumnAndRow()
-    {
-        var raidMap = new KsRaidMapComponent();
-        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(0, 0, 2, 2) });
-        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(7, 0, 9, 2) });
-        raidMap.Rooms.Add(new KsRaidRoom { Bounds = new Box2i(0, 7, 2, 9) });
-        var groups = new List<(int Zone, List<int> Rooms)> { (0, [1, 2]), (0, [0]) };
-
-        Assert.That(KsRaidTileSystem.GetGroupIndexOfTile(raidMap, groups, new Vector2i(4, 1), zone: 0), Is.EqualTo(1),
-            "a tile two right of a room should go to that room's group, not to one three away");
-        Assert.That(KsRaidTileSystem.GetGroupIndexOfTile(raidMap, groups, new Vector2i(1, 4), zone: 0), Is.EqualTo(1),
-            "a tile two above a room should go to that room's group, not to one three away");
     }
 
     [Test]

@@ -87,12 +87,6 @@ public sealed class KsDeathmatchFadeTest : KsDeathmatchTestBase
     }
 
     [Test]
-    public async Task TheWinnerGetsTheRainbowPopup()
-    {
-        Assert.That(await WinPopupShownAfterKilling(victim: 1), Is.True);
-    }
-
-    [Test]
     public async Task TheFadeCoversTheWholeWindowUnderTheWinPopup()
     {
         Assert.That(await WinPopupShownAfterKilling(victim: 1), Is.True, "the winner never got the popup");

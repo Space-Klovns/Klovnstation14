@@ -203,6 +203,8 @@ public sealed class KsRaidPowerTest : GameTest
 
     private const float GenerationCapSeconds = 120f;
     private const int SettleTicks = 10;
+    private const int SupplyCheckTicks = 10;
+    private const int MaxSupplyChecks = 300;
 
     /// <summary>
     ///     Waits for the rule's next raid to open and for its power to come up, and returns its map.
@@ -212,8 +214,48 @@ public sealed class KsRaidPowerTest : GameTest
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid));
-        await Pair.RunTicksSync(SettleTicks);
+        await WaitForSteadySupply(raidMapUid);
         return raidMapUid;
+    }
+
+    /// <summary>
+    ///     Until what the map's power sources put out no longer changes. An APC's output climbs a little each tick, and
+    ///         until it covers the whole load everything on it is dark: the bigger the raid, the longer that takes.
+    ///         What <see cref="GetTopUpWobble"/> allows for never stops changing.
+    /// </summary>
+    private async Task WaitForSteadySupply(EntityUid mapUid)
+    {
+        var supply = 0f;
+        var tolerance = 0f;
+        await Server.WaitPost(() => tolerance = 1f + GetTopUpWobble(mapUid));
+
+        for (var check = 0; check < MaxSupplyChecks; check++)
+        {
+            await Pair.RunTicksSync(SupplyCheckTicks);
+            var before = supply;
+            await Server.WaitPost(() => supply =
+                OnMap<PowerNetworkBatteryComponent>(mapUid).Sum(uid => SComp<PowerNetworkBatteryComponent>(uid).CurrentSupply) +
+                OnMap<PowerSupplierComponent>(mapUid).Sum(uid => SComp<PowerSupplierComponent>(uid).CurrentSupply));
+
+            if (check > 0 && MathF.Abs(supply - before) < tolerance)
+                return;
+        }
+
+        Assert.Fail($"the raid's power supply never settled: still at {supply} W and changing");
+    }
+
+    /// <summary>
+    ///     A full battery tops itself up by the smallest step its charge can be stored in, one tick and not the next. Over a
+    ///         tick that is some watts for one as big as an SMES, which its own suppliers put out too.
+    /// </summary>
+    private float GetTopUpWobble(EntityUid mapUid)
+    {
+        var step = OnMap<PowerNetworkBatteryComponent>(mapUid)
+            .Select(uid => SComp<PowerNetworkBatteryComponent>(uid).NetworkBattery.Capacity)
+            .Sum(capacity => capacity - MathF.BitDecrement(capacity));
+
+        // Twice, as a substation is supplied by an SMES that is supplied by a generator.
+        return 2f * step / (float)Server.Timing.TickPeriod.TotalSeconds;
     }
 
     private async Task EndRaid(EntityUid ruleUid)
@@ -322,6 +364,10 @@ public sealed class KsRaidPowerTest : GameTest
         }
     }
 
+    /// <summary>
+    ///     Off from afar is the generator's switch alone; on undoes both, whoever opened them. Each way the fed lights
+    ///         follow, the others stay as they are, and the raid's power event is raised once, as a remote change.
+    /// </summary>
     [Test]
     public async Task RemoteSwitchDarkensAndRestoresTheFedZones()
     {
@@ -329,82 +375,48 @@ public sealed class KsRaidPowerTest : GameTest
         var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
         var raidMapUid = await WaitForRaid(ruleUid);
         var powerSystem = Server.System<KsRaidPowerSystem>();
+        var power = SComp<KsRaidPowerComponent>(raidMapUid);
 
         List<EntityUid> busLights = new(), workLights = new();
         await Server.WaitPost(() =>
         {
             busLights = OnMap<KsPowerBusLoadComponent>(raidMapUid);
             workLights = OnMap<TransformComponent>(raidMapUid).Where(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == _workLight.Id).ToList();
-            probe.Records.Clear();
         });
 
         Assert.That(busLights, Is.Not.Empty, "precondition: the raid has fed lights");
         Assert.That(workLights, Is.Not.Empty, "precondition: the raid has work lights");
 
-        foreach (var on in new[] { false, true })
+        async Task SwitchFromAfar(bool on, string what)
         {
-            await Server.WaitPost(() =>
+            await Server.WaitAssertion(() =>
             {
-                Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True, "the generator should be there to switch");
+                probe.Records.Clear();
+                Assert.That(powerSystem.TrySwitchPower(raidMapUid, on), Is.True, $"{what}: the generator should be there to switch");
             });
 
             await Pair.RunTicksSync(SettleTicks);
             await Server.WaitAssertion(() =>
             {
-                var state = on ? "back on" : "off";
-                Assert.That(powerSystem.IsPowered(raidMapUid), Is.EqualTo(on), $"the facility's power should be {state}");
-                Assert.That(busLights.All(uid => IsOn(uid) == on), Is.True, $"every fed light should be {(on ? "lit" : "dark")} with the power {state}");
-                Assert.That(workLights.All(uid => SComp<PointLightComponent>(uid).Enabled), Is.True, $"the work lights should stay lit with the power {state}");
-
-                Assert.That(probe.Records, Has.Count.EqualTo(1), $"switching the power {state} should raise the raid power event once");
-                Assert.That(probe.Records[0].RaidMapUid, Is.EqualTo(raidMapUid));
-                Assert.That(probe.Records[0].RuleUid, Is.EqualTo(ruleUid));
-                Assert.That(probe.Records[0].Powered, Is.EqualTo(on));
-                probe.Records.Clear();
+                Assert.That(IsSwitchedOn(power.Generator!.Value), Is.EqualTo(on), $"{what}: the generator's switch");
+                Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, $"{what}: off is the generator's alone, and on undoes the injector's switch too");
+                Assert.That(powerSystem.IsPowered(raidMapUid), Is.EqualTo(on), $"{what}: the facility's power");
+                Assert.That(busLights.All(uid => IsOn(uid) == on), Is.True, $"{what}: every fed light should be {(on ? "lit" : "dark")}");
+                Assert.That(workLights.All(uid => SComp<PointLightComponent>(uid).Enabled), Is.True, $"{what}: the work lights should stay lit");
+                Assert.That(probe.Records.Select(record => (record.RaidMapUid, record.RuleUid, record.Powered, record.Cause)),
+                    Is.EqualTo(new[] { (raidMapUid, ruleUid, on, KsRaidPowerChangeCause.Remote) }), $"{what}: the raid's power event, once");
             });
         }
 
-        await EndRaid(ruleUid);
-    }
-
-    [Test]
-    public async Task SwitchingOnFromAfarUndoesBothSwitchesAndSwitchingOffOnlyTheGenerators()
-    {
-        var probe = Server.System<KsRaidPowerProbeSystem>();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-        var raidMapUid = await WaitForRaid(ruleUid);
-        var powerSystem = Server.System<KsRaidPowerSystem>();
-        var switchSystem = Server.System<KsPowerSwitchSystem>();
-        var power = SComp<KsRaidPowerComponent>(raidMapUid);
+        await SwitchFromAfar(false, "off from afar");
+        await SwitchFromAfar(true, "back on from afar");
 
         // The injector off by hand: the generator is untouched, and the bus is dead.
-        await Server.WaitPost(() =>
-        {
-            switchSystem.SetOn(power.Injector!.Value, false);
-        });
+        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(power.Injector!.Value, false));
         await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitPost(() => probe.Records.Clear());
+        Assert.That(IsSwitchedOn(power.Generator!.Value), Is.True, "precondition: the generator is still on");
         Assert.That(powerSystem.IsPowered(raidMapUid), Is.False, "precondition: the injector's switch is the bus's");
-
-        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, true), Is.True));
-        await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.True);
-            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching on from afar should undo the injector's switch too");
-            Assert.That(powerSystem.IsPowered(raidMapUid), Is.True);
-            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (true, KsRaidPowerChangeCause.Remote) }));
-            probe.Records.Clear();
-        });
-
-        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, false), Is.True));
-        await Pair.RunTicksSync(SettleTicks);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(IsSwitchedOn(power.Generator!.Value), Is.False);
-            Assert.That(IsSwitchedOn(power.Injector!.Value), Is.True, "switching off from afar is the generator's alone");
-            Assert.That(probe.Records.Select(record => (record.Powered, record.Cause)), Is.EqualTo(new[] { (false, KsRaidPowerChangeCause.Remote) }));
-        });
+        await SwitchFromAfar(true, "on from afar after the injector was switched off by hand");
 
         await EndRaid(ruleUid);
     }
@@ -463,7 +475,7 @@ public sealed class KsRaidPowerTest : GameTest
             foreach (var on in new[] { true, false })
             {
                 await Server.WaitPost(() => Server.System<KsRaidPowerSystem>().TrySwitchPower(raidMapUid, on));
-                await Pair.RunTicksSync(SettleTicks);
+                await WaitForSteadySupply(raidMapUid);
                 await Server.WaitPost(() =>
                 {
                     var power = SComp<KsRaidPowerComponent>(raidMapUid);

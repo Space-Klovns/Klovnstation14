@@ -10,60 +10,6 @@ using Robust.Shared.Network;
 namespace Content.Server._KS14.Voice;
 
 /// <summary>
-///     What a <see cref="KsVoiceUplinkConnection"/> needs from its owner. Called from websocket threads.
-/// </summary>
-public interface IKsVoiceUplinkHost
-{
-    KsVoiceProcessorSettings ProcessorSettings { get; }
-
-    KsVoiceEncoderSettings EncoderSettings { get; }
-
-    float UplinkRateFactor { get; }
-
-    bool TryAuthenticate(string token, out NetUserId userId, out string userName);
-
-    void OnAuthenticationFailed(IPAddress remoteAddress);
-
-    void OnAuthenticated(KsVoiceUplinkConnection connection);
-
-    void OnChunk(KsVoiceUplinkConnection connection, KsVoiceInboundChunk chunk);
-
-    void OnClosed(KsVoiceUplinkConnection connection);
-}
-
-/// <summary>
-///     One moderated chunk of microphone audio waiting on the main thread. <see cref="Payload"/> is empty when the page
-///         wasn't transmitting, so the chunk wasn't encoded: it still counts for everything but relay.
-///         <see cref="StreamStart"/> marks the first packet of a fresh encoder, where listeners start a fresh decoder.
-/// </summary>
-public readonly record struct KsVoiceInboundChunk(
-    NetUserId UserId,
-    KsVoiceCodec Codec,
-    byte[] Payload,
-    bool StreamStart,
-    bool AbuseTriggered);
-
-/// <summary>
-///     Which codec relayed audio is encoded with, from <c>klovn.voice.codec</c> and the <c>klovn.voice.opus_*</c> cvars.
-/// </summary>
-public readonly record struct KsVoiceEncoderSettings(KsVoiceCodec Codec, int OpusBitrate, int OpusComplexity)
-{
-    /// <summary>
-    ///     Whether an existing encoder already produces what these settings ask for.
-    /// </summary>
-    public bool Fits(KsVoiceEncoder encoder)
-    {
-        return encoder.Codec == Codec &&
-               (encoder is not KsVoiceOpusEncoder opusEncoder ||
-                opusEncoder.Bitrate == KsVoiceOpus.ClampBitrate(OpusBitrate) &&
-                opusEncoder.Complexity == KsVoiceOpus.ClampComplexity(OpusComplexity));
-    }
-
-    public KsVoiceEncoder CreateEncoder()
-        => KsVoiceEncoder.Create(Codec, OpusBitrate, OpusComplexity);
-}
-
-/// <summary>
 ///     Server side of one microphone page's websocket.
 ///
 ///     Protocol, page to server:
@@ -83,6 +29,11 @@ public readonly record struct KsVoiceEncoderSettings(KsVoiceCodec Codec, int Opu
 public sealed class KsVoiceUplinkConnection
 {
     public static readonly TimeSpan AuthTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     How long the page has to answer our close frame before the connection is dropped.
+    /// </summary>
+    private static readonly TimeSpan CloseReplyTimeout = TimeSpan.FromSeconds(1);
 
     private const int MaxTextBytes = 512;
     private const float BurstSeconds = 0.5f;
@@ -152,7 +103,7 @@ public sealed class KsVoiceUplinkConnection
 
         try
         {
-            if (!await AuthenticateAsync(buffer, token))
+            if (!await AuthenticateAsync(buffer, cancellationToken))
                 return;
 
             while (_socket.State == WebSocketState.Open && !token.IsCancellationRequested)
@@ -171,7 +122,7 @@ public sealed class KsVoiceUplinkConnection
 
                         break;
                     case WebSocketMessageType.Text:
-                        if (!IsPing(buffer.AsSpan(0, length)))
+                        if (!KsVoicePageMessages.IsPing(buffer.AsSpan(0, length)))
                         {
                             await CloseAsync(WebSocketCloseStatus.InvalidPayloadData, "bad-message");
                             return;
@@ -261,22 +212,62 @@ public sealed class KsVoiceUplinkConnection
         await CloseAsync(WebSocketCloseStatus.NormalClosure, reason);
     }
 
-    private async Task<bool> AuthenticateAsync(byte[] buffer, CancellationToken token)
+    /// <summary>
+    ///     The page's first message, or null if none came within <see cref="AuthTimeout"/>, in which case the socket has
+    ///         been closed.
+    /// </summary>
+    /// <remarks>
+    ///     Cancelling a receive aborts the socket, and an aborted socket can't say why it closes. So the receive is left
+    ///         waiting while the close goes out, and then has a moment to take the page's reply to it, as
+    ///         <see cref="AwaitCloseReplyAsync"/> does for the other closes.
+    ///
+    ///     The receive runs on its own, beside a clock that is already ticking: against a client that floods the socket with
+    ///         what never makes a message, it can go on for ever without once giving its caller the thread back.
+    /// </remarks>
+    private async Task<(WebSocketMessageType Type, int Length)?> ReceiveFirstMessageAsync(byte[] buffer, CancellationToken shutdownToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(AuthTimeout);
+        using var receiveSource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
+        using var delaySource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
 
+        var delay = Task.Delay(AuthTimeout, delaySource.Token);
+        var receiveToken = receiveSource.Token;
+        var receive = Task.Run(() => ReceiveMessageAsync(buffer, receiveToken, maxBytes: MaxTextBytes), CancellationToken.None);
+        await Task.WhenAny(receive, delay);
+        if (receive.IsCompleted || shutdownToken.IsCancellationRequested)
+        {
+            delaySource.Cancel();
+            return await receive;
+        }
+
+        _host.OnAuthenticationFailed(RemoteAddress);
+        await CloseAsync(WebSocketCloseStatus.PolicyViolation, "auth-timeout");
+
+        receiveSource.CancelAfter(CloseReplyTimeout);
+        try
+        {
+            await receive;
+        }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException or ObjectDisposedException or InvalidOperationException or MessageTooBigException)
+        {
+        }
+
+        return null;
+    }
+
+    /// <param name="buffer">Space for the message.</param>
+    /// <param name="shutdownToken">
+    ///     The server shutting down only, not our own close, which would cancel the receive it has to leave alone.
+    /// </param>
+    private async Task<bool> AuthenticateAsync(byte[] buffer, CancellationToken shutdownToken)
+    {
         WebSocketMessageType type;
         int length;
         try
         {
-            (type, length) = await ReceiveMessageAsync(buffer, timeout.Token, maxBytes: MaxTextBytes);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        {
-            _host.OnAuthenticationFailed(RemoteAddress);
-            await CloseAsync(WebSocketCloseStatus.PolicyViolation, "auth-timeout");
-            return false;
+            if (await ReceiveFirstMessageAsync(buffer, shutdownToken) is not { } message)
+                return false;
+
+            (type, length) = message;
         }
         catch (MessageTooBigException)
         {
@@ -286,7 +277,7 @@ public sealed class KsVoiceUplinkConnection
         }
 
         if (type != WebSocketMessageType.Text ||
-            !TryParseAuth(buffer.AsSpan(0, length), out var presentedToken) ||
+            !KsVoicePageMessages.TryParseAuth(buffer.AsSpan(0, length), out var presentedToken) ||
             !_host.TryAuthenticate(presentedToken, out var userId, out var userName))
         {
             _host.OnAuthenticationFailed(RemoteAddress);
@@ -359,26 +350,6 @@ public sealed class KsVoiceUplinkConnection
         return null;
     }
 
-    private static bool IsPing(ReadOnlySpan<byte> message)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(message.ToArray());
-            if (document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("type", out var typeElement) &&
-                typeElement.ValueKind == JsonValueKind.String &&
-                typeElement.GetString() == "ping")
-            {
-                return true;
-            }
-        }
-        catch (JsonException)
-        {
-        }
-
-        return false;
-    }
-
     private bool ConsumeAllowance(int sampleCount)
     {
         var now = Environment.TickCount64;
@@ -413,34 +384,6 @@ public sealed class KsVoiceUplinkConnection
             length += result.Count;
             if (result.EndOfMessage)
                 return (result.MessageType, length);
-        }
-    }
-
-    private static bool TryParseAuth(ReadOnlySpan<byte> message, out string token)
-    {
-        token = string.Empty;
-
-        try
-        {
-            using var document = JsonDocument.Parse(message.ToArray());
-            var root = document.RootElement;
-
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("type", out var typeElement) ||
-                typeElement.ValueKind != JsonValueKind.String ||
-                typeElement.GetString() != "auth" ||
-                !root.TryGetProperty("token", out var tokenElement) ||
-                tokenElement.ValueKind != JsonValueKind.String)
-            {
-                return false;
-            }
-
-            token = tokenElement.GetString() ?? string.Empty;
-            return token.Length > 0;
-        }
-        catch (JsonException)
-        {
-            return false;
         }
     }
 
@@ -497,7 +440,7 @@ public sealed class KsVoiceUplinkConnection
             return;
 
         var buffer = new byte[1024];
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var timeout = new CancellationTokenSource(CloseReplyTimeout);
         try
         {
             while (_socket.State == WebSocketState.CloseSent)

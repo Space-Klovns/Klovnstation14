@@ -42,7 +42,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 public sealed class KsCrewVehiclePortalGunnerTest : KsCrewVehicleGunnerTestBase
 {
     private readonly EntProtoId _autoHull = "KsCrewVehiclePortalGunnerTestHull";
-    private readonly EntProtoId _portal = "KsViewPortal";
+    private readonly EntProtoId _portal = "KsViewDoorway";
     private static readonly ProtoId<DamageTypePrototype> _blunt = "Blunt";
 
     [TestPrototypes]

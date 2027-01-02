@@ -263,7 +263,7 @@ public sealed class KsTguiRestrictedInput : KsTguiRightAlignedLineEdit
 
     protected override void TextEntered(GUITextEnteredEventArgs args)
     {
-        if (args.Text == "-")
+        if (args.Text == "-" && Editable)
         {
             Negate();
             return;

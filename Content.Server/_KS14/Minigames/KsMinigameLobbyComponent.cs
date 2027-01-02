@@ -12,7 +12,7 @@ namespace Content.Server._KS14.Minigames;
 ///         components of its own, spawned from <see cref="KsMinigamePrototype.LobbyEntity"/>.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsMinigameLobbySystem), typeof(KsMinigameOptionsSystem), typeof(KsMinigameModifierSystem))]
+[Access(typeof(KsMinigameLobbySystem), typeof(KsMinigameCountdownSystem), typeof(KsMinigameOptionsSystem), typeof(KsMinigameModifierSystem))]
 public sealed partial class KsMinigameLobbyComponent : Component
 {
     /// <summary>The id players see and name in messages.</summary>

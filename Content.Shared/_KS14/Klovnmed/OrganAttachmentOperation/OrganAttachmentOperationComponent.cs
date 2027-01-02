@@ -110,15 +110,9 @@ public sealed partial class OrganAttachmentDoAfterEvent : DoAfterEvent
 {
     public ProtoId<OrganCategoryPrototype> Category;
 
-    /// <summary>
-    ///     Entity that will contain this inserted organ.
-    /// </summary>
-    public NetEntity ContainerEntity;
-
-    public OrganAttachmentDoAfterEvent(ProtoId<OrganCategoryPrototype> category, NetEntity containerEntity)
+    public OrganAttachmentDoAfterEvent(ProtoId<OrganCategoryPrototype> category)
     {
         Category = category;
-        ContainerEntity = containerEntity;
     }
 
     public override DoAfterEvent Clone() => this;

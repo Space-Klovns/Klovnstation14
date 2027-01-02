@@ -62,7 +62,8 @@ public sealed partial class KsTargetStorageBelievedOpenableCon : UtilityConsider
             return 1f;
         }
 
-        if (_weldableSystem.IsWelded(storageUid)) // TODO KS14 HTN: skipped for now; later plan a branch to break welded storages open (#539 item 1)
+        // Never tried: nothing it carries opens a weld, and with no gun it cannot shoot it open (search.yml does, for a hostile inside).
+        if (_weldableSystem.IsWelded(storageUid))
             return 0f;
 
         if (!_npcStorageSystem.HasSeenOpen(ownerUid, storageUid) && !AdvertisesWeapons(storageUid))

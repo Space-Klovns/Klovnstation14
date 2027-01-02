@@ -88,6 +88,17 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     [DataField]
     public bool WeAreAtTargetCoordsAfterSuccessfullyPlanning = true;
 
+    // KS14 start
+    /// <summary>
+    ///     How many tiles further than the path it was planned with it may walk, when that turns out not to be the way: a
+    ///         door on it does not open, say. With only longer ways left the move fails. For a spot that is only good for
+    ///         being near, cover say: there may be a better one than a run across the station gets it to. No limit without
+    ///         it, or with no path planned.
+    /// </summary>
+    [DataField]
+    public float? KsMaxExtraWalk;
+    // KS14 end
+
     private const string MovementCancelToken = "MovementCancelToken";
 
     public override void Initialize(IEntitySystemManager sysManager)
@@ -144,7 +155,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         }
         // KS14 end
 
-        if (RequireLosForRangeCheck ? IsClear(owner, ownerMapCoords, targetMapCoords, distance, range) : distance <= range)
+        if (RequireLosForRangeCheck ? IsClear(owner, targetCoordinates.EntityId, ownerMapCoords, targetMapCoords, distance, range) : distance <= range)
         // KS14: ANK: end
         {
             // In range
@@ -167,13 +178,24 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             // KS14 end
         }
 
+        var pathRange = RequireLosForRangeCheck ? KsGetPathRange(MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range)) : range; // KS14: RequireLosForRangeCheck
+
         var path = await _pathfind.GetPath(
             blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
             xform.Coordinates,
                 targetCoordinates,
-            RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range, // KS14: RequireLosForRangeCheck
+            pathRange /* KS14: range -> pathRange, see above */,
             cancelToken,
             _pathfind.GetFlags(blackboard));
+
+        // KS14 start: whatever the path says, there is nobody left to plan for, or nothing to walk to
+        if (KsIsGone(owner, targetCoordinates))
+            return (false, null);
+
+        // As near as a clear line got from here need not be anywhere with one. See MoveToOperator.Klovn.ClearEnd.cs
+        if (RequireLosForRangeCheck && (path.Result != PathResult.Path || !KsEndsClear(owner, path.Path, targetCoordinates, range)))
+            path = await KsGetPathUpTo(blackboard, path, pathRange, xform.Coordinates, targetCoordinates, range, cancelToken);
+        // KS14 end
 
         if (path.Result != PathResult.Path)
         {
@@ -193,12 +215,13 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     }
 
     // KS14 start
-    private bool IsClear(EntityUid owner, MapCoordinates from, MapCoordinates to, float distance, float range)
+    /// <param name="targetUid">What <paramref name="to"/> is on: not in the way of itself, a turret say, however solid.</param>
+    private bool IsClear(EntityUid owner, EntityUid targetUid, MapCoordinates from, MapCoordinates to, float distance, float range)
     {
         if (!LineOfFire)
-            return _interactionSystem.InRangeUnobstructed(from, to, range: range);
+            return _interactionSystem.InRangeUnobstructed(from, to, range: range, predicate: uid => uid == targetUid);
 
-        return distance <= range && _npcLineOfFireSystem.IsClear(from, to, _npcLineOfFireSystem.GetShotMask(owner));
+        return distance <= range && _npcLineOfFireSystem.IsClear(from, to, _npcLineOfFireSystem.GetShotMask(owner), targetUid);
     }
 
     private float GetClearDistance(EntityUid owner, MapCoordinates from, MapCoordinates to)
@@ -241,7 +264,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
                 _steering.PrunePath(uid, mapCoords, _ksPlanetWrap.Delta(mapCoords, _transform.ToMapCoordinates(targetCoordinates)) /* KS14: _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position */, result.Path);
             }
 
-            comp.CurrentPath = new Queue<PathPoly>(result.Path);
+            _steering.KsSetPlannedPath(comp, result.Path, KsMaxExtraWalk); // KS14: comp.CurrentPath = new Queue<PathPoly>(result.Path)
         }
 
         // KS14: ANK: Never means ConditionalShutdown will never run via the HTN task/plan lifecycle (that's

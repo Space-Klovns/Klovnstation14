@@ -40,15 +40,19 @@ public sealed class KsRaidDeployPointTest : GameTest
     /// </summary>
     private const int Picks = 20;
 
-    // The test theme with extra points, and sight shorter than one tile so only the point a watcher stands on is
-    //     inside its sight without relying on the dungeon's geometry.
+    /// <summary>
+    ///     Extra deploy points the test gives the raid.
+    /// </summary>
+    private const int ExtraPoints = 4;
+
+    // The test theme with sight shorter than one tile, so only the point a watcher stands on is inside its sight, without
+    //     relying on the dungeon's geometry.
     [TestPrototypes]
     private const string Prototypes = @"
 - type: ksRaidTheme
   id: KsTestRaidThemeDeployPoints
   dungeon: KsTestRaidConfig
   insertionCount: 2
-  extraInsertionCount: 4
   deploySightRange: 0.5
   extractionCount: 2
   minExtractionDistance: 8
@@ -97,16 +101,17 @@ public sealed class KsRaidDeployPointTest : GameTest
             var gridUid = raidMap.GridUid;
             var gridComp = SEntMan.GetComponent<MapGridComponent>(gridUid);
             var turf = SEntMan.System<TurfSystem>();
-            // Insertions always count; an extra point only while fit, as the deploy system checks it.
-            points = raidMap.InsertionTiles
-                .Concat(raidMap.ExtraInsertionTiles.Where(tile =>
-                    raidMap.Distance.ContainsKey(tile)
-                    && !turf.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid: gridComp)))
-                .ToList();
-            Assert.That(points.Count, Is.GreaterThan(raidMap.InsertionTiles.Count), "precondition: the generation gave the raid fit extra points");
+            // Set here, as how many the generation finds room for depends on the dungeon it made.
+            raidMap.ExtraInsertionTiles.Clear();
+            raidMap.ExtraInsertionTiles.AddRange(raidMap.Distance.Keys
+                .Where(tile => !raidMap.InsertionTiles.Contains(tile) && !turf.IsTileBlocked(gridUid, tile, CollisionGroup.MobMask, grid: gridComp))
+                .OrderByDescending(tile => raidMap.Distance[tile])
+                .Take(ExtraPoints));
+            Assert.That(raidMap.ExtraInsertionTiles, Has.Count.EqualTo(ExtraPoints), "precondition: the raid has open floor for the extra points");
+            points = raidMap.InsertionTiles.Concat(raidMap.ExtraInsertionTiles).ToList();
 
-            // The point farthest from every other: any distinct tile is out of the shorter-than-a-tile sight range.
-            hidden = points.MaxBy(point => points.Where(other => other != point).Min(other => (other - point).Length));
+            // An extra one, or the insertions alone would do: any distinct tile is out of the shorter-than-a-tile sight range.
+            hidden = raidMap.ExtraInsertionTiles[0];
             Assert.That(points.Where(other => other != hidden).Min(other => (other - hidden).Length), Is.GreaterThan(sightRange),
                 "precondition: one point is out of sight range of every other");
 

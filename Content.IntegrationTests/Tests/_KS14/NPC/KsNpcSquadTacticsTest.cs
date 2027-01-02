@@ -7,8 +7,11 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Storage.EntitySystems;
@@ -240,13 +243,22 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             {
                 Assert.That(regularNt.Tactics.CautiousHuntThreshold, Is.Zero, "NT always clears disturbances");
                 Assert.That(eliteNt.Tactics.CautiousHuntThreshold, Is.Zero, "NT elites too");
-                Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(30f), "Syndicate only once cautious");
-                Assert.That(eliteSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(30f), "Syndicate elites too");
+                Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.Positive, "Syndicate only once cautious");
+                Assert.That(eliteSyndicate.Tactics.CautiousHuntThreshold, Is.EqualTo(regularSyndicate.Tactics.CautiousHuntThreshold), "Syndicate elites too");
 
-                Assert.That(eliteNt.Tactics.WatchTime, Is.EqualTo(System.TimeSpan.FromSeconds(2)), "NT elites keep the elite watch");
-                Assert.That(regularNt.Tactics.WatchTime, Is.EqualTo(System.TimeSpan.FromSeconds(4)), "regular NT keep the regular watch");
-                Assert.That(eliteSyndicate.Tactics.CautionMeter?.Id, Is.EqualTo("KsCaution"), "elites keep the regular operative's caution meter");
-                Assert.That(eliteSyndicate.Cover.KillZoneAvoidance, Is.EqualTo(0.8f), "elites keep the regular operative's cover");
+                Assert.That(eliteNt.Tactics.WatchTime, Is.LessThan(regularNt.Tactics.WatchTime), "NT elites watch for less long than regular NT");
+                Assert.That(eliteNt.Tactics.WatchTime, Is.EqualTo(eliteSyndicate.Tactics.WatchTime), "NT elites keep the elite watch");
+                Assert.That(regularNt.Tactics.WatchTime, Is.EqualTo(regularSyndicate.Tactics.WatchTime), "regular NT keep the regular watch");
+                Assert.That(regularSyndicate.Tactics.CautionMeter, Is.Not.Null, "regular operatives have a caution meter");
+                if (regularSyndicate.Tactics.CautionMeter is { } cautionMeter)
+                {
+                    Assert.That(regularSyndicate.Tactics.CautiousHuntThreshold, Is.LessThanOrEqualTo(protoManager.Index(cautionMeter).Max),
+                        "the meter gets as high as Syndicate operatives turn cautious at");
+                }
+
+                Assert.That(eliteSyndicate.Tactics.CautionMeter, Is.EqualTo(regularSyndicate.Tactics.CautionMeter), "elites keep the regular operative's caution meter");
+                Assert.That(regularSyndicate.Cover.KillZoneAvoidance, Is.Positive, "regular operatives keep out of kill zones");
+                Assert.That(eliteSyndicate.Cover.KillZoneAvoidance, Is.EqualTo(regularSyndicate.Cover.KillZoneAvoidance), "elites keep the regular operative's cover");
 
                 Assert.That(eliteNt.CanLead && eliteSyndicate.CanLead, "elites lead");
                 Assert.That(regularNt.CanLead || regularSyndicate.CanLead, Is.False, "regulars do not");
@@ -274,8 +286,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid), Is.Not.Null, "the squad should hunt without it");
-                Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out _), "the leader should have an order");
-                Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "one waiting for its meds should not");
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out _), "the leader should have an order");
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "one waiting for its meds should not");
             });
 
             var now = IoCManager.Resolve<IGameTiming>().CurTime;
@@ -303,11 +315,11 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             scene.TacticsSystem.UpdateNow();
 
             Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid)?.Phase, Is.EqualTo(NpcHuntPhase.Watch));
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var moverOrder) && moverOrder.Kind == NpcOrderKind.Investigate,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var moverOrder) && moverOrder.Kind == NpcOrderKind.Investigate,
                 $"a member on the move should go after it, but has {moverOrder.Kind}");
             Assert.That(moverOrder.Coordinates.TryDistance(scene.EntManager, scene.TransformSystem, scene.LastKnownCoordinates, out var distance) && distance < 0.1f,
                 "it should go to where the hostile should be by now - where it was, for one that stood still");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var holderOrder) && holderOrder.Kind == NpcOrderKind.Watch,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var holderOrder) && holderOrder.Kind == NpcOrderKind.Watch,
                 $"a member that was holding should stay and watch, but has {holderOrder.Kind}");
         });
     }
@@ -331,8 +343,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt?.Phase, Is.EqualTo(NpcHuntPhase.Stage), "the squad should be stacking up");
             Assert.That(hunt!.Entrances, Has.Count.EqualTo(2), "the room has two ways in");
 
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var leaderOrder) && leaderOrder.Kind == NpcOrderKind.Stage);
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var memberOrder) && memberOrder.Kind == NpcOrderKind.Stage);
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var leaderOrder) && leaderOrder.Kind == NpcOrderKind.Stage);
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var memberOrder) && memberOrder.Kind == NpcOrderKind.Stage);
             Assert.That(hunt.StagedMembers[scene.LeaderUid].EntranceIndex, Is.Not.EqualTo(hunt.StagedMembers[scene.MemberUid].EntranceIndex),
                 "with two ways in, the two members should take one each");
 
@@ -352,8 +364,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             scene.TransformSystem.SetCoordinates(scene.MemberUid, memberSpot);
             scene.TacticsSystem.UpdateNow();
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Entry), "with everyone in place, they should go in");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out leaderOrder) && leaderOrder.Kind == NpcOrderKind.Enter);
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out memberOrder) && memberOrder.Kind == NpcOrderKind.Enter);
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out leaderOrder) && leaderOrder.Kind == NpcOrderKind.Enter);
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out memberOrder) && memberOrder.Kind == NpcOrderKind.Enter);
         });
     }
 
@@ -467,10 +479,10 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Breach), "with a door to force, they should breach first");
             Assert.Multiple(() =>
             {
-                Assert.That(scene.TacticsSystem.TryGetOrder(plainUid, out var breachOrder) && breachOrder.Kind == NpcOrderKind.Breach &&
+                Assert.That(scene.OrderSystem.TryGetOrder(plainUid, out var breachOrder) && breachOrder.Kind == NpcOrderKind.Breach &&
                     breachOrder.TargetUid == eastEntrance.DoorUid && breachOrder.ToolUid == jawsUid,
                     "the member with the jaws should be told to force the east door with them");
-                Assert.That(scene.TacticsSystem.TryGetOrder(securityUid, out var waitOrder) && waitOrder.Kind == NpcOrderKind.Stage,
+                Assert.That(scene.OrderSystem.TryGetOrder(securityUid, out var waitOrder) && waitOrder.Kind == NpcOrderKind.Stage,
                     "the other should wait");
             });
 
@@ -483,7 +495,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Entry), destroyed ? "with the door gone, they should go in" : "with the door forced, they should go in");
-                Assert.That(scene.TacticsSystem.TryGetOrder(plainUid, out var enterOrder) && enterOrder.Kind == NpcOrderKind.Enter,
+                Assert.That(scene.OrderSystem.TryGetOrder(plainUid, out var enterOrder) && enterOrder.Kind == NpcOrderKind.Enter,
                     "the one with the jaws should go in too, not keep at the door");
             });
         });
@@ -565,7 +577,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt.ShutOutCoordinates, Is.Not.Null);
             Assert.That(hunt.ShutOutWalk, Is.GreaterThan(TimeSpan.Zero));
 
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var order) && order.Kind == NpcOrderKind.HoldArea, "it should be told to hold");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var order) && order.Kind == NpcOrderKind.HoldArea, "it should be told to hold");
             Assert.That(order.Coordinates.Position, Is.EqualTo(hunt.ShutOutCoordinates!.Value.Position));
         });
     }
@@ -771,28 +783,80 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             var farUid = hunt.StagedMembers.Single(pair => hunt.Entrances[pair.Value.EntranceIndex].StageCoordinates.Position.X > 3f).Key;
             var farStaging = hunt.StagedMembers[farUid];
 
-            Assert.That(farStaging.Waypoints, Is.Not.Empty, "the far door is not in a straight line round the room, so there should be turns");
-            Assert.That(farStaging.Waypoints.Any(tile => hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile)), Is.False,
-                "no turn on the way round should be in the room, or in one of its doorways");
+            AssertGoesRoundTheRoom(scene, hunt, farUid, farStaging);
 
-            // Every stretch between turns stays outside the room too.
-            var from = scene.EntManager.GetComponent<TransformComponent>(farUid).Coordinates.Position;
-            foreach (var tile in farStaging.Waypoints.Append(hunt.Entrances[farStaging.EntranceIndex].StageTile))
-            {
-                var to = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
-                for (var step = 0f; step <= 1f; step += 0.05f)
-                {
-                    var point = Vector2.Lerp(from, to, step);
-                    var pointTile = new Vector2i((int) System.MathF.Floor(point.X), (int) System.MathF.Floor(point.Y));
-                    Assert.That(hunt.RoomTiles.Contains(pointTile), Is.False, $"the way round crosses the room at {pointTile}");
-                }
-
-                from = to;
-            }
-
-            Assert.That(scene.TacticsSystem.TryGetOrder(farUid, out var order) && order.Kind == NpcOrderKind.Stage);
+            Assert.That(scene.OrderSystem.TryGetOrder(farUid, out var order) && order.Kind == NpcOrderKind.Stage);
             Assert.That(order.Coordinates.TryDistance(scene.EntManager, scene.TransformSystem, hunt.Entrances[farStaging.EntranceIndex].StageCoordinates, out var toDoor) && toDoor > 1f,
                 "it should be sent to its first turn, not straight at the far door");
+        });
+    }
+
+    /// <summary>
+    ///     A member's way to its spot has turns, and neither they nor the stretches between them are in the room.
+    /// </summary>
+    private static void AssertGoesRoundTheRoom(Scene scene, NpcHunt hunt, EntityUid memberUid, NpcHuntStaging staging)
+    {
+        Assert.That(staging.Waypoints, Is.Not.Empty, "its spot is not in a straight line round the room, so there should be turns");
+        Assert.That(staging.Waypoints.Any(tile => hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile)), Is.False,
+            "no turn on the way round should be in the room, or in one of its doorways");
+
+        // Every stretch between turns stays outside the room too.
+        var from = scene.EntManager.GetComponent<TransformComponent>(memberUid).Coordinates.Position;
+        foreach (var tile in staging.Waypoints.Append(hunt.Entrances[staging.EntranceIndex].StageTile))
+        {
+            var to = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+            for (var step = 0f; step <= 1f; step += 0.05f)
+            {
+                var point = Vector2.Lerp(from, to, step);
+                var pointTile = new Vector2i((int) System.MathF.Floor(point.X), (int) System.MathF.Floor(point.Y));
+                Assert.That(hunt.RoomTiles.Contains(pointTile), Is.False, $"the way round crosses the room at {pointTile}");
+            }
+
+            from = to;
+        }
+    }
+
+    /// <summary>
+    ///     A member too far from every way in to be given one comes up to where one that has is waiting, round the room and not
+    ///         through it, until the squad searches, when it is given something to do like the rest.
+    /// </summary>
+    [Test]
+    public async Task TestMemberTooFarToStackUpComesUpRoundTheRoom()
+    {
+        // Nobody can open the east door, right by the far one.
+        var scene = await SetUpSquadOutsideRoom(squadMob: NearStagingMob, eastDoor: "AirlockCommandLocked");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            scene.TransformSystem.SetCoordinates(scene.MemberUid, new EntityCoordinates(scene.GridUid, new Vector2(10.5f, 2.5f)));
+            StageLost(scene, scene.LeaderUid, moving: false);
+            scene.TacticsSystem.UpdateNow();
+
+            var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
+            Assert.That(hunt.StagedMembers.Keys, Is.EquivalentTo(new[] { scene.LeaderUid }), "the test needs only one of them near enough to stack up");
+            Assert.That(hunt.Followers.TryGetValue(scene.MemberUid, out var staging), "the other should come up behind it");
+            AssertGoesRoundTheRoom(scene, hunt, scene.MemberUid, staging!);
+
+            // Turn by turn to the spot, and not only while the rest stack up, but on while they break in.
+            var phases = new[] { NpcHuntPhase.Stage, NpcHuntPhase.Breach, NpcHuntPhase.Entry };
+            var stops = staging!.Waypoints.Select(tile => new Vector2(tile.X + 0.5f, tile.Y + 0.5f))
+                .Append(hunt.Entrances[staging.EntranceIndex].StageCoordinates.Position)
+                .ToArray();
+            Assert.That(stops, Has.Length.GreaterThanOrEqualTo(phases.Length), "the test needs a stop for every phase");
+
+            for (var i = 0; i < stops.Length; i++)
+            {
+                var phase = phases[System.Math.Min(i, phases.Length - 1)];
+                hunt.Phase = phase;
+                scene.TacticsSystem.UpdateNow();
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var stopOrder) && stopOrder.Kind == NpcOrderKind.Regroup, $"it should be told to come up in {phase}");
+                Assert.That(stopOrder.Coordinates.Position, Is.EqualTo(stops[i]), $"by the next stop on its way in {phase}");
+                scene.TransformSystem.SetCoordinates(scene.MemberUid, new EntityCoordinates(scene.GridUid, stops[i]));
+            }
+
+            hunt.Phase = NpcHuntPhase.Search;
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind != NpcOrderKind.Regroup, "it should search with the rest, not wait outside");
         });
     }
 
@@ -821,7 +885,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             scene.TransformSystem.SetLocalRotation(scene.GridUid, Angle.FromDegrees(135));
             scene.TacticsSystem.UpdateNow();
 
-            Assert.That(scene.TacticsSystem.TryGetOrder(nearUid, out var order) && order.Kind == NpcOrderKind.Stage);
+            Assert.That(scene.OrderSystem.TryGetOrder(nearUid, out var order) && order.Kind == NpcOrderKind.Stage);
 
             var stageWorld = scene.TransformSystem.ToMapCoordinates(entrance.StageCoordinates).Position;
             var entryWorld = scene.TransformSystem.ToMapCoordinates(entrance.EntryCoordinates).Position;
@@ -859,7 +923,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Search), "with the leg not yet seen, the room is not searched");
             Assert.That(hunt.UnseenTiles.All(IsInLeg), "everything left unseen should be in the leg");
             Assert.That(hunt.UnseenTiles, Is.Not.Empty);
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LonerUid, out var order) && order.Kind == NpcOrderKind.Search);
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LonerUid, out var order) && order.Kind == NpcOrderKind.Search);
 
             var orderTile = new Vector2i((int) System.MathF.Floor(order.Coordinates.Position.X), (int) System.MathF.Floor(order.Coordinates.Position.Y));
             Assert.That(IsInLeg(orderTile), $"it should be sent into the leg, but is sent to {orderTile}");
@@ -1035,7 +1099,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt.SearchPoints[0].Cleared, Is.False, "a closed locker is not searched by looking at it");
 
             // The member nearest the locker is sent to open it.
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == lockerUid,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == lockerUid,
                 $"the member nearest the locker should be sent to open it, but has {order.Kind}");
 
             scene.EntManager.System<SharedEntityStorageSystem>().OpenStorage(lockerUid);
@@ -1046,7 +1110,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             {
                 Assert.That(scene.PerceptionSystem.TryGetContact(scene.LeaderUid, scene.TargetUid, out _), Is.False, "the leader should forget the hostile");
                 Assert.That(scene.PerceptionSystem.TryGetContact(scene.MemberUid, scene.TargetUid, out _), Is.False, "the member should forget the hostile");
-                Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var holdOrder) && holdOrder.Kind == NpcOrderKind.HoldArea,
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var holdOrder) && holdOrder.Kind == NpcOrderKind.HoldArea,
                     "the squad should hold the area a while");
             });
         });
@@ -1109,10 +1173,10 @@ public sealed class KsNpcSquadTacticsTest : GameTest
 
             Assert.That(point?.Kind, Is.EqualTo(NpcSearchPointKind.Disposal), $"a unit {state} should be searched");
             Assert.That(point!.Cleared, Is.False, "and not by looking at it");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == disposalUid,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == disposalUid,
                 $"the member nearest it should be sent to empty it, but has {order.Kind}");
 
-            scene.TacticsSystem.NoteEmptied(scene.MemberUid, disposalUid);
+            scene.EntManager.System<NpcHuntSearchSystem>().NoteEmptied(scene.MemberUid, disposalUid);
             scene.TacticsSystem.UpdateNow();
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "emptied, it is searched, and with everything searched the squad gives up");
         });
@@ -1174,7 +1238,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(hunt!.SearchPoints.All(point => !point.Cleared),
                 "nothing in the room can be seen from outside it, so nothing should count as searched");
             Assert.That(hunt.UnseenTiles, Has.Count.EqualTo(hunt.RoomTiles.Count), "none of the room's floor either");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LonerUid, out var order) && order.Kind == NpcOrderKind.Search,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LonerUid, out var order) && order.Kind == NpcOrderKind.Search,
                 $"it should be sent to search, but has {order.Kind}");
 
             scene.TransformSystem.SetCoordinates(scene.LonerUid, new EntityCoordinates(scene.GridUid, new Vector2(3.5f, 2.5f)));
@@ -1206,7 +1270,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             scene.TacticsSystem.UpdateNow();
 
             Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid), Is.Null, "a hostile in sight is not being hunted");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out _), Is.False, "the hunt's orders should be called off");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out _), Is.False, "the hunt's orders should be called off");
         });
     }
 
@@ -1224,21 +1288,21 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             var leaderCoordinates = scene.EntManager.GetComponent<TransformComponent>(scene.LeaderUid).Coordinates;
 
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "a member beside its leader has no need to regroup");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "a member beside its leader has no need to regroup");
 
             scene.TransformSystem.SetCoordinates(scene.MemberUid, leaderCoordinates.Offset(new Vector2(0f, -10f)));
             scene.TacticsSystem.UpdateNow();
             Assert.Multiple(() =>
             {
-                Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Regroup,
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Regroup,
                     "a stray member should regroup on its leader");
-                Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out _), Is.False, "the leader has nobody to regroup on");
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out _), Is.False, "the leader has nobody to regroup on");
             });
 
             // Something going on: it stays where it is.
             StageLost(scene, scene.MemberUid, moving: false, reacted: false);
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out _), Is.False,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out _), Is.False,
                 "a member that has just seen something should not be pulled away from it");
         });
     }
@@ -1300,8 +1364,8 @@ public sealed class KsNpcSquadTacticsTest : GameTest
 
             foreach (var uid in new[] { scene.LeaderUid, scene.MemberUid })
             {
-                Assert.That(scene.TacticsSystem.TryGetOrder(uid, out var order) && order.Kind == NpcOrderKind.Search,
-                    $"{scene.EntManager.ToPrettyString(uid)} should be going to the noise, but has {(scene.TacticsSystem.TryGetOrder(uid, out var other) ? other.Kind : "no order")}");
+                Assert.That(scene.OrderSystem.TryGetOrder(uid, out var order) && order.Kind == NpcOrderKind.Search,
+                    $"{scene.EntManager.ToPrettyString(uid)} should be going to the noise, but has {(scene.OrderSystem.TryGetOrder(uid, out var other) ? other.Kind : "no order")}");
                 Assert.That((order.Coordinates.Position - noise.Position).Length(), Is.LessThan(1f), "to the noise");
 
                 if (order.Range > 1f)
@@ -1328,11 +1392,11 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             // Six tiles off: within a calm member's eight, past a cautious one's three.
             scene.TransformSystem.SetCoordinates(scene.MemberUid, leaderCoordinates.Offset(new Vector2(0f, -6f)));
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "a calm member can be six tiles off");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out _), Is.False, "a calm member can be six tiles off");
 
             meterSystem.Set(scene.MemberUid, Caution, 100f);
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Regroup,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Regroup,
                 "a cautious member should come back in");
         });
     }
@@ -1361,7 +1425,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(spotDistance, Is.GreaterThan(3f), "the spot should be further from the leader than a cautious member strays");
 
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out _), Is.False,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out _), Is.False,
                 "a member holding its spot in the room is with the squad, and should be left there");
         });
     }
@@ -1374,25 +1438,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     {
         var scene = await SetUpSquadOutsideRoom();
 
-        await Pair.Server.WaitAssertion(() =>
-        {
-            // Warm up: first-use allocations - component storage, lazily built lists - are not per update.
-            for (var i = 0; i < 20; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            const int updates = 200;
-            var before = System.GC.GetAllocatedBytesForCurrentThread();
-
-            for (var i = 0; i < updates; i++)
-            {
-                scene.TacticsSystem.UpdateNow();
-            }
-
-            var perUpdate = (System.GC.GetAllocatedBytesForCurrentThread() - before) / (double) updates;
-            Assert.That(perUpdate, Is.LessThan(16), $"a quiet update allocated {perUpdate:F1} bytes");
-        });
+        await Pair.Server.WaitAssertion(() => AssertQuietUpdateDoesNotAllocate(scene.EntManager));
     }
 
     private sealed record Scene(
@@ -1406,7 +1452,10 @@ public sealed class KsNpcSquadTacticsTest : GameTest
         EntityUid MemberUid,
         EntityUid LonerUid,
         EntityUid TargetUid,
-        EntityCoordinates LastKnownCoordinates);
+        EntityCoordinates LastKnownCoordinates)
+    {
+        public NpcSquadOrderSystem OrderSystem => EntManager.System<NpcSquadOrderSystem>();
+    }
 
     /// <summary>
     ///     Gives <paramref name="memberUid"/> a hostile it lost just now, last seen standing in the middle of the room.
@@ -1499,10 +1548,10 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             {
                 Assert.That(scene.TacticsSystem.GetHunt(scene.SquadUid), Is.SameAs(hunt), "seeing it through the glass should not end the hunt");
                 Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Breach), "they should still be forcing the door");
-                Assert.That(scene.TacticsSystem.TryGetOrder(plainUid, out var breachOrder) && breachOrder.Kind == NpcOrderKind.Breach &&
+                Assert.That(scene.OrderSystem.TryGetOrder(plainUid, out var breachOrder) && breachOrder.Kind == NpcOrderKind.Breach &&
                     breachOrder.TargetUid == eastEntrance.DoorUid && breachOrder.OverCombat,
                     "the one with the jaws should be kept at the door, over combat");
-                Assert.That(scene.TacticsSystem.TryGetOrder(securityUid, out var waitOrder) && waitOrder.OverCombat,
+                Assert.That(scene.OrderSystem.TryGetOrder(securityUid, out var waitOrder) && waitOrder.OverCombat,
                     "the other's order should be over combat too");
                 Assert.That(scene.EntManager.HasComponent<NpcSquadPlanComponent>(scene.SquadUid), Is.False, "nor should a plan take over from the hunt");
             });

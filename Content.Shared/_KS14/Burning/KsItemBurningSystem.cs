@@ -1,3 +1,4 @@
+using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Lava;
 using Content.Shared._KS14.PopupLocalization;
@@ -15,6 +16,7 @@ using Content.Shared.Item;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Collision.Shapes;
@@ -27,6 +29,7 @@ namespace Content.Shared._KS14.Burning;
 
 public sealed partial class KsItemBurningSystem : EntitySystem
 {
+    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
@@ -107,6 +110,7 @@ public sealed partial class KsItemBurningSystem : EntitySystem
         }
 
         var burningComponent = AddComp<KsItemBurningComponent>(uid);
+        burningComponent.ExtinguishStacks = _configurationManager.GetCVar(KsCCVars.BurningItemExtinguishStacks);
 
         var attemptEvent = new KsItemBurnAttemptEvent();
         RaiseLocalEvent(uid, ref attemptEvent);
@@ -149,6 +153,20 @@ public sealed partial class KsItemBurningSystem : EntitySystem
         RemCompDeferred(entity.Owner, entity.Comp);
     }
 
+    /// <summary>
+    ///     Something that puts fires out has splashed the item, taking <paramref name="fireStacks"/> fire stacks off
+    ///         what <see cref="KsItemBurningComponent.ExtinguishStacks"/> still asks for.
+    /// </summary>
+    public void Splash(Entity<KsItemBurningComponent?> entity, float fireStacks)
+    {
+        if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
+            return;
+
+        entity.Comp.ExtinguishStacks -= fireStacks;
+        if (entity.Comp.ExtinguishStacks <= 0f)
+            Extinguish(entity);
+    }
+
     [SubscribeLocalEvent]
     private void OnRemove(Entity<KsItemBurningComponent> entity, ref ComponentRemove args)
     {
@@ -166,8 +184,8 @@ public sealed partial class KsItemBurningSystem : EntitySystem
     {
         _damageableSystem.TryChangeDamage(entity.Owner, damage);
 
-        // Destructible may have broken it already.
-        if (TerminatingOrDeleted(entity.Owner))
+        // Destructible may have broken it already, and what it breaks is only queued for deletion.
+        if (TerminatingOrDeleted(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
             return;
 
         entity.Comp.Integrity -= (float)damage.GetTotal();

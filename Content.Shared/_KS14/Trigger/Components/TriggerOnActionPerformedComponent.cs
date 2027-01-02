@@ -17,7 +17,6 @@ public sealed partial class TriggerOnActionPerformedComponent : BaseTriggerOnXCo
 
 
 public interface IKsTriggerOnActionPerformedAction;
-public sealed partial class KsTriggerOnActionPerformedBaseEvent : BaseActionEvent, IKsTriggerOnActionPerformedAction;
 
 // These actions are always marked as handled when TriggerOnActionPerformedComponent is present
 public sealed partial class KsTriggerOnActionPerformedWorldTargetActionEvent : WorldTargetActionEvent, IKsTriggerOnActionPerformedAction;

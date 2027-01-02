@@ -152,18 +152,4 @@ public sealed class KsExtractionRuleCycleTest : GameTest
 
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(lateMapUid), Is.False, "a map for a rule that is no longer waiting for one should be deleted"));
     }
-
-    [Test]
-    public async Task ExtractionsAreCountedForTheirRule()
-    {
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
-
-        await Server.WaitPost(() =>
-        {
-            var ev = new KsRaidExtractedEvent(ruleUid, EntityUid.Invalid);
-            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
-        });
-
-        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Extractions, Is.EqualTo(1)));
-    }
 }

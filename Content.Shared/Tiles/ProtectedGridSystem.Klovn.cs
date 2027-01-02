@@ -9,7 +9,8 @@ namespace Content.Shared.Tiles;
 /// <summary>
 ///     Locked tiles (<see cref="ProtectedGridComponent.TilesLocked"/>): every tile change on such a grid is undone where
 ///         it happens, so prying, cutting, RCDs, explosions, singularities, anomalies and anything written later all
-///         fail alike, with no list of routes to keep up to date.
+///         fail alike, with no list of routes to keep up to date. The one way past is to ask for it, with
+///         <see cref="SetTilesPastLock"/>.
 /// </summary>
 /// <remarks>
 ///     Undone inside the engine's <see cref="TileChangedEvent"/>, before the engine regenerates the grid's collision,
@@ -35,9 +36,17 @@ public sealed partial class ProtectedGridSystem
     /// </summary>
     private const int NewestEntitiesKept = 4;
 
+    /// <summary>
+    ///     The width of a chunk of <see cref="ProtectedGridComponent.BaseIndices"/>, in tiles.
+    /// </summary>
+    private const int BaseChunkSize = 8;
+
     // Transient: the tiles being put back, and whether this system is the one changing them right now.
     private readonly List<(Vector2i GridIndices, Tile Tile)> _restoredTiles = new();
     private EntityUid? _restoringGridUid;
+
+    // Transient: the grid whose tile is being changed past its lock right now.
+    private EntityUid? _pastLockGridUid;
 
     // Transient, server only: the newest entities, oldest first, each with the tick it was made on.
     private readonly Queue<(EntityUid Uid, GameTick Tick)> _newestEntities = new();
@@ -86,6 +95,57 @@ public sealed partial class ProtectedGridSystem
         Dirty(gridUid, protectedGridComponent);
     }
 
+    /// <summary>
+    ///     Changes tiles whether or not the grid's tiles are locked, and leaves them as locked as they were. For what the
+    ///         grid itself is built to do, such as a lift making room for itself, and never for what a player does to it.
+    ///         All in one change, so that the grid can only split once every one of them is made.
+    /// </summary>
+    public void SetTilesPastLock(Entity<MapGridComponent> gridEntity, List<(Vector2i GridIndices, Tile Tile)> tiles)
+    {
+        // Put back to what it was rather than to null: changing a tile can have another changed from inside its event.
+        var previousGridUid = _pastLockGridUid;
+        _pastLockGridUid = gridEntity.Owner;
+        try
+        {
+            _map.SetTiles(gridEntity.Owner, gridEntity.Comp, tiles);
+        }
+        finally
+        {
+            _pastLockGridUid = previousGridUid;
+        }
+    }
+
+    /// <summary>
+    ///     Protects a grid just as another one is, such as a piece that split off it.
+    /// </summary>
+    /// <param name="tileOffset">
+    ///     What to add to the indices of a tile of the target to get those of the source's tile in the same place.
+    /// </param>
+    public void CopyProtection(Entity<ProtectedGridComponent> source, EntityUid targetUid, Vector2i tileOffset)
+    {
+        var targetComponent = EnsureComp<ProtectedGridComponent>(targetUid);
+        targetComponent.TilesLocked = source.Comp.TilesLocked;
+
+        // Adding the component may have filled these in from the target's own tiles.
+        targetComponent.BaseIndices.Clear();
+        foreach (var (chunkIndices, flags) in source.Comp.BaseIndices)
+        {
+            for (var index = 0; index < BaseChunkSize * BaseChunkSize; index++)
+            {
+                var chunkRelative = new Vector2i(index % BaseChunkSize, index / BaseChunkSize);
+                if (!SharedMapSystem.FromBitmask(chunkRelative, flags))
+                    continue;
+
+                var targetIndices = chunkIndices * BaseChunkSize + chunkRelative - tileOffset;
+                var targetChunk = SharedMapSystem.GetChunkIndices(targetIndices, BaseChunkSize);
+                targetComponent.BaseIndices[targetChunk] = targetComponent.BaseIndices.GetValueOrDefault(targetChunk)
+                    | SharedMapSystem.ToBitmask(targetIndices - targetChunk * BaseChunkSize);
+            }
+        }
+
+        Dirty(targetUid, targetComponent);
+    }
+
     [SubscribeLocalEvent]
     private void OnTileChanged(Entity<ProtectedGridComponent> entity, ref TileChangedEvent args)
     {
@@ -101,7 +161,7 @@ public sealed partial class ProtectedGridSystem
         }
 
         // A client applying the server's state is shown what the server already allowed.
-        if (!entity.Comp.TilesLocked || _timing.ApplyingState)
+        if (!entity.Comp.TilesLocked || _timing.ApplyingState || _pastLockGridUid == entity.Owner)
             return;
 
         _restoredTiles.Clear();

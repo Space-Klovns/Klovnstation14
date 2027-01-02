@@ -57,7 +57,7 @@ public sealed class KsPlacementGhostValidityTest : InteractionTest
         {
             var nodeSystem = CEntMan.System<KsPipeNodePrototypeSystem>();
             Assert.That(CEntMan.GetComponent<NodeContainerComponent>(ToClient(SEntMan.GetNetEntity(spawned))).Nodes, Is.Empty,
-                "The client is expected to have no nodes; if it does, this test no longer guards anything.");
+                $"The client is expected to have no nodes for {prototype}; if it does, this test no longer guards anything.");
 
             var fromPrototype = nodeSystem.GetPrototypeNodes(prototype.Id);
             if (compareLayerFromPrototype)
@@ -76,32 +76,19 @@ public sealed class KsPlacementGhostValidityTest : InteractionTest
             var fromEntity = nodeSystem.GetEntityNodes(clientUid, CEntMan.GetComponent<TransformComponent>(clientUid)).ToList();
             Assert.That(fromEntity, Is.EquivalentTo(expected), $"The client read the spawned {prototype}'s nodes differently from the server.");
         });
+
+        // Off the tile again, for the next prototype to be the only pipe on it.
+        await Server.WaitPost(() => SEntMan.DeleteEntity(spawned));
+        await RunTicks(1);
     }
 
     [Test]
-    public async Task ClientReadsDuctNodesLikeTheServer()
+    public async Task ClientReadsPipeNodesLikeTheServer()
     {
         await AssertClientNodesMatchServer(StraightDuctPrototype, compareLayerFromPrototype: true);
-    }
-
-    [Test]
-    public async Task ClientReadsGasPipeNodesLikeTheServer()
-    {
         await AssertClientNodesMatchServer(StraightPipePrototype, compareLayerFromPrototype: true);
-    }
-
-    [Test]
-    public async Task ClientReadsLayeredVariantNodesLikeTheServer()
-    {
-        var variant = KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightPipePrototype, AtmosPipeLayer.Secondary);
-        await AssertClientNodesMatchServer(variant, compareLayerFromPrototype: false);
-    }
-
-    [Test]
-    public async Task ClientReadsLayeredDuctVariantNodesLikeTheServer()
-    {
-        var variant = KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightDuctPrototype, AtmosPipeLayer.Tertiary);
-        await AssertClientNodesMatchServer(variant, compareLayerFromPrototype: false);
+        await AssertClientNodesMatchServer(KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightPipePrototype, AtmosPipeLayer.Secondary), compareLayerFromPrototype: false);
+        await AssertClientNodesMatchServer(KsRcdTestHelpers.GetLayerVariant(ProtoMan, StraightDuctPrototype, AtmosPipeLayer.Tertiary), compareLayerFromPrototype: false);
     }
 
     private async Task<bool> ClientSaysValid(NetEntity rcd, EntityCoordinates coordinates, Direction direction, AtmosPipeLayer layer)

@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Planet;
+using Content.Server._KS14.Planet.Seams;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Planet;
 using Content.Shared.Movement.Components;
@@ -23,7 +24,7 @@ namespace Content.IntegrationTests.Tests._KS14.Planet;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsPlanetSystem))]
-public sealed class KsPlanetWrapTest : GameTest
+public sealed partial class KsPlanetWrapTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
@@ -322,34 +323,29 @@ public sealed class KsPlanetWrapTest : GameTest
     }
 
     [Test]
-    public async Task SeamsComeAndGoWithTheirChunks()
+    public async Task SeamsComeAndGoWithTheirChunksOnAPlanetThatWraps()
     {
         var server = Pair.Server;
         await OverrideCVar(Side.Server, KsCCVars.PlanetUnloadDelay, 0.5f);
         var (planet, mapId, viewer) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 2f));
 
-        int Seams() => server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
-            .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == mapId);
+        int Seams(MapId id) => server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
+            .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == id);
 
-        await server.WaitAssertion(() => Assert.That(Seams(), Is.GreaterThan(0), "seams along the streamed edge"));
+        await server.WaitAssertion(() => Assert.That(Seams(mapId), Is.GreaterThan(0), "seams along the streamed edge"));
 
         var elsewhere = await Pair.CreateTestMap();
         await server.WaitPost(() => server.System<SharedTransformSystem>().SetMapCoordinates(viewer, new MapCoordinates(Vector2.Zero, elsewhere.MapId)));
         await RunSecondsAsync(2f);
-        await server.WaitAssertion(() => Assert.That(Seams(), Is.Zero, "gone with the chunks"));
-    }
+        await server.WaitAssertion(() => Assert.That(Seams(mapId), Is.Zero, "gone with the chunks"));
 
-    [Test]
-    public async Task PlanetThatDoesNotWrapHasNoSeams()
-    {
-        var server = Pair.Server;
-        var (_, mapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
-
+        // The control: a viewer at the same edge of a planet that doesn't wrap.
+        var (flatPlanet, flatMapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
         await server.WaitAssertion(() =>
         {
-            var seams = server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
-                .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == mapId);
-            Assert.That(seams, Is.Zero);
+            var flatGrid = server.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(flatPlanet);
+            Assert.That(server.System<SharedMapSystem>().GetAllTiles(flatPlanet, flatGrid).Any(), Is.True, "precondition: the flat planet streamed in around its viewer");
+            Assert.That(Seams(flatMapId), Is.Zero, "a planet that doesn't wrap has no seams");
         });
     }
 
@@ -862,18 +858,19 @@ public sealed class KsPlanetWrapTest : GameTest
     ///     An NPC sent to a spot a few tiles away across the seam walks there through it, rather than the long way round
     ///         the planet.
     /// </summary>
+    /// <param name="across">Where along the seam: near the end of one of its doorways, or in the middle of one.</param>
     [Test]
-    public async Task NpcWalksAcrossTheSeam()
+    public async Task NpcWalksAcrossTheSeam([Values(0.5f, 8.5f)] float across)
     {
         var server = Pair.Server;
-        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(across, Edge - 4f));
         await RunSecondsAsync(1f);
         EntityUid npc = default;
-        var destination = new Vector2(0.5f, -Edge + 2.5f);
+        var destination = new Vector2(across, -Edge + 2.5f);
 
         await server.WaitPost(() =>
         {
-            npc = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(0.5f, Edge - 2.5f), mapId));
+            npc = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(across, Edge - 2.5f), mapId));
             server.EntMan.EnsureComponent<Content.Shared.NPC.ActiveNPCComponent>(npc);
             server.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Register(npc, new EntityCoordinates(planet, destination));
         });
@@ -881,6 +878,7 @@ public sealed class KsPlanetWrapTest : GameTest
         var crossed = false;
         var arrived = false;
         var lowest = float.MaxValue;
+        var strayed = 0f;
 
         for (var step = 0; step < 10 * 30 && !arrived; step++)
         {
@@ -890,6 +888,7 @@ public sealed class KsPlanetWrapTest : GameTest
             {
                 var position = PositionOf(npc);
                 crossed |= position.Y < 0f;
+                strayed = MathF.Max(strayed, MathF.Abs(position.X - across));
                 lowest = MathF.Min(lowest, crossed ? float.MaxValue : position.Y);
                 arrived = crossed && (position - destination).Length() < 1.5f;
             });
@@ -898,6 +897,7 @@ public sealed class KsPlanetWrapTest : GameTest
         Assert.That(lowest, Is.GreaterThan(Edge - 4f), "it never set off the long way, south");
         Assert.That(crossed, "it went through the seam");
         Assert.That(arrived, "and got there");
+        Assert.That(strayed, Is.LessThan(2f), "it went straight through, not along the seam");
     }
     /// <summary>
     ///     An NPC notices a hostile standing just across the seam, and reckons it as near as it is; on a planet that

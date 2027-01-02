@@ -152,15 +152,7 @@ public sealed partial class GunBackblastSystem : EntitySystem
         var localOrigin = new Vector2(tileIndices.X * tileSize, tileIndices.Y * tileSize);
         var localHalf = grid.TileSizeHalfVector;
 
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
-        //  [ERRO] res.typecheck: Found reference to(MethodDefinition handle) <<> y__InlineArray5`1 < [System.Numerics.Vectors]System.Numerics.Vector2 >, [System.Numerics.Vectors] System.Numerics.Vector2 > in method Content.Shared._KS14.Weapons.Ranged.GunBackblastSystem.IsTileTouchingSector at IL 0x00AF
+        // An array, spelled out: a collection expression into a span compiles to a type the sandbox refuses.
         Span<Vector2> localSamples = new Vector2[] {
             localOrigin + localHalf, // Center.
             localOrigin, // Bottom-left.

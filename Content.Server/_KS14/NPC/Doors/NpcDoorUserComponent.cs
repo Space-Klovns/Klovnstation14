@@ -24,6 +24,15 @@ public sealed partial class NpcDoorUserComponent : Component
     public bool BreachWhenBlocked = DefaultBreachWhenBlocked;
 
     /// <summary>
+    ///     Whether it pries open a powered firelock that its warning lights show to be holding back vacuum or fire, and that it has
+    ///         no access to open. Off, that firelock is as good as a wall to it, whatever it carries: it goes round, or gives up.
+    ///         On, it is a door like any other it can force. Only for prying with a tool: a creature that pries with its own claws
+    ///         takes no notice of the lights.
+    /// </summary>
+    [DataField]
+    public bool PriesLockedFirelocks;
+
+    /// <summary>
     ///     How long a door stays a no-go once found to be one.
     /// </summary>
     [DataField]
@@ -76,8 +85,8 @@ public sealed partial class NpcDoorUserComponent : Component
     public static readonly TimeSpan DefaultBreachRestartDelay = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    ///     A pry under way holds through a fight (see <see cref="NpcDoorSystem.IsBreachUnderThreat"/>) unless it was hurt
-    ///         within this long.
+    ///     A pry under way holds through a fight (see <see cref="NpcDoorSystem.IsBreachUnderThreat"/>) unless someone hurt it
+    ///         within this long. Harm with nobody behind it (bleeding, thin air) does not count.
     /// </summary>
     [DataField]
     public TimeSpan BreachInterruptDamageWindow = DefaultBreachInterruptDamageWindow;
@@ -90,16 +99,23 @@ public sealed partial class NpcDoorUserComponent : Component
 
     /// <summary>
     ///     How long a breach cut short with the door still shut waits before it starts on that door again, so that a fight
-    ///         and the breach cannot take turns at its hands every tick. See <see cref="BreachRetryAfter"/>.
+    ///         and the breach cannot take turns at its hands every tick. See <see cref="BreachResumeAfter"/>.
     /// </summary>
     [DataField]
     public TimeSpan BreachRestartDelay = DefaultBreachRestartDelay;
 
     /// <summary>
-    ///     Doors it started no breach of, or whose breach was cut short, and when it may try forcing them again.
+    ///     Doors it could not start a breach of, and when it may try forcing them again.
     /// </summary>
     [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> BreachRetryAfter = new();
+
+    /// <summary>
+    ///     Doors whose breach was cut short with the door still shut, and when it may go on with it. See
+    ///         <see cref="NpcDoorSystem.InterruptBreach"/>.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> BreachResumeAfter = new();
 
     /// <summary>
     ///     Each no-go door, and when it stops being one.

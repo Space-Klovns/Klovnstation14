@@ -52,6 +52,15 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
         public bool Answered;
         public int Unanswered;
 
+        /// <summary>
+        ///     Reports since the last full one that left checks out. Kept apart from <see cref="Worst"/> and
+        ///         <see cref="Evidence"/>, as a slow client sends them too: it is evidence of nothing.
+        /// </summary>
+        public int Incomplete;
+
+        /// <summary>Whether admins have been told of this run of <see cref="Incomplete"/> reports.</summary>
+        public bool IncompleteAnnounced;
+
         /// <summary>Everything found, once each. Bounded, as it is made only of values this server knows.</summary>
         public readonly SortedSet<string> Evidence = new();
 
@@ -75,6 +84,7 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
     private ISawmill _sawmill = default!;
     private bool _enabled;
     private bool _exemptAdmins;
+    private int _incompleteLimit;
     private TimeSpan _nextUpdate;
 
     public event Action<ICommonSession>? StatusChanged;
@@ -87,6 +97,8 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
         // The policy lives as long as the process, so nothing here is ever unsubscribed.
         _configurationManager.OnValueChanged(KsCCVars.IntegrityEnabled, value => _enabled = value, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.IntegrityExemptAdmins, value => _exemptAdmins = value, invokeImmediately: true);
+        // At least two, as one short report is never news.
+        _configurationManager.OnValueChanged(KsCCVars.IntegrityIncompleteLimit, value => _incompleteLimit = Math.Max(value, 2), invokeImmediately: true);
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
@@ -101,14 +113,42 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
                 if (!_records.TryGetValue(args.Session.UserId, out var record))
                     break;
 
+                AnnounceBeforeLeaving(args.Session, record);
                 record.InGameSince = null;
                 record.Answered = false;
                 record.Unanswered = 0;
+                record.Incomplete = 0;
+                record.IncompleteAnnounced = false;
                 record.Announced.Clear();
                 if (record.Worst < KsIntegrityStatus.Suspicious)
                     _records.Remove(args.Session.UserId);
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Alerts are held for up to a second, and until the admin rank is known. Whoever leaves meanwhile is still told of, or
+    ///         logged if it was not known yet whether to.
+    /// </summary>
+    private void AnnounceBeforeLeaving(ICommonSession session, PlayerRecord record)
+    {
+        if (record.PendingEvidence.Count == 0)
+            return;
+
+        // The last status too, as the admin manager may already have let go of the session.
+        var exempt = record.LastStatus == KsIntegrityStatus.Exempt || IsExempt(session);
+        if (IsReady(session) && !exempt)
+        {
+            SendAlert(session, record.PendingSeverity, record.PendingEvidence);
+            record.PendingEvidence.Clear();
+            record.PendingSeverity = default;
+            return;
+        }
+
+        _sawmill.Warning("{User} ({UserId}) left before admins could be told of: {Evidence}",
+            session.Name,
+            session.UserId,
+            string.Join(", ", record.PendingEvidence));
     }
 
     private PlayerRecord EnsureRecord(NetUserId userId)
@@ -147,6 +187,9 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
 
         if (record.Unanswered >= UnansweredLimit)
             return KsIntegrityStatus.NoResponse;
+
+        if (record.Incomplete > 0)
+            return KsIntegrityStatus.Incomplete;
 
         return record.Answered ? KsIntegrityStatus.Clean : KsIntegrityStatus.Pending;
     }
@@ -191,8 +234,29 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
 
         record.Unanswered = 0;
         record.Answered = true;
-        if (outcome == KsIntegrityChallengeOutcome.NoEcho)
-            AddEvidence(session, KsIntegrityStatus.Suspicious, nameof(KsIntegrityChallengeOutcome.NoEcho));
+        switch (outcome)
+        {
+            // Only a full report clears it: silence in between says nothing about the checks.
+            case KsIntegrityChallengeOutcome.Answered:
+                record.Incomplete = 0;
+                record.IncompleteAnnounced = false;
+                break;
+
+            case KsIntegrityChallengeOutcome.Incomplete:
+                // Once per run of them, not once per report. And never of a client already told on for worse: the alert says
+                //      that this is no evidence.
+                if (++record.Incomplete >= _incompleteLimit && !record.IncompleteAnnounced && record.Worst < KsIntegrityStatus.Suspicious)
+                {
+                    record.IncompleteAnnounced = true;
+                    Queue(record, KsIntegrityStatus.Incomplete, nameof(KsIntegrityChallengeOutcome.Incomplete));
+                }
+
+                break;
+
+            case KsIntegrityChallengeOutcome.NoEcho:
+                AddEvidence(session, KsIntegrityStatus.Suspicious, nameof(KsIntegrityChallengeOutcome.NoEcho));
+                break;
+        }
     }
 
     public void ReportRefused(ICommonSession session, KsIntegrityReportVerdict verdict)
@@ -207,6 +271,9 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
         var record = EnsureRecord(session.UserId);
         if (severity > record.Worst)
             record.Worst = severity;
+
+        // It is evidence of nothing, so it has no place in an alert that lists evidence.
+        record.PendingEvidence.Remove(nameof(KsIntegrityChallengeOutcome.Incomplete));
 
         record.Evidence.Add(evidence);
         if (record.Announced.Add(evidence))
@@ -271,6 +338,7 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
         return record.Worst != KsIntegrityStatus.Pending
                || record.Answered
                || record.Unanswered > 0
+               || record.Incomplete > 0
                || record.Evidence.Count > 0
                || record.Announced.Count > 0
                || record.PendingEvidence.Count > 0;
@@ -298,6 +366,7 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
         {
             KsIntegrityStatus.Flagged => "ks-integrity-alert-flagged",
             KsIntegrityStatus.Suspicious => "ks-integrity-alert-suspicious",
+            KsIntegrityStatus.Incomplete => "ks-integrity-alert-incomplete",
             _ => "ks-integrity-alert-no-response",
         };
 
@@ -317,7 +386,9 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
             source: default,
             hideChat: false,
             recordReplay: true,
-            _adminManager.ActiveAdmins.Select(admin => admin.Channel),
+            _adminManager.ActiveAdmins
+                .Where(admin => admin.Status != SessionStatus.Disconnected) // the player may be one, on the way out
+                .Select(admin => admin.Channel),
             colorOverride: color,
             audioPath: string.IsNullOrWhiteSpace(sound) ? null : sound,
             audioVolume: _configurationManager.GetCVar(KsCCVars.IntegrityAlertVolume));

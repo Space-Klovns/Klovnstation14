@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.CrewVehicle.Smash;
 
 /// <summary>
 ///     On the driver's client, replaying the ticks since the last server state: a smash predicted on one of them costs
-///         the hull its speed on that tick again, to what it was the first time (<see cref="KsCrewVehicleSmashedSystem.PredictedSmashes"/>).
+///         the hull its speed on that tick's same substep again, to what it was the first time (<see cref="KsCrewVehicleSmashedSystem.PredictedSmashes"/>).
 /// </summary>
 public sealed partial class KsCrewVehicleSmashReplayController : VirtualController
 {
@@ -33,9 +33,12 @@ public sealed partial class KsCrewVehicleSmashReplayController : VirtualControll
         if (!_netManager.IsClient || _gameTiming.IsFirstTimePredicted)
             return;
 
+        var substepOffset = _smashedSystem.CurrentSubstepOffset;
         foreach (var smash in _smashedSystem.PredictedSmashes)
         {
+            // On every substep, it would be slowed before it hit, and fall behind the server's hull.
             if (smash.Tick != _gameTiming.CurTick ||
+                smash.SubstepOffset != substepOffset ||
                 !_physicsQuery.TryComp(smash.Hull, out var physicsComponent) ||
                 !physicsComponent.Predict)
             {

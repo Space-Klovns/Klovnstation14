@@ -84,7 +84,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     /// <summary>
     ///     Deploy points beside the <see cref="InsertionCount"/> insertions, picked after the layout from a stream of
     ///         their own, so the layout and all that follows from it are the same with or without them. Same rooms as
-    ///         the insertions, never a shorter walk to the core than the nearest insertion's, spread out from them and
+    ///         the insertions, never a shorter walk to the core than the nearest insertion's, at least
+    ///         <see cref="MinExtractionDistance"/> from the extraction points, spread out from the insertions and
     ///         each other; fewer where too few tiles qualify. 0: none.
     /// </summary>
     [DataField]
@@ -107,7 +108,8 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public KsRaidExitMix? Exits;
 
     /// <summary>
-    ///     Steps by foot from the nearest insertion that an extraction point must be at least.
+    ///     Steps by foot from the nearest insertion that an extraction point must be at least, and from the
+    ///         nearest extraction point that an extra insertion must be.
     /// </summary>
     [DataField]
     public int MinExtractionDistance = 40;
@@ -123,10 +125,11 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public float MinCoreWalkRatio;
 
     /// <summary>
-    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up.
+    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up. Generous, as a
+    ///         further attempt only costs time when the last was discarded, and giving up costs the whole raid.
     /// </summary>
     [DataField]
-    public int GenerationAttempts = 3;
+    public int GenerationAttempts = 8;
 
     /// <summary>
     ///     No NPC stands on a tile this many steps or fewer from an insertion.

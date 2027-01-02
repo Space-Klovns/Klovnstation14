@@ -1,4 +1,3 @@
-using System.Numerics;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
@@ -18,7 +17,6 @@ using Content.Shared.Speech.Muting;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
-using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Replays;
@@ -81,15 +79,8 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private EntityQuery<SleepingComponent> _sleepingQuery = default!;
     [Dependency] private EntityQuery<MutedComponent> _mutedQuery = default!;
     [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
-    [Dependency] private EntityQuery<MetaDataComponent> _metaQuery = default!;
 
-    private readonly Dictionary<NetUserId, TalkerState> _talkers = [];
-    private readonly List<INetChannel> _recipientChannels = [];
-
-    /// <summary>
-    ///     Listeners on the other side of a crew vehicle's hull from the talker, with where the talker is heard from.
-    /// </summary>
-    private readonly List<(INetChannel Channel, Vector2 Position, float Range)> _hullRecipients = [];
+    private readonly Dictionary<NetUserId, KsVoiceTalkerState> _talkers = [];
     private readonly List<NetUserId> _scratchUsers = [];
 
     private bool _enabled;
@@ -205,7 +196,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         Relay(chunk, session, speakerUid, state, now);
     }
 
-    private void Relay(KsVoiceInboundChunk chunk, ICommonSession speakerSession, EntityUid speakerUid, TalkerState state, TimeSpan now)
+    private void Relay(KsVoiceInboundChunk chunk, ICommonSession speakerSession, EntityUid speakerUid, KsVoiceTalkerState state, TimeSpan now)
     {
         if (state.BurstStart == null || now - state.LastRelay > BurstGap)
         {
@@ -217,38 +208,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         state.TalkingUntil = now + IndicatorHangover;
         SetIndicator(state, speakerUid);
 
-        var speakerCoordinates = _transformSystem.GetMapCoordinates(speakerUid);
-        var speakerVisibilityMask = _metaQuery.Comp(speakerUid).VisibilityMask;
-
-        _recipientChannels.Clear();
-        _hullRecipients.Clear();
-        foreach (var listenerSession in _playerManager.Sessions)
-        {
-            if (listenerSession == speakerSession ||
-                listenerSession.Status != SessionStatus.InGame ||
-                listenerSession.AttachedEntity is not { Valid: true } listenerUid ||
-                !CanHear(listenerUid) ||
-                !CanSee(listenerUid, speakerVisibilityMask))
-            {
-                continue;
-            }
-
-            // From where their eye is: that is the point the client plays everything against, and the map it is on.
-            var earUid = GetEarEntity(listenerUid);
-            var listenerCoordinates = _transformSystem.GetMapCoordinates(earUid);
-            if (listenerCoordinates.MapId == speakerCoordinates.MapId)
-            {
-                if ((listenerCoordinates.Position - speakerCoordinates.Position).Length() <= _range)
-                    _recipientChannels.Add(listenerSession.Channel);
-
-                continue;
-            }
-
-            // Another map: only through a crew vehicle's hull is that still near.
-            if (TryGetHeardThroughHull(speakerUid, speakerCoordinates, earUid, listenerCoordinates, out var heardPosition, out var heardRange))
-                _hullRecipients.Add((listenerSession.Channel, heardPosition, heardRange));
-        }
-
+        GatherRecipients(speakerSession, speakerUid);
         RelayedChunkCount++;
 
         // Already encoded by the talker's page connection, off the main thread (KsVoiceUplinkConnection).
@@ -297,204 +257,6 @@ public sealed partial class KsVoiceSystem : EntitySystem
         _hullRecipients.Clear();
     }
 
-    /// <summary>
-    ///     The entity a listener hears from: whatever their eye is targeted at, otherwise themself. The client plays
-    ///         voice against its eye, and a crew vehicle's view seat targets the occupant's eye at the hull on the world
-    ///         outside while their body sits on the interior's map.
-    /// </summary>
-    private EntityUid GetEarEntity(EntityUid listenerUid)
-    {
-        if (_eyeQuery.TryComp(listenerUid, out var eyeComponent) &&
-            eyeComponent.Target is { } targetUid &&
-            targetUid.IsValid() &&
-            !TerminatingOrDeleted(targetUid))
-        {
-            return targetUid;
-        }
-
-        return listenerUid;
-    }
-
-    /// <summary>
-    ///     Whether the listener hears the talker through a crew vehicle's hull, and from where on the map their eye is on.
-    ///         Voice carries through the hull as speech does (<c>KsCrewVehicleChatRelaySystem</c>): distance is
-    ///         measured in the world outside, where whoever is inside sits over it, so someone inside hears what is said
-    ///         near the hull and is heard near it, within <see cref="KsCCVars.VoiceRange"/>.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         Never both on the same map: that is the ordinary case, where the talker's own entity is where they are heard.
-    ///     </para>
-    ///     <para>
-    ///         A talker inside a vehicle whose intercom is on is heard from the hull, which is where it comes out of, as far
-    ///             as the intercom's voice range. <paramref name="heardRange"/> is that range when it is more than
-    ///             <see cref="KsCCVars.VoiceRange"/>, which the client would otherwise cap the voice at, and zero
-    ///             otherwise.
-    ///     </para>
-    /// </remarks>
-    private bool TryGetHeardThroughHull(
-        EntityUid speakerUid,
-        MapCoordinates speakerCoordinates,
-        EntityUid listenerUid, // the listener's ear entity (GetEarEntity), where their eye is
-        MapCoordinates listenerCoordinates,
-        out Vector2 heardPosition,
-        out float heardRange)
-    {
-        heardPosition = default;
-        heardRange = 0f;
-
-        // Where each side is over the world outside, when it is inside a vehicle.
-        MapCoordinates? speakerWorld = null;
-        if (_interiorSystem.TryGetVehicle(speakerUid, out var speakerVehicle))
-            speakerWorld = _interiorSystem.InteriorToWorld(speakerVehicle.Value, speakerCoordinates.Position);
-
-        Entity<KsCrewVehicleInteriorComponent>? listenerVehicle = null;
-        MapCoordinates? listenerWorld = null;
-        if (_interiorSystem.TryGetVehicle(listenerUid, out var foundVehicle))
-        {
-            listenerVehicle = foundVehicle;
-            listenerWorld = _interiorSystem.InteriorToWorld(foundVehicle.Value, listenerCoordinates.Position);
-        }
-
-        // The talker's place and the listener's on one common map: the outside world when they are in or beside
-        //      vehicles; a vehicle sat on another's interior map makes that map the common one instead.
-        MapCoordinates talkerCommon;
-        MapCoordinates listenerCommon;
-        var talkerIsOverTheWorld = true;
-        if (speakerWorld is { } outsideTalker && outsideTalker.MapId == listenerCoordinates.MapId)
-        {
-            talkerCommon = outsideTalker;
-            listenerCommon = listenerCoordinates;
-        }
-        else if (listenerWorld is { } outsideListener && outsideListener.MapId == speakerCoordinates.MapId)
-        {
-            talkerIsOverTheWorld = false;
-            talkerCommon = speakerCoordinates;
-            listenerCommon = outsideListener;
-        }
-        else if (speakerWorld is { } worldTalker && listenerWorld is { } worldListener && worldTalker.MapId == worldListener.MapId)
-        {
-            talkerCommon = worldTalker;
-            listenerCommon = worldListener;
-        }
-        else
-        {
-            return false;
-        }
-
-        var range = _range;
-        if (talkerIsOverTheWorld && _intercomSystem.TryGetEnabledIntercom(speakerUid, out var intercom))
-        {
-            // Out of the loudspeaker, not from where the talker sits.
-            var hullCoordinates = _transformSystem.GetMapCoordinates(intercom.Owner);
-            if (hullCoordinates.MapId == talkerCommon.MapId)
-            {
-                talkerCommon = hullCoordinates;
-                range = MathF.Max(range, KsVoiceFrameMessage.SanitizeHullRange(intercom.Comp.VoiceRange));
-                heardRange = range > _range ? range : 0f;
-            }
-        }
-
-        if ((listenerCommon.Position - talkerCommon.Position).Length() > range)
-            return false;
-
-        // On the listener's own map: over the interior they are in, or the world they stand in.
-        heardPosition = listenerVehicle is { } vehicle && listenerCommon.MapId != listenerCoordinates.MapId
-            ? _interiorSystem.WorldToInterior(vehicle, talkerCommon.Position)
-            : talkerCommon.Position;
-        return true;
-    }
-
-    /// <summary>
-    ///     Whether the listener could see the speaker at all: the same visibility-layer rule PVS applies, so voice
-    ///         never reaches anyone the speaker's entity is never sent to. That keeps ghosts, and anything else on a
-    ///         layer living eyes lack, out of living players' voice exactly as they are out of their view.
-    /// </summary>
-    private bool CanSee(EntityUid listenerUid, int speakerVisibilityMask)
-    {
-        var listenerMask = EyeComponent.DefaultVisibilityMask;
-        if (_eyeQuery.TryComp(listenerUid, out var eyeComponent))
-            listenerMask |= eyeComponent.VisibilityMask;
-
-        return (listenerMask & speakerVisibilityMask) == speakerVisibilityMask;
-    }
-
-    private bool CanHear(EntityUid listenerUid)
-    {
-        if (_ghostQuery.HasComp(listenerUid))
-            return true;
-
-        return !_mobStateSystem.IsIncapacitated(listenerUid) && !_sleepingQuery.HasComp(listenerUid);
-    }
-
-    /// <summary>
-    ///     Whether this player talks without holding push-to-talk: their own setting, if the server allows it.
-    /// </summary>
-    public bool IsVoiceActivated(ICommonSession session)
-    {
-        return _voiceActivationAllowed && _configurationManager.GetClientCVar(session.Channel, KsCCVars.VoiceActivation);
-    }
-
-    /// <param name="attempt">
-    ///     Whether the player is trying to talk right now (audio arrived, or the key is down), rather than their page's
-    ///         state just being brought up to date. Only an attempt runs <see cref="ActionBlockerSystem.CanSpeak"/>,
-    ///         whose refusal can show a popup.
-    /// </param>
-    private KsVoiceBlockReason? GetBlockReason(ICommonSession session, TalkerState state, TimeSpan now, bool voiceActivation, bool attempt, out EntityUid speakerUid)
-    {
-        speakerUid = default;
-
-        if (!_enabled)
-            return KsVoiceBlockReason.Disabled;
-
-        if (_mutes.ContainsKey(session.UserId))
-            return KsVoiceBlockReason.AdminMuted;
-
-        if (state.AutoMuteUntil > now)
-            return KsVoiceBlockReason.AutoMuted;
-
-        if (state.CooldownUntil > now)
-            return KsVoiceBlockReason.Cooldown;
-
-        if (session.AttachedEntity is not { Valid: true } attachedUid ||
-            _ghostQuery.HasComp(attachedUid))
-        {
-            return KsVoiceBlockReason.NoBody;
-        }
-
-        speakerUid = attachedUid;
-
-        if (!state.PushToTalkHeld && !voiceActivation)
-            return KsVoiceBlockReason.NotHoldingKey;
-
-        // CanSpeak runs every chunk, so something that starts blocking mid-sentence stops the voice at once. But the
-        //      handlers that refuse speech also show a popup (MutingSystem's "you can't speak", for one), which would
-        //      then fire several times a second. So once this body is refused, the refusal stands for the rest of the
-        //      key press (or, with voice activation, the utterance): one popup per attempt to talk, and a fresh check
-        //      on the next.
-        if (state.CannotSpeakBodyUid == attachedUid)
-            return KsVoiceBlockReason.CannotSpeak;
-
-        // Not trying to talk, so no CanSpeak: its refusals show popups. Report what can be seen without it instead, so a
-        //      page isn't told it's live for a body that plainly can't speak. The real check runs on the next attempt.
-        if (!attempt)
-        {
-            return _mobStateSystem.IsIncapacitated(attachedUid) ||
-                   _sleepingQuery.HasComp(attachedUid) ||
-                   _mutedQuery.HasComp(attachedUid)
-                ? KsVoiceBlockReason.CannotSpeak
-                : null;
-        }
-
-        if (!_actionBlockerSystem.CanSpeak(attachedUid))
-        {
-            state.CannotSpeakBodyUid = attachedUid;
-            return KsVoiceBlockReason.CannotSpeak;
-        }
-
-        return null;
-    }
-
     private void UpdateTalkers()
     {
         var now = _gameTiming.CurTime;
@@ -527,7 +289,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             RefreshPageState(userId);
     }
 
-    private void SetIndicator(TalkerState state, EntityUid speakerUid)
+    private void SetIndicator(KsVoiceTalkerState state, EntityUid speakerUid)
     {
         if (state.IndicatorUid == speakerUid)
             return;
@@ -539,7 +301,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         state.IndicatorUid = speakerUid;
     }
 
-    private void ClearIndicator(TalkerState state)
+    private void ClearIndicator(KsVoiceTalkerState state)
     {
         if (state.IndicatorUid is not { } indicatorUid)
             return;
@@ -549,7 +311,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             _appearanceSystem.SetData(indicatorUid, KsVoiceVisuals.Talking, false);
     }
 
-    private void EndBurst(NetUserId userId, TalkerState state)
+    private void EndBurst(NetUserId userId, KsVoiceTalkerState state)
     {
         if (state.BurstStart is not { } burstStart)
             return;
@@ -563,88 +325,10 @@ public sealed partial class KsVoiceSystem : EntitySystem
             _adminLogManager.Add(LogType.KsVoice, LogImpact.Low, $"{ToPrettyString(attachedUid):player} talked on voice chat for {seconds:0.#}s");
     }
 
-    private void UpdatePageState(NetUserId userId, TalkerState state, KsVoiceBlockReason? block, bool voiceActivation, TimeSpan now)
-    {
-        _uplinkManager.SetTransmitting(userId, block == null);
-
-        if (state.PageStateSent && state.LastPageBlock == block && state.LastPageVoiceActivation == voiceActivation)
-            return;
-
-        state.PageStateSent = true;
-        state.LastPageBlock = block;
-        state.LastPageVoiceActivation = voiceActivation;
-
-        double? seconds = block switch
-        {
-            KsVoiceBlockReason.AutoMuted => (state.AutoMuteUntil - now).TotalSeconds,
-            KsVoiceBlockReason.Cooldown => (state.CooldownUntil - now).TotalSeconds,
-            // Admin mutes run on real time so that they survive round restarts.
-            KsVoiceBlockReason.AdminMuted when _mutes.TryGetValue(userId, out var mute) && mute.Until is { } until => (until - _gameTiming.RealTime).TotalSeconds,
-            _ => null,
-        };
-
-        _uplinkManager.SendStatus(userId, new
-        {
-            type = "state",
-            transmitting = block == null,
-            reason = block == null ? null : ReasonId(block.Value),
-            seconds = seconds == null ? (int?)null : (int)Math.Ceiling(Math.Max(0d, seconds.Value)),
-            voiceActivation,
-        });
-    }
-
-    /// <summary>
-    ///     Re-evaluates and pushes the user's page state now, for changes that don't come with a chunk.
-    /// </summary>
-    private void RefreshPageState(NetUserId userId)
-    {
-        if (!_uplinkManager.IsConnected(userId) || !_playerManager.TryGetSessionById(userId, out var session))
-            return;
-
-        var state = GetTalker(userId);
-        var now = _gameTiming.CurTime;
-        var voiceActivation = IsVoiceActivated(session);
-
-        // Pressing the key is trying to talk; a page just being told the current state isn't.
-        var block = GetBlockReason(session, state, now, voiceActivation, attempt: state.PushToTalkHeld, out _);
-        UpdatePageState(userId, state, block, voiceActivation, now);
-    }
-
-    /// <summary>
-    ///     Resends every connected page's state, for a server setting the page shows.
-    /// </summary>
-    private void RefreshAllPageStates()
-    {
-        _scratchUsers.Clear();
-        foreach (var (userId, state) in _talkers)
-        {
-            state.PageStateSent = false;
-            _scratchUsers.Add(userId);
-        }
-
-        foreach (var userId in _scratchUsers)
-            RefreshPageState(userId);
-    }
-
-    private static string ReasonId(KsVoiceBlockReason reason)
-    {
-        return reason switch
-        {
-            KsVoiceBlockReason.Disabled => "disabled",
-            KsVoiceBlockReason.AdminMuted => "admin-muted",
-            KsVoiceBlockReason.AutoMuted => "auto-muted",
-            KsVoiceBlockReason.Cooldown => "cooldown",
-            KsVoiceBlockReason.NoBody => "no-body",
-            KsVoiceBlockReason.NotHoldingKey => "not-holding-key",
-            KsVoiceBlockReason.CannotSpeak => "cannot-speak",
-            _ => "unknown",
-        };
-    }
-
-    private TalkerState GetTalker(NetUserId userId)
+    private KsVoiceTalkerState GetTalker(NetUserId userId)
     {
         if (!_talkers.TryGetValue(userId, out var state))
-            _talkers[userId] = state = new TalkerState();
+            _talkers[userId] = state = new KsVoiceTalkerState();
 
         return state;
     }
@@ -803,44 +487,4 @@ public sealed partial class KsVoiceSystem : EntitySystem
         foreach (var userId in _scratchUsers)
             _talkers.Remove(userId);
     }
-
-    private sealed class TalkerState
-    {
-        public bool PushToTalkHeld;
-        public ushort Sequence;
-        public EntityUid? IndicatorUid;
-        public TimeSpan TalkingUntil;
-        public TimeSpan? BurstStart;
-        public TimeSpan LastRelay;
-        public TimeSpan CooldownUntil;
-        public TimeSpan AutoMuteUntil;
-        public bool PageStateSent;
-        public TimeSpan NextLinkResetAllowed;
-        public KsVoiceBlockReason? LastPageBlock;
-        public bool LastPageVoiceActivation;
-
-        /// <summary>
-        ///     When the last chunk arrived from the page, relayed or not.
-        /// </summary>
-        public TimeSpan LastChunkReceived;
-
-        /// <summary>
-        ///     The body that failed <see cref="ActionBlockerSystem.CanSpeak"/> during the current key press, if any.
-        /// </summary>
-        public EntityUid? CannotSpeakBodyUid;
-    }
-}
-
-/// <summary>
-///     Why a talker's audio is not being relayed right now.
-/// </summary>
-public enum KsVoiceBlockReason : byte
-{
-    Disabled,
-    AdminMuted,
-    AutoMuted,
-    Cooldown,
-    NoBody,
-    NotHoldingKey,
-    CannotSpeak,
 }

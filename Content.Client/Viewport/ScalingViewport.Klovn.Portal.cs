@@ -29,6 +29,8 @@ namespace Content.Client.Viewport
     ///         is needed and the main viewport is never touched by the pre-pass.
     ///     Viewports are pooled and outlive the frame they were last used in by <see cref="PortalViewportLifetime"/>,
     ///         so a portal flickering in and out of view does not create and destroy full-size targets.
+    ///     Walls on the far side hide what is behind them, if walls do for the viewer's own eye. Sight starts there where
+    ///         <see cref="KsPortalSight"/> says, and not at the middle of the picture.
     ///     Z-levels: the pre-pass renders a single plain pass of the destination map no matter whether the
     ///         z-level loop runs. The overlay composites during the viewer's own map pass of that loop only
     ///         (it filters on the portal's map), so lower levels never show a portal's view. Mid-transit
@@ -66,10 +68,7 @@ namespace Content.Client.Viewport
 
             public bool HasCapture;
             public long CaptureFrame;
-            public Vector2 CaptureEyeCentre;
-            public Angle CaptureEyeRotation;
-            public Vector2 CaptureEyeScale;
-            public MapId CaptureMapId;
+            public KsPortalCaptureView CaptureView;
         }
 
         [Dependency] private ProfManager _portalProf = default!;
@@ -83,10 +82,7 @@ namespace Content.Client.Viewport
         private readonly List<KsPortalDraw> _portalDraws = [];
         private long _portalFrame;
 
-        private readonly Robust.Shared.Graphics.Eye _portalEye = new Robust.Shared.Graphics.Eye()
-        {
-            DrawFov = false,
-        };
+        private readonly Robust.Shared.Graphics.Eye _portalEye = new Robust.Shared.Graphics.Eye();
 
         private KsPortalRenderSystem? _portalSystem;
         private SharedTransformSystem? _portalTransformSystem;
@@ -97,6 +93,9 @@ namespace Content.Client.Viewport
             float DistanceSquared,
             Vector2 Position,
             Angle Rotation,
+            Vector2 Viewer,
+            Vector2 SegmentStart,
+            Vector2 SegmentEnd,
             bool Far,
             List<Vector2> Triangles,
             DrawVertexUV2D[] Vertices);
@@ -304,6 +303,9 @@ namespace Content.Client.Viewport
                     distanceSquared,
                     position,
                     rotation,
+                    viewerPosition,
+                    segmentStart,
+                    segmentEnd,
                     fraction < FarWindowFraction || distanceSquared > farDistanceSquared,
                     triangles,
                     _portalVertexPool[poolIndex - 1]));
@@ -352,16 +354,32 @@ namespace Content.Client.Viewport
             var entry = AcquireViewport(_portalViewports, candidate.Uid);
             entry.UsedThisFrame = true;
 
-            if (!CanReuseCapture(entry, candidate.Far, eyeCentre, eyeRotation, eye.Scale, destinationTransform.MapID))
+            Vector2 CarryThrough(Vector2 point) => KsPortalTransform.MapPoint(
+                point, candidate.Position, candidate.Rotation, destinationPosition, destinationRotation);
+
+            var captureView = new KsPortalCaptureView(
+                destinationTransform.MapID,
+                eyeCentre,
+                eyeRotation,
+                eye.Scale,
+                CarryThrough(candidate.Viewer),
+                eye.DrawFov);
+
+            if (!CanReuseCapture(entry, candidate.Far, captureView))
             {
                 using (_portalProf.Group("KsPortal render"))
                 {
-                    _portalEye.Position = new MapCoordinates(eyeCentre, destinationTransform.MapID);
-                    _portalEye.Offset = Vector2.Zero;
-                    _portalEye.Rotation = eyeRotation;
-                    _portalEye.Scale = eye.Scale;
-                    _portalEye.DrawFov = false;
-                    _portalEye.DrawLight = eye.DrawLight && _portalSystem!.Lighting;
+                    Vector2? sightOrigin = captureView.DrawFov
+                        ? _entityManager.System<KsPortalSightSystem>().FindOrigin(
+                            captureView.MapId,
+                            captureView.Viewer,
+                            CarryThrough(candidate.SegmentStart),
+                            CarryThrough(candidate.SegmentEnd))
+                        : null;
+
+                    // The engine draws FOV only with light, so a viewer with it sees a lit view whatever the setting,
+                    //      also while sight has nowhere to start and FOV is left out.
+                    captureView.Aim(_portalEye, sightOrigin, drawLight: eye.DrawLight && (captureView.DrawFov || _portalSystem!.Lighting));
 
                     entry.Viewport.Eye = _portalEye;
                     entry.Viewport.Render();
@@ -370,10 +388,7 @@ namespace Content.Client.Viewport
 
                 entry.HasCapture = true;
                 entry.CaptureFrame = _portalFrame;
-                entry.CaptureEyeCentre = eyeCentre;
-                entry.CaptureEyeRotation = eyeRotation;
-                entry.CaptureEyeScale = eye.Scale;
-                entry.CaptureMapId = destinationTransform.MapID;
+                entry.CaptureView = captureView;
                 wasRendered = true;
             }
 
@@ -402,13 +417,7 @@ namespace Content.Client.Viewport
         ///     Whether a far portal's picture from a few frames ago can be shown again. It is placed by world
         ///         position, so it is only right while the eye it was rendered for has not moved.
         /// </summary>
-        private bool CanReuseCapture(
-            PortalViewport entry,
-            bool far,
-            Vector2 eyeCentre,
-            Angle eyeRotation,
-            Vector2 eyeScale,
-            MapId mapId)
+        private bool CanReuseCapture(PortalViewport entry, bool far, KsPortalCaptureView view)
         {
             var interval = _portalSystem!.FarUpdateInterval;
 
@@ -416,10 +425,7 @@ namespace Content.Client.Viewport
                    interval > 1 &&
                    entry.HasCapture &&
                    _portalFrame - entry.CaptureFrame < interval &&
-                   entry.CaptureMapId == mapId &&
-                   entry.CaptureEyeScale == eyeScale &&
-                   (entry.CaptureEyeCentre - eyeCentre).LengthSquared() < 1e-8f &&
-                   MathF.Abs((float)Angle.ShortestDistance(entry.CaptureEyeRotation, eyeRotation)) < 1e-5f;
+                   entry.CaptureView.ShowsSameAs(view);
         }
 
         /// <summary>

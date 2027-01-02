@@ -66,6 +66,9 @@ public abstract partial class KsSharedPowerSwitchSystem : EntitySystem
         Dirty(entity.Owner, entity.Comp);
         Apply((entity.Owner, entity.Comp));
 
+        var ev = new KsPowerSwitchedEvent(entity.Owner, on);
+        RaiseLocalEvent(entity.Owner, ref ev, broadcast: true);
+
         var popup = on ? entity.Comp.SwitchedOnPopup : entity.Comp.SwitchedOffPopup;
         _popupSystem.PopupEntity(KsPopupMessage.Create(popup, ("machine", entity.Owner)), entity.Owner);
         _audioSystem.PlayPredicted(entity.Comp.SwitchSound, entity.Owner, userUid);
@@ -93,3 +96,11 @@ public abstract partial class KsSharedPowerSwitchSystem : EntitySystem
     {
     }
 }
+
+/// <summary>
+///     A <see cref="KsPowerSwitchComponent"/> machine was switched, by hand or from afar, and its power set to match.
+///         Raised on the machine and broadcast, only when the switch really moved (not at map init), on whichever side
+///         ran the switch.
+/// </summary>
+[ByRefEvent]
+public readonly record struct KsPowerSwitchedEvent(EntityUid MachineUid, bool On);

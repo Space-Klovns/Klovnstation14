@@ -24,26 +24,13 @@ public sealed class KsAtmosShieldGenFrameTest : InteractionTest
     private static readonly EntProtoId Board = "KsAtmosShieldGenCircuitboard";
     private static readonly ProtoId<ConstructionPrototype> FrameRecipe = "KsAtmosShieldGenFrame";
 
-    [Test]
-    public async Task DeconstructingLeavesFrameWithGeneratorFixtures()
-    {
-        await SpawnTarget(Generator);
-        var generatorFixtures = GetFixtures();
-
-        await InteractUsing(Screw);
-        await InteractUsing(Pry);
-
-        AssertPrototype(Frame);
-        Assert.That(GetFixtures(), Is.EquivalentTo(generatorFixtures),
-            "the frame must keep the generator's hitbox and collision layers");
-    }
-
     [TestCase(90f)]
     [TestCase(180f)]
     [TestCase(270f)]
-    public async Task DeconstructingKeepsRotation(float degrees)
+    public async Task DeconstructingLeavesFrameWithGeneratorFixturesAndRotation(float degrees)
     {
         await SpawnTarget(Generator);
+        var generatorFixtures = GetFixtures();
         await Server.WaitPost(() =>
             SEntMan.System<SharedTransformSystem>().SetLocalRotation(STarget!.Value, Angle.FromDegrees(degrees)));
 
@@ -51,6 +38,8 @@ public sealed class KsAtmosShieldGenFrameTest : InteractionTest
         await InteractUsing(Pry);
 
         AssertPrototype(Frame);
+        Assert.That(GetFixtures(), Is.EquivalentTo(generatorFixtures),
+            "the frame must keep the generator's hitbox and collision layers");
         await Server.WaitAssertion(() =>
         {
             var rotation = SEntMan.GetComponent<TransformComponent>(STarget!.Value).LocalRotation;

@@ -8,12 +8,8 @@ light_mode unshaded;
 uniform sampler2D SCREEN_TEXTURE;
 
 uniform lowp int drop_count;
-// TODO ENGINE: back to four plain arrays once RobustToolbox caches built-in uniform locations as int, not sbyte
-//      (GLShaderProgram._uniformIntCache).
-// Three arrays, not four: each array element takes a uniform location of its own, and the engine keeps the locations
-//      of its built-in uniforms (modelMatrix and the like) in a signed byte, so with 128 locations of arrays those land
-//      past 127, wrap negative and are never set. Two values from 0 to 1 share a float instead; see unpack below and
-//      KsVisorSimulation.Pack.
+// Three arrays, not four, to use fewer uniforms: two values from 0 to 1 share a float; see unpack below and
+//      KsVisorSimulation.Pack. Four plain arrays should work too, but check them in compatibility mode first.
 // Centre, 0 to 1 across the screen, y up.
 uniform highp vec2[32] drop_positions;
 // x: radius in screen heights. y: opacity, and how far it has gathered from a splat into a running drop.

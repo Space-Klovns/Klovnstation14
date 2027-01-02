@@ -138,6 +138,7 @@ public sealed partial class GuidebookWindow : FancyWindow, ILinkClickHandler, IA
             if (prototype != null)
                 availablePrototypeLinks.Add(prototype);
         }
+        _ksAvailablePrototypeLinks = availablePrototypeLinks; // KS14: for links built later
 
         foreach (var linkControl in linkControls)
         {

@@ -31,14 +31,32 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 public sealed partial class KsRaidWatchTest
 {
     /// <summary>
-    ///     Whether a buzz, whatever time it tells, shows within the ticks.
+    ///     What every buzz starts with, whatever time it tells.
     /// </summary>
-    private async Task<bool> BuzzesWithin(int capTicks)
+    private string BuzzStart()
     {
         var text = Message("ks-extraction-watch-buzz", ("minutes", MinutesSentinel), ("seconds", SecondsSentinel));
         var start = text[..text.IndexOf(MinutesSentinel.ToString(), StringComparison.Ordinal)];
         Assert.That(start, Is.Not.Empty, "precondition: the buzz has words before its time");
+        return start;
+    }
 
+    /// <summary>
+    ///     The buzzes the client shows. Only the watch's own: a pooled pair can hold others' creatures, whose popups are
+    ///         no business of these tests.
+    /// </summary>
+    private async Task<List<string>> GetBuzzes()
+    {
+        var start = BuzzStart();
+        return (await GetAllLabels()).Where(label => label.StartsWith(start, StringComparison.Ordinal)).ToList();
+    }
+
+    /// <summary>
+    ///     Whether a buzz, whatever time it tells, shows within the ticks.
+    /// </summary>
+    private async Task<bool> BuzzesWithin(int capTicks)
+    {
+        var start = BuzzStart();
         var buzzed = false;
         for (var tick = 0; tick < capTicks && !buzzed; tick++)
         {

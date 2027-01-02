@@ -205,6 +205,7 @@ public sealed partial class GasTileDangerousTemperatureOverlay : Overlay
 
                     foreach (var chunk in comp.Chunks.Values)
                     {
+                        var ksFade = _gasTileOverlay.KsGetFade(chunk); // KS14
                         var enumerator = new GasChunkEnumerator(chunk);
                         while (enumerator.MoveNext(out var tileGas))
                         {
@@ -212,7 +213,7 @@ public sealed partial class GasTileDangerousTemperatureOverlay : Overlay
                             if (!localBounds.Contains(tilePosition))
                                 continue;
 
-                            var gasColor = _colorCache[tileGas.ByteGasTemperature.Value];
+                            var gasColor = _colorCache[(ksFade?.Temperature(enumerator.X + enumerator.Y * SharedGasTileOverlaySystem.ChunkSize, tileGas.ByteGasTemperature) /* KS14: blended */ ?? tileGas.ByteGasTemperature).Value];
 
                             if (gasColor.A <= 0f)
                                 continue;

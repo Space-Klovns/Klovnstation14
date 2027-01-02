@@ -25,7 +25,8 @@ namespace Content.Shared._KS14.Throwing;
 /// </summary>
 public sealed partial class KsThrownSlamSystem : EntitySystem
 {
-    [Dependency] private ComplexShoveSystem _complexShoveSystem = default!;
+    [Dependency] private KsShoveObstacleSystem _shoveObstacleSystem = default!;
+    [Dependency] private KsShoveParalyzedSystem _shoveParalyzedSystem = default!;
     [Dependency] private EntityQuery<KsShoveObstacleComponent> _obstacleQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
@@ -39,14 +40,6 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
     ///     How long after a client announced a predicted slam it stays quiet about another of the same entity.
     /// </summary>
     private static readonly TimeSpan RepeatedSlamWindow = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    ///     Client only: when each thrown entity's predicted slam was last announced. Entries past
-    ///         <see cref="RepeatedSlamWindow"/> are dropped on the next slam.
-    /// </summary>
-    private readonly Dictionary<EntityUid, TimeSpan> _slamAnnouncements = new();
-
-    private readonly List<EntityUid> _expiredSlamAnnouncements = new();
 
     /// <summary>
     ///     Marks someone who has just been sent flying, so that the first thing they hit slams them as
@@ -95,7 +88,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
         var collateralDamageDealt = FixedPoint2.Zero;
         if (_obstacleQuery.TryComp(args.Target, out var obstacleComponent))
         {
-            _complexShoveSystem.KnockIntoObstacle(source, thrown, (args.Target, obstacleComponent),
+            _shoveObstacleSystem.KnockIntoObstacle(source, thrown, (args.Target, obstacleComponent),
                 popups: ForAudience(slam.ObstaclePopups, sourceless), announce: announce);
 
             // Someone in the way is hit as hard, if they can be hurt; a table isn't.
@@ -105,7 +98,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
 
                 // Bowled over, they lose their grip as well as their footing.
                 if (slam.CollateralParalyzeTime is { } collateralParalyzeTime)
-                    _complexShoveSystem.ParalyzeBriefly(args.Target, collateralParalyzeTime, slam.CollateralDrops);
+                    _shoveParalyzedSystem.ParalyzeBriefly(args.Target, collateralParalyzeTime, slam.CollateralDrops);
 
                 // And is carried on by what hit them.
                 if (slam.MomentumTransfer > 0f)
@@ -114,7 +107,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
         }
         else if (_physicsQuery.CompOrNull(args.Target)?.BodyType == BodyType.Static)
         {
-            _complexShoveSystem.KnockIntoWall(source, thrown, slam.WallKnockdownTime, slam.WallSound,
+            _shoveObstacleSystem.KnockIntoWall(source, thrown, slam.WallKnockdownTime, slam.WallSound,
                 ForAudience(slam.WallPopups, sourceless), ForAudience(slam.WallResistedPopups, sourceless),
                 downedPopups: ForAudience(slam.WallDownedPopups, sourceless), announce: announce,
                 paralyzeTime: slam.WallParalyzeTime);
@@ -158,7 +151,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
     ///         so that it can predict the same slam again a tick or two later, against something moving above all:
     ///         it then announces only the first within <see cref="RepeatedSlamWindow"/>.
     /// </summary>
-    private bool ShouldAnnounce(EntityUid thrown)
+    public bool ShouldAnnounce(EntityUid thrown)
     {
         if (_netManager.IsServer)
             return true;
@@ -168,19 +161,16 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
             return false;
 
         var curTime = _gameTiming.CurTime;
-        _expiredSlamAnnouncements.Clear();
-        foreach (var (announcedUid, announcedAt) in _slamAnnouncements)
-        {
-            if (curTime - announcedAt >= RepeatedSlamWindow || curTime < announcedAt)
-                _expiredSlamAnnouncements.Add(announcedUid);
-        }
+        var announcedComponent = EnsureComp<KsSlamAnnouncedComponent>(thrown);
 
-        foreach (var expiredUid in _expiredSlamAnnouncements)
-        {
-            _slamAnnouncements.Remove(expiredUid);
-        }
+        // A time ahead of now is from before a reconnect or a rewind, and says nothing.
+        if (announcedComponent.AnnouncedAt is { } announcedAt &&
+            curTime >= announcedAt &&
+            curTime - announcedAt < RepeatedSlamWindow)
+            return false;
 
-        return _slamAnnouncements.TryAdd(thrown, curTime);
+        announcedComponent.AnnouncedAt = curTime;
+        return true;
     }
 
     /// <summary>

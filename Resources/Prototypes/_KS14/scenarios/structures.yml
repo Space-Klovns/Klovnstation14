@@ -85,7 +85,7 @@
   id: AirlockMaintSyndieLocked
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/maint.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/maint.rsi
 
 - type: entity
   parent: BaseStructure

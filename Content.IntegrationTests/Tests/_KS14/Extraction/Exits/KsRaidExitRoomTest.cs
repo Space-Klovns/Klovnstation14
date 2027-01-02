@@ -5,6 +5,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.Extraction.Golden;
 using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.Exits;
@@ -248,6 +249,7 @@ public sealed class KsRaidExitRoomTest : GameTest
                 Assert.That(exitBay.Uid, Is.Not.EqualTo(default(EntityUid)), $"seed {seed}: a pod on the exit's tile");
                 Assert.That(raidMap.ExtractionPoints[0], Is.EqualTo(exitBay.Uid), $"seed {seed}: that pod is the exit's point");
                 Assert.That(exitBay.Bay.Announces, Is.True, $"seed {seed}: and the room's voice");
+                Assert.That(bays.Select(bay => SEntMan.System<KsRaidExitGroupSystem>().GetMain(bay.Uid)), Is.All.EqualTo(exitBay.Uid), $"seed {seed}: the pods are one exit, which goes by it");
                 Assert.That(bays.TrueForAll(bay => SEntMan.HasComponent<KsExtractionPointComponent>(bay.Uid)), Is.True, $"seed {seed}: every pod extracts");
 
                 Assert.That(room.Tiles.TrueForAll(raidMap.Distance.ContainsKey), Is.True, $"seed {seed}: every tile walkable from the insertions");
@@ -256,6 +258,9 @@ public sealed class KsRaidExitRoomTest : GameTest
                 {
                     Assert.That(raidMap.Distance[tile], Is.GreaterThanOrEqualTo(minDistance), $"seed {seed}: exit {tile} far enough from the insertions");
                 }
+
+                AssertOneDoorInTheMiddleOfALongSide(raidMap, room, seed);
+                AssertOwnLightsOnTheBus(raidMap, room, seed);
             });
             await Server.WaitPost(() => SEntMan.DeleteEntity(mapUid));
         }
@@ -265,42 +270,50 @@ public sealed class KsRaidExitRoomTest : GameTest
     ///     The room has exactly one way in, in the middle of a long side of its floor. The raid turns its whole
     ///         preset, so the room's south is not the map's: the room's own frame is what the layout keeps.
     /// </summary>
-    [Test]
-    public async Task PodRoomHasOneDoorInTheMiddleOfALongSide()
+    private void AssertOneDoorInTheMiddleOfALongSide(KsRaidMapComponent raidMap, KsRaidRoom room, int seed)
     {
-        foreach (var seed in Seeds)
+        var roomTiles = new HashSet<Vector2i>(room.Tiles);
+        var doors = new HashSet<Vector2i>();
+        foreach (var tile in room.Tiles)
         {
-            var mapUid = await Generate(_theme, seed);
-            await Server.WaitAssertion(() =>
+            foreach (var offset in new[] { new Vector2i(0, 1), new Vector2i(0, -1), new Vector2i(1, 0), new Vector2i(-1, 0) })
             {
-                var raidMap = SComp<KsRaidMapComponent>(mapUid);
-                var room = GetPodRoom(raidMap, seed);
-                var roomTiles = new HashSet<Vector2i>(room.Tiles);
-                var doors = new HashSet<Vector2i>();
-                foreach (var tile in room.Tiles)
-                {
-                    foreach (var offset in new[] { new Vector2i(0, 1), new Vector2i(0, -1), new Vector2i(1, 0), new Vector2i(-1, 0) })
-                    {
-                        if (raidMap.DoorTiles.Contains(tile + offset) && !roomTiles.Contains(tile + offset))
-                            doors.Add(tile + offset);
-                    }
-                }
-
-                Assert.That(doors, Has.Count.EqualTo(1), $"seed {seed}: one door");
-                var door = doors.First();
-                var (minimum, maximum) = (new Vector2i(room.Tiles.Min(tile => tile.X), room.Tiles.Min(tile => tile.Y)), new Vector2i(room.Tiles.Max(tile => tile.X), room.Tiles.Max(tile => tile.Y)));
-                var wide = maximum.X - minimum.X + 1;
-                var tall = maximum.Y - minimum.Y + 1;
-                Assert.That(Math.Max(wide, tall) - Math.Min(wide, tall), Is.EqualTo(2), $"seed {seed}: the floor is 5 by 3, either way round");
-
-                // The door is outside the floor on a long side (the side of length 5), in line with its middle.
-                var onLongSide = wide > tall
-                    ? door.X == (minimum.X + maximum.X) / 2 && (door.Y == minimum.Y - 1 || door.Y == maximum.Y + 1)
-                    : door.Y == (minimum.Y + maximum.Y) / 2 && (door.X == minimum.X - 1 || door.X == maximum.X + 1);
-                Assert.That(onLongSide, Is.True, $"seed {seed}: the door {door} is in the middle of a long side of {minimum}..{maximum}");
-            });
-            await Server.WaitPost(() => SEntMan.DeleteEntity(mapUid));
+                if (raidMap.DoorTiles.Contains(tile + offset) && !roomTiles.Contains(tile + offset))
+                    doors.Add(tile + offset);
+            }
         }
+
+        Assert.That(doors, Has.Count.EqualTo(1), $"seed {seed}: one door");
+        var door = doors.First();
+        var (minimum, maximum) = (new Vector2i(room.Tiles.Min(tile => tile.X), room.Tiles.Min(tile => tile.Y)), new Vector2i(room.Tiles.Max(tile => tile.X), room.Tiles.Max(tile => tile.Y)));
+        var wide = maximum.X - minimum.X + 1;
+        var tall = maximum.Y - minimum.Y + 1;
+        Assert.That(Math.Max(wide, tall) - Math.Min(wide, tall), Is.EqualTo(2), $"seed {seed}: the floor is 5 by 3, either way round");
+
+        // The door is outside the floor on a long side (the side of length 5), in line with its middle.
+        var onLongSide = wide > tall
+            ? door.X == (minimum.X + maximum.X) / 2 && (door.Y == minimum.Y - 1 || door.Y == maximum.Y + 1)
+            : door.Y == (minimum.Y + maximum.Y) / 2 && (door.X == minimum.X - 1 || door.X == maximum.X + 1);
+        Assert.That(onLongSide, Is.True, $"seed {seed}: the door {door} is in the middle of a long side of {minimum}..{maximum}");
+    }
+
+    /// <summary>
+    ///     The room's power shows in its own wall lights, which are bus loads and so follow the district.
+    /// </summary>
+    private void AssertOwnLightsOnTheBus(KsRaidMapComponent raidMap, KsRaidRoom room, int seed)
+    {
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var gridComponent = SComp<MapGridComponent>(raidMap.GridUid);
+        var lights = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<KsPowerBusLoadComponent, Content.Shared.Light.Components.PoweredLightComponent, TransformComponent>();
+        while (query.MoveNext(out _, out _, out _, out var transformComponent))
+        {
+            if (transformComponent.ParentUid == raidMap.GridUid
+                && room.Tiles.Contains(mapSystem.TileIndicesFor(raidMap.GridUid, gridComponent, transformComponent.Coordinates)))
+                lights++;
+        }
+
+        Assert.That(lights, Is.EqualTo(2), $"seed {seed}: two bus-fed wall lights in the room");
     }
 
     /// <summary>
@@ -377,30 +390,5 @@ public sealed class KsRaidExitRoomTest : GameTest
         }
 
         Assert.That(retiredSeeds, Is.GreaterThan(0), "the far theme retires a pod room on some seed, or this test proves nothing");
-    }
-
-    /// <summary>
-    ///     The room's power shows in its own wall lights, which are bus loads and so follow the district.
-    /// </summary>
-    [Test]
-    public async Task PodRoomHasItsOwnLightsOnTheBus()
-    {
-        var mapUid = await Generate(_theme, Seeds[0]);
-        await Server.WaitAssertion(() =>
-        {
-            var raidMap = SComp<KsRaidMapComponent>(mapUid);
-            var room = GetPodRoom(raidMap, Seeds[0]);
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var lights = 0;
-            var query = SEntMan.AllEntityQueryEnumerator<KsPowerBusLoadComponent, Content.Shared.Light.Components.PoweredLightComponent, TransformComponent>();
-            while (query.MoveNext(out _, out _, out _, out var transformComponent))
-            {
-                if (transformComponent.ParentUid == raidMap.GridUid
-                    && room.Tiles.Contains(mapSystem.TileIndicesFor(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid), transformComponent.Coordinates)))
-                    lights++;
-            }
-
-            Assert.That(lights, Is.EqualTo(2), "two bus-fed wall lights in the room");
-        });
     }
 }

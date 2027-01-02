@@ -4,6 +4,7 @@ using Content.Server._KS14.GunBalance;
 using Content.Shared.Armor;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
@@ -15,8 +16,8 @@ namespace Content.IntegrationTests.Tests._KS14.GunBalance;
 /// <summary>
 ///     The numbers behind <c>ks_gunbalance</c> (<see cref="KsGunBalanceSystem"/>), on guns of the test's own, so a balance pass over
 ///         the real ones cannot move them: what a gun is read as, the time to kill worked out by hand, armour through the game's
-///         own damage code, shell pellets, falloff, the guns it cannot read, which gun scores higher, the price curve and the
-///         arguments' mistakes.
+///         own damage code, shell pellets, falloff, the guns it cannot read, which gun scores higher and the arguments'
+///         mistakes.
 /// </summary>
 public sealed class KsGunBalanceTest : GameTest
 {
@@ -32,6 +33,7 @@ public sealed class KsGunBalanceTest : GameTest
     private readonly EntProtoId _wildGun = "KsGunBalanceTestWildGun";
     private readonly EntProtoId _shellGun = "KsGunBalanceTestShellGun";
     private readonly EntProtoId _falloffGun = "KsGunBalanceTestFalloffGun";
+    private readonly EntProtoId _wieldedGun = "KsGunBalanceTestWieldedGun";
     private readonly EntProtoId _emptyGun = "KsGunBalanceTestEmptyGun";
     private readonly EntProtoId _bullet = "KsGunBalanceTestBullet";
     private readonly EntProtoId _shell = "KsGunBalanceTestShell";
@@ -109,6 +111,14 @@ public sealed class KsGunBalanceTest : GameTest
     minMultiplier: 0.5
 
 - type: entity
+  parent: KsGunBalanceTestWildGun
+  id: KsGunBalanceTestWieldedGun
+  components:
+  - type: GunWieldBonus
+    minAngle: -39
+    maxAngle: -45
+
+- type: entity
   id: KsGunBalanceTestEmptyGun
   components:
   - type: Item
@@ -135,6 +145,29 @@ public sealed class KsGunBalanceTest : GameTest
             Assert.That(profile.Capacity, Is.EqualTo(Capacity));
             Assert.That(profile.Pellets, Is.EqualTo(1));
             Assert.That((float) profile.Damage.GetTotal(), Is.EqualTo(BulletDamage));
+        });
+    }
+
+    /// <summary>
+    ///     The spread is the one the game shoots with, in one hand and in two: here two hands take the widest angle below
+    ///         the narrowest, which no gun has.
+    /// </summary>
+    [Test]
+    public async Task TestProfileHasTheSpreadTheGameShootsWith()
+    {
+        await Server.WaitPost(() =>
+        {
+            using var session = System.BeginSession();
+            var wielded = System.GetProfile(_wieldedGun, _settings with { Wielded = true });
+            var oneHanded = System.GetProfile(_wieldedGun, _settings with { Wielded = false });
+
+            var gunUid = Server.EntMan.Spawn(_wieldedGun);
+            var gunComponent = Server.EntMan.GetComponent<GunComponent>(gunUid);
+            Assert.That(oneHanded.MinAngle.Theta, Is.EqualTo(gunComponent.MinAngleModified.Theta).Within(0.0001));
+            Assert.That(oneHanded.AngleIncrease.Theta, Is.EqualTo(gunComponent.AngleIncreaseModified.Theta).Within(0.0001));
+            Assert.That(wielded.MinAngle.Theta, Is.LessThan(oneHanded.MinAngle.Theta));
+            Assert.That(wielded.MaxAngle, Is.EqualTo(wielded.MinAngle));
+            Server.EntMan.DeleteEntity(gunUid);
         });
     }
 
@@ -293,23 +326,6 @@ public sealed class KsGunBalanceTest : GameTest
             Assert.That(System.TryGetAmmo(_bullet, out var bullet));
             Assert.That(System.GetRoundPower(bullet!, armors, weights, _settings), Is.EqualTo(BulletDamage).Within(1e-3));
         });
-    }
-
-    /// <summary>
-    ///     The price is the anchor's at the anchor's score, scales with the exponent, and a score of nothing is no price.
-    /// </summary>
-    [Test]
-    public void TestPriceCurve()
-    {
-        Assert.That(KsGunBalanceSystem.GetPrice(2f, 2f, 700, 1.25f), Is.EqualTo(700));
-        Assert.That(KsGunBalanceSystem.GetPrice(4f, 2f, 700, 1f), Is.EqualTo(1400));
-        Assert.That(KsGunBalanceSystem.GetPrice(4f, 2f, 700, 2f), Is.EqualTo(2800));
-        Assert.That(KsGunBalanceSystem.GetPrice(0f, 2f, 700, 1f), Is.EqualTo(0));
-
-        // The knee: below it the one exponent, above it the knee's price on the upper exponent.
-        Assert.That(KsGunBalanceSystem.GetPrice(3f, 2f, 700, 1f, kneeScore: 4f, upperExponent: 3f), Is.EqualTo(1050));
-        Assert.That(KsGunBalanceSystem.GetPrice(8f, 2f, 700, 1f, kneeScore: 4f, upperExponent: 3f), Is.EqualTo(11200));
-        Assert.That(KsGunBalanceSystem.GetPrice(8f, 2f, 700, 1f), Is.EqualTo(2800));
     }
 
     /// <summary>

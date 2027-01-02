@@ -26,6 +26,17 @@ public sealed class KsClientLocalizationTests : GameTest
 {
     private static readonly EntProtoId WrenchPrototype = "Wrench";
     private static readonly EntProtoId GasPipePrototype = "GasPipeStraight";
+    private static readonly EntProtoId[] CartridgePrototypes =
+    [
+        "CartridgeRifle",
+        "CartridgeRifleIncendiary",
+        "CartridgeRiflePractice",
+        "CartridgeRifleUranium",
+        "CartridgePistol",
+        "CartridgePistolIncendiary",
+        "CartridgePistolPractice",
+        "CartridgePistolUranium",
+    ];
     private static readonly ProtoId<GuideEntryPrototype> PowerGuidePrototype = "Power";
     private static readonly ProtoId<GuideEntryPrototype> AnchorlessGuidePrototype = "Anchorless";
 
@@ -44,23 +55,24 @@ public sealed class KsClientLocalizationTests : GameTest
         });
     }
 
-    [TestCase("CartridgeRifle")]
-    [TestCase("CartridgeRifleIncendiary")]
-    [TestCase("CartridgeRiflePractice")]
-    [TestCase("CartridgeRifleUranium")]
-    [TestCase("CartridgePistol")]
-    [TestCase("CartridgePistolIncendiary")]
-    [TestCase("CartridgePistolPractice")]
-    [TestCase("CartridgePistolUranium")]
-    public async Task CartridgeDescriptionsAreTranslated(string id)
+    [Test]
+    public async Task CartridgeDescriptionsAreTranslated()
     {
         await Client.WaitPost(() =>
         {
             Client.ResolveDependency<IConfigurationManager>().SetCVar(KsCCVars.ClientLocale, "ru-RU");
-            var prototype = Client.ResolveDependency<IPrototypeManager>().Index<EntityPrototype>(id);
-            var description = Client.ResolveDependency<ContentLocalizationManager>().GetLocalizedPrototypeDescription(prototype);
-            Assert.That(description, Is.Not.Empty.And.Not.Contain("ammunition").And.Not.Contain("cartridge"));
-            Assert.That(description.Any(character => character is >= 'а' and <= 'я'), Is.True);
+            var prototypeManager = Client.ResolveDependency<IPrototypeManager>();
+            var contentLocalizationManager = Client.ResolveDependency<ContentLocalizationManager>();
+            Assert.Multiple(() =>
+            {
+                foreach (var id in CartridgePrototypes)
+                {
+                    var description = contentLocalizationManager.GetLocalizedPrototypeDescription(prototypeManager.Index(id));
+                    Assert.That(description, Is.Not.Empty.And.Not.Contain("ammunition").And.Not.Contain("cartridge"),
+                        $"{id}'s description is empty or still English.");
+                    Assert.That(description.Any(character => character is >= 'а' and <= 'я'), Is.True, $"{id}'s description has no Russian in it.");
+                }
+            });
         });
     }
 
@@ -570,7 +582,10 @@ public sealed class KsClientLocalizationTests : GameTest
                 var path = parser.GetLocalizedDocumentPath(guidePrototype.Text);
                 Assert.That(path, Is.Not.EqualTo(guidePrototype.Text), guidePrototype.ID);
                 using var reader = resourceManager.ContentFileReadText(path);
-                Assert.That(parser.TryAddMarkup(new Document(), reader.ReadToEnd()), Is.True, guidePrototype.ID);
+                var document = new Document();
+                Assert.That(parser.TryAddMarkup(document, reader.ReadToEnd()), Is.True, guidePrototype.ID);
+                // No player has every page open at once: left alive, they all wait for a style update in the same frame.
+                document.Dispose();
             }
             var power = prototypeManager.Index(PowerGuidePrototype);
             using var powerReader = resourceManager.ContentFileReadText(parser.GetLocalizedDocumentPath(power.Text));

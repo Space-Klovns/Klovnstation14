@@ -208,11 +208,9 @@
   - type: Fingerprint
   - type: Blindable
   - type: Temperature
-    currentTemperature: 310.15
-    specificHeat: 42
   - type: TemperatureDamage
-    heatDamageThreshold: 325
-    coldDamageThreshold: 260
+    heatDamageThreshold: 316.15
+    coldDamageThreshold: 273.15
     coldDamage:
       types:
         Cold: 0.1 #per second, scales with temperature & other constants
@@ -238,6 +236,11 @@
     spawned:
     - id: FoodMeat
       amount: 5
+  # KS14 start: Klovnmed, you need a head to scream or gasp
+  - type: KsOrganEmoteBlocker
+    requiredOrganCategory: Head
+    blockedEmotes: [ Gasp ]
+  # KS14 end
   - type: Respirator
     requiredOrganCategory: Head # KS14: Klovnmed, you generally need a head to breathe
     damage:

@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Server._KS14.Packet.Attributes;
 using Content.Server._KS14.Packet.Components;
 using Content.Server.Chemistry.Components;
@@ -22,10 +21,14 @@ public sealed class VendingMachineState : DeviceCall
         if (!entityMan.TryGetComponent<VendingMachineComponent>(entity, out var vend))
             return;
 
-        for (var i = 0; i < vend.Inventory.Count; i++)
+        Items = new string[vend.Inventory.Count];
+        Amount = new int[vend.Inventory.Count];
+        var index = 0;
+        foreach (var entry in vend.Inventory.Values)
         {
-            Items[i] = vend.Inventory.Values.ToArray()[i].ID;
-            Amount[i] = (int) vend.Inventory.Values.ToArray()[i].Amount;
+            Items[index] = entry.ID;
+            Amount[index] = (int)entry.Amount;
+            index++;
         }
     }
 }

@@ -4,10 +4,10 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Voice;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Voice;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.CrewVehicle.View;
-using Content.Shared._KS14.Voice;
 using Content.Shared.Buckle;
 using NUnit.Framework;
 using Robust.Client.Graphics;
@@ -97,9 +97,7 @@ public sealed class KsCrewVehicleViewSeatVoiceTest : KsCrewVehicleViewTestBase
         await Server.WaitPost(() =>
         {
             speakerNetEntity = SEntMan.GetNetEntity(_speakerUid);
-            var samples = new short[KsVoiceConstants.MaxChunkSamples];
-            var payload = KsVoiceEncoder.Create(KsVoiceCodec.Adpcm, opusBitrate: 32000, opusComplexity: 2).Encode(samples);
-            Server.System<KsVoiceSystem>().HandleChunk(new KsVoiceInboundChunk(_speaker.UserId, KsVoiceCodec.Adpcm, payload, StreamStart: false, AbuseTriggered: false));
+            KsVoiceTestChunk.Send(Server.System<KsVoiceSystem>(), _speaker.UserId);
         });
         await Pair.RunTicksSync(5);
 
@@ -115,34 +113,15 @@ public sealed class KsCrewVehicleViewSeatVoiceTest : KsCrewVehicleViewTestBase
         return (playbackSystem.ReceivedFrameCount - before, position, eyeMapId);
     }
 
+    private async Task MoveSpeakerAsync(Vector2 outsidePosition)
+    {
+        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_speakerUid,
+            new MapCoordinates(outsidePosition, _scene.OutsideMapId)));
+        await Pair.RunTicksSync(5);
+    }
+
     private MapCoordinates SpeakerCoordinates()
         => SEntMan.System<SharedTransformSystem>().GetMapCoordinates(_speakerUid);
-
-    /// <summary>
-    ///     A talker outside is on the map the seated listener's eye is on, so they are heard from where they stand, not
-    ///         from a place over the interior that the client's eye is not on.
-    /// </summary>
-    [Test]
-    public async Task SeatedListenerHearsAnOutsideTalkerWhereTheyStand()
-    {
-        await SetUpAsync(SpeakerAt.Outside);
-        await SeatListenerAsync();
-
-        var near = await TalkAsync();
-
-        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetMapCoordinates(_speakerUid,
-            new MapCoordinates(new Vector2(FarOutside, 0f), _scene.OutsideMapId)));
-        await Pair.RunTicksSync(5);
-        var far = await TalkAsync();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(near.Frames, Is.EqualTo(1), "heard from outside the vehicle");
-            Assert.That(near.Position, Is.Null, "from their own entity: it is on the map the listener's eye is on");
-            Assert.That(near.EyeMapId, Is.EqualTo(_scene.OutsideMapId), "precondition: the eye is on the world outside");
-            Assert.That(far.Frames, Is.Zero, "the control: not heard from far away");
-        });
-    }
 
     /// <summary>
     ///     Someone inside is on a map the seated listener's eye is not on, so they are heard from the place over the
@@ -193,14 +172,20 @@ public sealed class KsCrewVehicleViewSeatVoiceTest : KsCrewVehicleViewTestBase
     }
 
     /// <summary>
-    ///     Leaving the seat puts the eye back on the body, and the talker is heard on the interior's map again.
+    ///     A talker outside is on the map the seated listener's eye is on, so they are heard from where they stand, not
+    ///         from a place over the interior that the client's eye is not on. Leaving the seat puts the eye back on the
+    ///         body, and the talker is heard on the interior's map again.
     /// </summary>
     [Test]
-    public async Task LeavingTheSeatHearsFromTheBodyAgain()
+    public async Task OutsideTalkerIsHeardWhereTheListenersEyeIs()
     {
         await SetUpAsync(SpeakerAt.Outside);
         await SeatListenerAsync();
         var seated = await TalkAsync();
+
+        await MoveSpeakerAsync(new Vector2(FarOutside, 0f));
+        var far = await TalkAsync();
+        await MoveSpeakerAsync(_scene.Left);
 
         await Server.WaitPost(() => SEntMan.System<SharedBuckleSystem>().Unbuckle((_listenerUid, null), null));
         await Pair.RunTicksSync(SettleTicks);
@@ -212,7 +197,10 @@ public sealed class KsCrewVehicleViewSeatVoiceTest : KsCrewVehicleViewTestBase
         var interiorMapId = SEntMan.GetComponent<TransformComponent>(_listenerUid).MapID;
         Assert.Multiple(() =>
         {
-            Assert.That(seated.Position, Is.Null, "seated: heard from the talker's own entity");
+            Assert.That(seated.Frames, Is.EqualTo(1), "seated: heard from outside the vehicle");
+            Assert.That(seated.EyeMapId, Is.EqualTo(_scene.OutsideMapId), "precondition: seated, the eye is on the world outside");
+            Assert.That(seated.Position, Is.Null, "seated: heard from the talker's own entity, on the map the eye is on");
+            Assert.That(far.Frames, Is.Zero, "the control: seated, not heard from far away");
             Assert.That(standing.Frames, Is.EqualTo(1), "heard standing inside, beside the vehicle");
             Assert.That(standing.EyeMapId, Is.EqualTo(interiorMapId), "the eye is on the interior again");
             Assert.That(Vector2.Distance(standing.Position!.Value, Interiors.WorldToInterior(Vehicle(_scene.Hull), SpeakerCoordinates().Position)), Is.LessThan(0.01f),

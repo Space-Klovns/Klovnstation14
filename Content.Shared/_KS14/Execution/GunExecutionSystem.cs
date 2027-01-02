@@ -123,13 +123,16 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
                 BreakOnMove = true,
                 BreakOnDamage = true,
                 NeedHand = true,
+                Broadcast = true, // For KsActiveExecutionSystem, should the weapon be gone.
             };
 
         var executionComponent = EnsureComp<KsActiveExecutionComponent>(attacker);
         executionComponent.VictimUid = victim;
         Dirty(attacker, executionComponent);
 
-        _doAfter.TryStartDoAfter(doAfter);
+        // Added first, as an instant do-after ends inside the call. A refused one never ends, so take it back here.
+        if (!_doAfter.TryStartDoAfter(doAfter))
+            RemComp<KsActiveExecutionComponent>(attacker);
     }
 
     [SubscribeLocalEvent]
@@ -144,7 +147,9 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
         if (args.Handled
             || args.Cancelled
             || args.Used == null
-            || args.Target == null)
+            || args.Target == null
+            // Something that also shoots (a crusher) is executing by hand. Any other gun may be made to execute.
+            || HasComp<ExecutionComponent>(uid) && !HasComp<GunExecutionWhitelistComponent>(uid))
             return;
 
         var attacker = args.User;
@@ -193,14 +198,6 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
         // If the TakeAmmoEvent returns an entity, we raise the event on that entity. If not (e.g. for battery weapons) we raise it on the gun
         RaiseLocalEvent(ammoUid ?? weapon, ref gunExecutedEvent);
 
-        var damage = gunExecutedEvent.Damage;
-        if (damage == null || damage.GetTotal() < MinimumValidDamage)
-        {
-            _execution.ShowExecutionInternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon, predict: true);
-            _execution.ShowExecutionExternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon);
-            return;
-        }
-
         // Check if the execution was cancelled by one of the ammo systems for whatever reason
         if (gunExecutedEvent.Cancelled)
         {
@@ -208,6 +205,14 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
             var reason = gunExecutedEvent.FailureReason ?? "execution-popup-gun-empty";
             _execution.ShowExecutionInternalPopup(reason, attacker, victim, weapon, predict: true);
             _execution.ShowExecutionExternalPopup(reason, attacker, victim, weapon);
+            return;
+        }
+
+        var damage = gunExecutedEvent.Damage;
+        if (damage == null || damage.GetTotal() < MinimumValidDamage)
+        {
+            _execution.ShowExecutionInternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon, predict: true);
+            _execution.ShowExecutionExternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon);
             return;
         }
 

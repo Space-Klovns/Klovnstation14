@@ -216,13 +216,7 @@ public sealed partial class KsTguiChatSettings : Control
         var size = Math.Clamp(_configurationManager.GetCVar(KsCCVars.TguiChatFontSize) + step, MinFontSize, MaxFontSize);
         _configurationManager.SetCVar(KsCCVars.TguiChatFontSize, size);
         _fontSizeLabel.Text = Loc.GetString("ks-tgui-chat-font-size-value", ("size", size));
-        OnFontSizeChanged?.Invoke();
     }
-
-    /// <summary>
-    ///     The message font size was changed, so what is on screen should be laid out again.
-    /// </summary>
-    public event Action? OnFontSizeChanged;
 
     private void CommitName()
     {

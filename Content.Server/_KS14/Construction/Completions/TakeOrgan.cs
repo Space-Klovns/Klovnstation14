@@ -5,16 +5,17 @@ using Content.Shared.Body;
 using Content.Server.Hands.Systems;
 using Robust.Server.Containers;
 using Content.Shared._KS14.Deferral;
-using Content.Server._KS14.Klovnmed.SurgicalWounds;
 using Content.Server.Chat.Systems;
 using Content.Shared.Chat.Prototypes;
+using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 
 namespace Content.Server._KS14.Construction.Completions;
 
 /// <summary>
 ///     Takes an organ out of the body, into the user's hand. Surgery's removals also hurt the body, make it bleed and
-///         scream, all undone when something is put back in the part's place (<see cref="KsSurgicalWoundsSystem"/>).
+///         scream. Putting the part back undoes none of it: it is tended like any other wound.
 /// </summary>
 [DataDefinition]
 public sealed partial class TakeOrgan : IGraphAction
@@ -22,20 +23,21 @@ public sealed partial class TakeOrgan : IGraphAction
     [Dependency] private HandsSystem _handsSystem = default!;
     [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
     [Dependency] private ContainerSystem _containerSystem = default!;
-    [Dependency] private KsSurgicalWoundsSystem _surgicalWoundsSystem = default!;
+    [Dependency] private DamageableSystem _damageableSystem = default!;
+    [Dependency] private SharedBloodstreamSystem _bloodstreamSystem = default!;
     [Dependency] private ChatSystem _chatSystem = default!;
 
     [DataField(required: true)]
     public ProtoId<OrganCategoryPrototype> Category = "";
 
     /// <summary>
-    ///     Dealt to the body as the organ comes out, and healed when something is put back in its place.
+    ///     Dealt to the body as the organ comes out.
     /// </summary>
     [DataField]
     public DamageSpecifier? Damage;
 
     /// <summary>
-    ///     How much more the body bleeds as the organ comes out, until something is put back in its place.
+    ///     How much more the body bleeds as the organ comes out.
     /// </summary>
     [DataField]
     public float Bleed;
@@ -52,11 +54,17 @@ public sealed partial class TakeOrgan : IGraphAction
             !_containerSystem.TryGetContainingContainer(organEntity.Value.Owner, out var organContainer))
             return;
 
-        _containerSystem.Remove(organEntity.Value.Owner, organContainer, force: true, destination: entityManager.GetComponent<TransformComponent>(uid).Coordinates);
-
-        _surgicalWoundsSystem.AddWound(uid, Category, Damage, Bleed, userUid);
+        // Before the organ is out: some emotes need it (KsOrganEmoteBlocker), a scream the head.
         if (Emote is { } emote)
             _chatSystem.TryEmoteWithChat(uid, emote.Id, ignoreActionBlocker: true, forceEmote: true);
+
+        _containerSystem.Remove(organEntity.Value.Owner, organContainer, force: true, destination: entityManager.GetComponent<TransformComponent>(uid).Coordinates);
+
+        if (Damage != null)
+            _damageableSystem.ChangeDamage(uid, Damage, origin: userUid);
+
+        if (Bleed > 0f)
+            _bloodstreamSystem.TryModifyBleedAmount(uid, Bleed);
 
         // This needs to be deferred to next tick because lol the organ isnt removed from body on client and thus cant be inserted into hand
         // yet otherwise 220 things break :joy: thank you rt

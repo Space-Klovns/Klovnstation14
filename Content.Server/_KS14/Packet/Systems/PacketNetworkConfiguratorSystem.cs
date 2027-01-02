@@ -95,7 +95,7 @@ public sealed partial class PacketNetworkConfiguratorSystem : EntitySystem
     /// <param name="ev"></param>
     private void OnInteract(Entity<PacketNetworkConfiguratorComponent> ent, ref AfterInteractEvent ev)
     {
-        if (ev.Target is not { } target)
+        if (!ev.CanReach || ev.Target is not { } target)
             return;
 
         if (TryComp<FrequenciesPaperComponent>(target, out _))
@@ -168,7 +168,7 @@ public sealed partial class PacketNetworkConfiguratorSystem : EntitySystem
         if (!int.TryParse(paper.Content, out var freq))
             return;
 
-        _sharedPopupSystem.PopupEntity(Loc.GetString("packet-configurator-frequency-save"), ent, user);
+        _sharedPopupSystem.PopupEntity(KsPopupMessage.Create("packet-configurator-frequency-save"), ent, user);
         if (!ent.Comp.Frequencies.Contains(freq))
             ent.Comp.Frequencies.Add(freq);
 
@@ -183,7 +183,7 @@ public sealed partial class PacketNetworkConfiguratorSystem : EntitySystem
                 ent.Comp.Frequencies.Add(frequency.Value);
         }
 
-        _sharedPopupSystem.PopupEntity(Loc.GetString("packet-configurator-frequency-save"), ent, user);
+        _sharedPopupSystem.PopupEntity(KsPopupMessage.Create("packet-configurator-frequency-save"), ent, user);
 
         Dirty(ent);
     }

@@ -1,0 +1,21 @@
+# To the nearest tile out of a grenade's reach. A form with NpcAvoidsTileDanger needs this in its root.
+- type: htnCompound
+  id: KsFloodLeaveDanger
+  branches:
+  - preconditions:
+    - !type:StandingInDangerPrecondition
+      dangers: Blast, Flash
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:TacticalPositionOperator
+        key: DangerExit
+        keyCoordinates: DangerExitCoordinates
+        referenceCoordinatesKey: OwnerCoordinates
+        maxRange: 8
+        distanceCurve: !type:PresetCurve
+          preset: TargetDistance # the nearest
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: DangerExitCoordinates
+        pathfindKey: DangerExitPathfind
+        rangeKey: MovementRangeClose

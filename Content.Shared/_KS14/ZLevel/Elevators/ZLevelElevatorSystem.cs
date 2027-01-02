@@ -285,6 +285,14 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Whether this elevator has been called to a z-level and has yet to serve it.
+    /// </summary>
+    public bool IsCalledTo(Entity<ZLevelElevatorComponent> entity, EntityUid zLevelUid)
+    {
+        return entity.Comp.CalledZLevels.Contains(zLevelUid);
+    }
+
+    /// <summary>
     ///     Whether the elevator is actually crossing a gap right now.
     /// </summary>
     /// <remarks>

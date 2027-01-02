@@ -101,13 +101,13 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
 
         private void Scrub(float timeDelta, GasVentScrubberComponent scrubber, GasMixture? tile, PipeNode outlet, EntityUid ksDeviceUid /* KS14: added */)
         {
-            Scrub(timeDelta, scrubber.TransferRate * _atmosphereSystem.PumpSpeedup(), scrubber.PumpDirection, scrubber.FilterGases, tile, outlet.Air, ksDeviceUid: ksDeviceUid /* KS14: added */);
+            Scrub(timeDelta, scrubber.TransferRate * _atmosphereSystem.PumpSpeedup(), scrubber.PumpDirection, scrubber.FilterGases, tile, outlet.Air, ksDeviceUid: ksDeviceUid, ksScrubVapor: scrubber.KsScrubAerosols /* KS14: added */);
         }
 
         /// <summary>
         /// True if we were able to scrub, false if we were not.
         /// </summary>
-        public bool Scrub(float timeDelta, float transferRate, ScrubberPumpDirection mode, HashSet<Gas> filterGases, GasMixture? tile, GasMixture destination, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */)
+        public bool Scrub(float timeDelta, float transferRate, ScrubberPumpDirection mode, HashSet<Gas> filterGases, GasMixture? tile, GasMixture destination, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */, bool ksScrubVapor = false /* KS14: added, whether scrubbing takes the reagent vapor too */)
         {
             // Cannot scrub if tile is null or air-blocked.
             if (tile == null
@@ -122,12 +122,12 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
             var removed = tile.RemoveRatio(ratio);
 
             // Nothing left to remove from the tile.
-            if (MathHelper.CloseToPercent(removed.TotalMoles, 0f))
+            if (MathHelper.CloseToPercent(removed.TransferMoles /* KS14: TotalMoles -> TransferMoles, or vapor without gas is thrown away */, 0f))
                 return false;
 
             if (mode == ScrubberPumpDirection.Scrubbing)
             {
-                _atmosphereSystem.ScrubInto(removed, destination, filterGases, ksInletPressure: ksTilePressure, ksHeatSink: tile, ksDeviceUid: ksDeviceUid /* KS14: added */);
+                _atmosphereSystem.ScrubInto(removed, destination, filterGases, ksInletPressure: ksTilePressure, ksHeatSink: tile, ksDeviceUid: ksDeviceUid, ksScrubVapor: ksScrubVapor /* KS14: added */);
 
                 // Remix the gases.
                 _atmosphereSystem.Merge(tile, removed);

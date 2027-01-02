@@ -40,7 +40,7 @@ public sealed partial class KsFieldCommanderRuleSystem
             component.MobikStage != KsFieldCommanderMobikStage.None ||
             component.Endless ||
             // The scenario would otherwise end the round over the lost uplink as soon as this returns.
-            !_scenarioSystem.SetObjectivePending(component.Faction, pending: true))
+            !HoldRoundOpen(component))
             return false;
 
         component.MobikStage = KsFieldCommanderMobikStage.AwaitingClear;
@@ -279,11 +279,14 @@ public sealed partial class KsFieldCommanderRuleSystem
         component.MobikArrivalTime = null;
         component.NextAftermathTime = null;
 
+        // Sent early by an admin and dead already: the round is still over the uplink, whose loss leads on from here.
+        if (IsUplinkStanding(component))
+            return;
+
         if (TryStartEndlessVote(rule))
             return;
 
-        _scenarioSystem.SetObjectivePending(component.Faction, pending: false);
-        _scenarioSystem.CheckObjectiveRoundEnd();
+        ReleaseRound(component);
     }
 
     #endregion

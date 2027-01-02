@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -49,61 +48,6 @@ public sealed class KsBiomeChunkLoadTest : GameTest
             Server.PlayerMan.SetAttachedEntity(ServerSession!, player);
         });
         return (planet, player, map.MapId);
-    }
-
-    /// <summary>
-    ///     The player walks and teleports across chunks, calling BiomeSystem.Update directly and timing it.
-    ///         Reports max and p95 milliseconds per update.
-    /// </summary>
-    [Explicit("A benchmark: it asserts nothing and only reports times.")]
-    [TestCase(0f)]
-    [TestCase(2f)]
-    public async Task ChunkLoadUpdateTimes(float budgetMs)
-    {
-        var (planet, player, _) = await Setup();
-        var transform = Server.System<SharedTransformSystem>();
-        var biomeSystem = Server.System<BiomeSystem>();
-        Server.CfgMan.SetCVar(Content.Shared._KS14.CCVar.KsCCVars.BiomeChunkLoadBudgetMs, budgetMs);
-        var times = new List<double>();
-        var loaded = 0;
-        var totalMs = 0d;
-
-        await Server.WaitPost(() =>
-        {
-            // Warm-up far away with no budget, so JIT and caches are not measured.
-            Server.CfgMan.SetCVar(Content.Shared._KS14.CCVar.KsCCVars.BiomeChunkLoadBudgetMs, 0f);
-            transform.SetWorldPosition(player, new Vector2(-9000f, 9000f));
-            for (var warm = 0; warm < 3; warm++)
-            {
-                biomeSystem.Update(0.016f);
-                transform.SetWorldPosition(player, new Vector2(-9000f + 40f * (warm + 1), 9000f));
-            }
-
-            transform.SetWorldPosition(player, Vector2.Zero);
-            Server.CfgMan.SetCVar(Content.Shared._KS14.CCVar.KsCCVars.BiomeChunkLoadBudgetMs, budgetMs);
-            biomeSystem.Update(0.016f);
-            for (var step = 1; step <= 120; step++)
-            {
-                // Mix of walking (one chunk) and teleporting (a whole new view).
-                var distance = step % 10 == 0 ? 64f : 8f;
-                var position = transform.GetWorldPosition(player);
-                transform.SetWorldPosition(player, position + new Vector2(distance, 0f));
-                var before = new HashSet<Vector2i>(Server.EntMan.GetComponent<BiomeComponent>(planet).LoadedChunks);
-
-                var watch = Stopwatch.StartNew();
-                biomeSystem.Update(0.016f);
-                watch.Stop();
-
-                times.Add(watch.Elapsed.TotalMilliseconds);
-                totalMs += watch.Elapsed.TotalMilliseconds;
-                loaded += Server.EntMan.GetComponent<BiomeComponent>(planet).LoadedChunks.Count(c => !before.Contains(c));
-            }
-        });
-
-        TestContext.Out.WriteLine($"BIOMESTEPS {string.Join(' ', times.Select((t, i) => (t, i)).Where(x => x.t > 25).Select(x => $"{x.i}:{x.t:F0}"))}");
-        times.Sort();
-        var p95 = times[(int)(times.Count * 0.95)];
-        TestContext.Out.WriteLine($"BIOMEBENCH budget {budgetMs} max {times.Max():F2} ms p95 {p95:F2} ms mean {times.Average():F2} ms chunks loaded {loaded} in {totalMs:F0} ms = {loaded / (totalMs / 1000d):F1} chunks/s");
     }
 
     /// <summary>

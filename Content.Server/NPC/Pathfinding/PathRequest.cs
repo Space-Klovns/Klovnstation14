@@ -23,6 +23,15 @@ public abstract class PathRequest
 
     public bool Started = false;
 
+    // KS14 start
+    private readonly CancellationToken _cancelToken;
+
+    /// <summary>
+    ///     Whether whoever asked no longer wants it, so that it needn't be searched any further.
+    /// </summary>
+    public bool KsIsCancelled => _cancelToken.IsCancellationRequested;
+    // KS14 end
+
     #region Pathfinding state
 
     public readonly Stopwatch Stopwatch = new();
@@ -70,7 +79,8 @@ public abstract class PathRequest
         Flags = flags;
         CollisionLayer = layer;
         CollisionMask = mask;
-        Tcs = new TaskCompletionSource<PathResult>(cancelToken);
+        Tcs = new TaskCompletionSource<PathResult>(/* KS14: removed cancelToken, it only became the task's state and cancelled nothing */);
+        _cancelToken = cancelToken; // KS14
     }
 }
 

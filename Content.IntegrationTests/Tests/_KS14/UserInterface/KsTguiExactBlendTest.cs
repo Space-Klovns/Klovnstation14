@@ -185,11 +185,11 @@ public sealed class KsTguiExactBlendMathTest
     [Test]
     public void TheSliderPointerHasAOnePixelAlphaFringe()
     {
-        var vertices = new DrawVertexUV2DColor[KsTguiSlider.PointerVertexCount];
+        var vertices = new DrawVertexUV2DColor[KsTguiSliderPointer.VertexCount];
         var apex = new Vector2(50f, 20f);
         const float halfBase = 8f;
         const float baseY = 32f;
-        KsTguiSlider.WritePointer(vertices, apex, halfBase, baseY, XColor.White);
+        KsTguiSliderPointer.Write(vertices, apex, halfBase, baseY, XColor.White);
 
         // The solid triangle first: inset from the true outline, full alpha.
         for (var i = 0; i < 3; i++)

@@ -23,14 +23,14 @@ public sealed partial class KsRaidOverrideSystem
 
         if (!HasTimeToGain(ruleComponent, overrideComponent, overrideComponent.WindUp))
         {
-            stateComponent.Stage = KsRaidOverrideStage.Done;
+            SetStage(map, KsRaidOverrideStage.Done);
             return;
         }
 
         if (!_raidPowerSystem.IsPowered(map.Owner))
             return;
 
-        stateComponent.Stage = KsRaidOverrideStage.WindingUp;
+        SetStage(map, KsRaidOverrideStage.WindingUp);
         stateComponent.WindUpEnd = _gameTiming.CurTime + overrideComponent.WindUp;
         _consoleSystem.SetStage((consoleUid, consoleComponent), KsRaidResonatorControlStage.WindingUp, stateComponent.WindUpEnd);
         _raidAnnouncementSystem.Announce(map.Owner, KsPopupMessage.Create(RequestMessage));
@@ -55,13 +55,13 @@ public sealed partial class KsRaidOverrideSystem
             || stateComponent.ConsoleUid is not { } consoleUid
             || !_consoleQuery.TryComp(consoleUid, out var consoleComponent))
         {
-            stateComponent.Stage = KsRaidOverrideStage.Done;
+            SetStage(map, KsRaidOverrideStage.Done);
             return;
         }
 
         if (!HasTimeToGain(ruleComponent, overrideComponent, TimeSpan.Zero))
         {
-            stateComponent.Stage = KsRaidOverrideStage.Done;
+            SetStage(map, KsRaidOverrideStage.Done);
             _consoleSystem.SetStage((consoleUid, consoleComponent), KsRaidResonatorControlStage.Idle);
             RaiseChanged(map, ruleComponent);
             return;
@@ -91,11 +91,11 @@ public sealed partial class KsRaidOverrideSystem
         if (!_ruleSystem.TrySetTimeRemaining(rule, overrideComponent.Countdown))
         {
             stateComponent.OriginalEnd = null;
-            stateComponent.Stage = KsRaidOverrideStage.Done;
+            SetStage(map, KsRaidOverrideStage.Done);
             return;
         }
 
-        stateComponent.Stage = KsRaidOverrideStage.Running;
+        SetStage(map, KsRaidOverrideStage.Running);
         _consoleSystem.SetStage(console, KsRaidResonatorControlStage.Running, rule.Comp.PhaseEnd);
         _raidAnnouncementSystem.Announce(map.Owner, MinutesAndSeconds(RunningMessage, overrideComponent.Countdown));
         RaiseChanged(map, rule.Comp);
@@ -118,7 +118,7 @@ public sealed partial class KsRaidOverrideSystem
 
         stateComponent.OriginalEnd = null;
         stateComponent.Forced = false;
-        stateComponent.Stage = reason == AbortReason.CrewLost ? KsRaidOverrideStage.Idle : KsRaidOverrideStage.Aborted;
+        SetStage(map, reason == AbortReason.CrewLost ? KsRaidOverrideStage.Idle : KsRaidOverrideStage.Aborted);
 
         if (stateComponent.ConsoleUid is { } consoleUid && _consoleQuery.TryComp(consoleUid, out var consoleComponent))
             _consoleSystem.SetStage((consoleUid, consoleComponent), KsRaidResonatorControlStage.Idle);
@@ -170,7 +170,7 @@ public sealed partial class KsRaidOverrideSystem
         if (!_stateQuery.TryComp(args.RaidMapUid, out var stateComponent))
             return;
 
-        stateComponent.Stage = KsRaidOverrideStage.Done;
+        SetStage((args.RaidMapUid, stateComponent), KsRaidOverrideStage.Done);
         stateComponent.OriginalEnd = null;
     }
 }

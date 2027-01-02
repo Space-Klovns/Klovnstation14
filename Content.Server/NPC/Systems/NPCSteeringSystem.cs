@@ -105,7 +105,8 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     {
         base.Initialize();
 
-        _ksIsLoose = otherUid => otherUid == _ksBeelineGoalUid || !Transform(otherUid).Anchored; // KS14: see KsIsBeelineClear
+        _ksIsLoose = KsIsOutOfTheWay; // KS14: see KsIsBeelineClear
+        _ksIsGoal = otherUid => otherUid == _ksBeelineGoalUid; // KS14: see KsHasLineToGoal
         Log.Level = LogLevel.Info;
 
         for (var i = 0; i < InterestDirections; i++)
@@ -175,6 +176,8 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     {
         if (Resolve(uid, ref component, false))
         {
+            component.KsWalkLimit = null; // KS14: the last move's, even if this one is to the same spot
+
             if (component.Coordinates.Equals(coordinates))
                 return component;
 
@@ -401,9 +404,13 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
 
         Separation(uid, offsetRot, worldPos, agentRadius, layer, mask, body, xform, danger);
 
-        // KS14: a juke takes no path
+        // KS14 start: a juke takes no path
         if (!steering.CanSeek)
-            AvoidDangerousSteps(uid, steering, xform, danger);
+        {
+            AvoidDangerousSteps(uid, steering, xform, offsetRot, danger);
+            KsAvoidSteppingOffFloor(uid, steering, xform, offsetRot, danger);
+        }
+        // KS14 end
 
         // Blend last and current tick
         Blend(steering, frameTime, interest, danger);
@@ -470,8 +477,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     }
 
     /// <summary>
-    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsStraightWalkClear"/>.
-    /// Made once, not per call.
+    /// <see cref="KsIsOutOfTheWay"/>, for <see cref="KsIsStraightWalkClear"/>. Made once, not per call.
     /// </summary>
     private SharedInteractionSystem.Ignored _ksIsLoose = default!;
 
@@ -507,24 +513,40 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         {
             steering.CurrentPath.Clear();
             steering.CurrentPath.Enqueue(targetPoly);
+            steering.KsPlannedGoal = null; // KS14
             return;
         }
 
-        steering.PathfindToken = new CancellationTokenSource();
+        var ksToken = steering.PathfindToken = new CancellationTokenSource(); // KS14: ksToken
         var ksDestination = steering.Coordinates; // KS14: what this path is to, which is not its destination for good when it is going by ladder or portal; see KsSteerByPassage
 
         var flags = _pathfindingSystem.GetFlags(uid);
         var dangerVersion = _pathfindingSystem.TileDangerVersion; // KS14: see NoteDangerOnPath
 
+        // KS14: on past being in range, when that is not all it takes to arrive
+        /*
         var result = await _pathfindingSystem.GetPathSafe(
             uid,
             xform.Coordinates,
-            ksDestination, // KS14: steering.Coordinates -> ksDestination
+            steering.Coordinates,
             steering.Range,
             steering.PathfindToken.Token,
             flags);
+        */
+        var result = await KsGetPathOn(uid, steering, xform.Coordinates, ksDestination, targetDistance, flags, ksToken.Token); // KS14
+
+        // KS14 start: a cancelled request still ends, as no path. It may have been sent elsewhere while the path was worked out,
+        //      and this one is not to there; it may even be waiting for another by now
+        if (steering.PathfindToken != ksToken)
+            return;
+        // KS14 end
 
         steering.PathfindToken = null;
+
+        // KS14 start: or be deleted
+        if (TerminatingOrDeleted(uid))
+            return;
+        // KS14 end
 
         if (result.Result == PathResult.NoPath)
         {
@@ -550,17 +572,21 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var ourPos = _transform.GetMapCoordinates(uid, xform: xform);
 
         // KS14 start: going round doors it could force, a way round that needs another door forced, or is far longer,
-        //      is no way round: it forces the door instead, asking again for a path through it
-        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos))
+        //      is no way round: it forces the door instead, asking again for a path through it. With no door to go back to,
+        //      one longer than this move is worth is no way at all, and it is up to its plan to pick somewhere else
+        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos) ||
+            !KsTryTakeWithinLimit(steering, ourPos, result.Path, targetPos))
         {
             steering.CurrentPath.Clear();
-            _npcDoorSystem.GiveUpDetours(uid);
+            if (!_npcDoorSystem.GiveUpDetours(uid))
+                steering.Status = SteeringStatus.NoPath;
             return;
         }
         // KS14 end
 
         PrunePath(uid, ourPos, _ksPlanetWrap.Delta(ourPos, targetPos) /* KS14: targetPos.Position - ourPos.Position */, result.Path);
         steering.CurrentPath = new Queue<PathPoly>(result.Path);
+        steering.KsPlannedGoal = null; // KS14
         steering.KsNode = EntityCoordinates.Invalid; // KS14: a new path, so no progress towards a node yet - see IsCirclingNode
         NoteDangerOnPath(uid, steering, result.KsIgnoredDangers ? null : dangerVersion); // KS14
     }

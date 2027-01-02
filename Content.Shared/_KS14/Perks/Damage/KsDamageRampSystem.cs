@@ -1,6 +1,7 @@
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Weapons.Hitscan;
 using Content.Shared._KS14.Weapons.Ranged;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Hands;
 using Content.Shared.Popups;
 using Content.Shared.Projectiles;
@@ -18,6 +19,7 @@ public sealed partial class KsDamageRampSystem : EntitySystem
 {
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private KsPerkGunSystem _perkGunSystem = default!;
+    [Dependency] private KsShotDamageSystem _shotDamageSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<KsDamageRampAbilityComponent> _rampQuery = default!;
     [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
@@ -62,15 +64,22 @@ public sealed partial class KsDamageRampSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnProjectileShotBegins(Entity<KsDamageRampShotComponent> entity, ref KsProjectileShotBeginsEvent args)
+    {
+        // Whoever fires it now may have no such perk.
+        RemComp(entity.Owner, entity.Comp);
+    }
+
+    [SubscribeLocalEvent]
     private void OnFired(Entity<KsDamageRampAbilityComponent> entity, ref KsShooterFiredGunEvent args)
     {
         var multiplier = GetMultiplier(entity.Comp);
         foreach (var projectileUid in args.ProjectileUids)
         {
-            if (!_projectileQuery.TryComp(projectileUid, out var projectileComponent))
+            if (!_projectileQuery.HasComp(projectileUid))
                 continue;
 
-            projectileComponent.Damage *= multiplier;
+            _shotDamageSystem.Multiply(projectileUid, multiplier);
             var shotComponent = EnsureComp<KsDamageRampShotComponent>(projectileUid);
             shotComponent.Shooter = entity.Owner;
             shotComponent.Generation = entity.Comp.Generation;

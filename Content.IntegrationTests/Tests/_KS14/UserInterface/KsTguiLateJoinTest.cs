@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Windows.LateJoin;
+using Content.Client.GameTicking.Managers;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
@@ -12,7 +14,9 @@ using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Log;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
@@ -29,31 +33,6 @@ public sealed class KsTguiLateJoinTest : GameTest
     private static readonly ProtoId<JobPrototype> CaptainJob = "Captain";
     private static readonly ProtoId<JobPrototype> JanitorJob = "Janitor";
     private static readonly ProtoId<JobPrototype> ClownJob = "Clown";
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task FactoryFollowsTheTheme(bool tgui)
-    {
-        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
-        await Pair.RunTicksSync(2);
-
-        await Client.WaitPost(() =>
-        {
-            // The stock window warns that no stations exist, and a warning fails a test.
-            Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel").Level = LogLevel.Error;
-
-            var window = KsLateJoinWindowFactory.Create();
-            try
-            {
-                // Both themes get the ported window.
-                Assert.That(window, Is.TypeOf<KsTguiLateJoinWindow>());
-            }
-            finally
-            {
-                window.Dispose();
-            }
-        });
-    }
 
     [Test]
     public async Task EveryJobRowAndRandomSelect()
@@ -116,8 +95,8 @@ public sealed class KsTguiLateJoinTest : GameTest
     }
 
     /// <summary>
-    ///     tgui fills the cards and rows with the department's colour; Baron keeps its dark panels and uses the colour only
-    ///         as an accent.
+    ///     Both themes get the ported window. tgui fills the cards and rows with the department's colour; Baron keeps its dark
+    ///         panels and uses the colour only as an accent.
     /// </summary>
     [TestCase(true)]
     [TestCase(false)]
@@ -127,11 +106,18 @@ public sealed class KsTguiLateJoinTest : GameTest
         await Pair.RunTicksSync(2);
 
         var station = new NetEntity(901);
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            var window = new KsTguiLateJoinWindow((_, _) => { });
+            // The stock window warns that no stations exist, which would fail the test before it says which window it got.
+            var sawmill = Client.ResolveDependency<ILogManager>().GetSawmill("latejoin.panel");
+            var sawmillLevel = sawmill.Level;
+            sawmill.Level = LogLevel.Error;
+
+            var created = KsLateJoinWindowFactory.Create();
             try
             {
+                Assert.That(created, Is.TypeOf<KsTguiLateJoinWindow>(), "The lobby should get the ported window under both themes.");
+                var window = (KsTguiLateJoinWindow)created;
                 window.Populate(
                     new Dictionary<NetEntity, string> { [station] = "First" },
                     new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>
@@ -142,7 +128,7 @@ public sealed class KsTguiLateJoinTest : GameTest
                 var entry = window.JobEntries.Single();
                 var department = Client.ResolveDependency<IPrototypeManager>().EnumeratePrototypes<DepartmentPrototype>()
                     .First(department => department.Roles.Contains(JanitorJob));
-                var (departmentColor, _) = KsTguiLateJoinWindow.DepartmentLook(department);
+                var (departmentColor, _) = KsTguiLateJoinCard.DepartmentLook(department);
 
                 var rowBox = (StyleBoxFlat) entry.StyleBoxOverride;
                 Control parent = entry;
@@ -164,9 +150,9 @@ public sealed class KsTguiLateJoinTest : GameTest
                 }
                 else
                 {
-                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinWindow.BaronCardBackground),
+                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinCard.BaronCardBackground),
                         "Baron's card is its dark panel");
-                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinWindow.Darken(departmentColor, 10f)),
+                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinCard.Darken(departmentColor, 10f)),
                         "Baron's row is not filled with the department's colour");
                     Assert.That(rowBox.BorderColor, Is.EqualTo(departmentColor), "Baron's row has a bar in the department's colour");
                     Assert.That(rowBox.BorderThickness.Left, Is.GreaterThan(0f));
@@ -174,9 +160,53 @@ public sealed class KsTguiLateJoinTest : GameTest
             }
             finally
             {
-                window.Dispose();
+                created.Dispose();
+                sawmill.Level = sawmillLevel;
             }
         });
+    }
+
+    /// <summary>
+    ///     A card's heading counts its open slots, and follows them.
+    /// </summary>
+    [Test]
+    public async Task ACardCountsItsOpenSlots()
+    {
+        var station = new NetEntity(901);
+        await Client.WaitAssertion(() =>
+        {
+            var window = new KsTguiLateJoinWindow((_, _) => { });
+            window.Populate(
+                new Dictionary<NetEntity, string> { [station] = "First" },
+                new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>
+                {
+                    [station] = new() { [JanitorJob] = 2, [ClownJob] = 3 },
+                });
+
+            var janitor = window.JobEntries.Single(entry => entry.JobId == JanitorJob);
+            var heading = Heading(janitor);
+            Assert.That(heading, Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots", ("count", 5))));
+
+            janitor.SetAmount(1);
+            Assert.That(Heading(janitor), Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots", ("count", 4))));
+
+            janitor.SetAmount(null);
+            Assert.That(Heading(janitor), Is.EqualTo(Loc.GetString("ks-tgui-late-join-slots-unlimited")));
+            window.Dispose();
+        });
+    }
+
+    /// <summary>
+    ///     The slots in the heading of the card this job is on: the second label of the card's title.
+    /// </summary>
+    private static string Heading(Control entry)
+    {
+        var card = entry;
+        while (card is not PanelContainer { ToolTip: not null })
+            card = card.Parent!;
+
+        var title = (PanelContainer)card.GetChild(0).GetChild(0);
+        return ((Label)title.GetChild(0).GetChild(1)).Text;
     }
 
     private static void Press(BaseButton button)
@@ -185,5 +215,83 @@ public sealed class KsTguiLateJoinTest : GameTest
         var field = typeof(BaseButton).GetField(nameof(BaseButton.OnPressed), BindingFlags.Instance | BindingFlags.NonPublic);
         var handler = (Action<BaseButton.ButtonEventArgs>)field.GetValue(button);
         handler?.Invoke(new BaseButton.ButtonEventArgs(button, null!));
+    }
+
+    /// <summary>
+    ///     The lobby makes a window per press of Join and closing one does not dispose it, so nothing may hold a closed one.
+    /// </summary>
+    [Test]
+    public async Task AClosedWindowIsCollected()
+    {
+        WeakReference reference = null;
+        await Client.WaitPost(() => reference = OpenAndClose());
+
+        for (var attempt = 0; attempt < 10 && reference.IsAlive; attempt++)
+        {
+            await Pair.RunTicksSync(1);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        Assert.That(reference.IsAlive, Is.False, "A closed late join window was still referenced.");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenAndClose()
+    {
+        var window = new KsTguiLateJoinWindow((_, _) => { });
+        window.OpenCentered();
+        window.Close();
+        return new WeakReference(window);
+    }
+
+    [Test]
+    public async Task OnlyAnOpenWindowFollowsTheSlots()
+    {
+        var station = new NetEntity(901);
+        await Client.WaitPost(() =>
+        {
+            var window = new KsTguiLateJoinWindow((_, _) => { });
+            window.OpenCentered();
+            window.Populate(
+                new Dictionary<NetEntity, string> { [station] = "First" },
+                new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>> { [station] = new() { [JanitorJob] = 2 } });
+            var entry = window.JobEntries.Single();
+
+            RaiseSlots(station, 1);
+            Assert.That(entry.Amount, Is.EqualTo(1), "An open window should follow the slots.");
+
+            window.Close();
+            RaiseSlots(station, 0);
+            Assert.That(entry.Amount, Is.EqualTo(1), "A closed window should not still be working.");
+        });
+    }
+
+    private void RaiseSlots(NetEntity station, int amount)
+    {
+        var field = typeof(ClientGameTicker).GetField(nameof(ClientGameTicker.LobbyJobsAvailableUpdated), BindingFlags.Instance | BindingFlags.NonPublic);
+        var handler = (Action<IReadOnlyDictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>>)field.GetValue(Client.System<ClientGameTicker>());
+        handler?.Invoke(new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>> { [station] = new() { [JanitorJob] = amount } });
+    }
+
+    private static PoolSettings LobbySettings => new() { Connected = true, InLobby = true, Dirty = true };
+
+    [Test]
+    [PairConfig(nameof(LobbySettings))]
+    public async Task ADisconnectClosesTheWindow()
+    {
+        KsTguiLateJoinWindow window = null;
+        await Client.WaitPost(() =>
+        {
+            window = new KsTguiLateJoinWindow((_, _) => { });
+            window.OpenCentered();
+        });
+        await Pair.RunTicksSync(2);
+        await Client.WaitAssertion(() => Assert.That(window.IsOpen, Is.True));
+
+        await Client.WaitPost(() => Client.ResolveDependency<IClientNetManager>().ClientDisconnect("Testing the late join window."));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(window.IsOpen, Is.False, "The window outlived the connection it was for."));
     }
 }

@@ -12,16 +12,11 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 {
     [Dependency] private RayCastSystem _rayCastSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-
-    /// <summary>
-    ///     Cache of every grid, and a dictionary of anchored generators on that grid
-    ///         as well as their tile coordinates. Server-side only: anchoring is not tracked on the client.
-    /// </summary>
-    private readonly Dictionary<EntityUid, Dictionary<Vector2i, HashSet<EntityUid>>> _tileCache = [];
+    [Dependency] private EntityQuery<KsFieldGeneratorGridComponent> _generatorGridQuery = default!;
 
     private void InitialiseLinking()
     {
-        // Conditional, so not attribute subscriptions: the tile cache is the server's
+        // Conditional, so not attribute subscriptions: the grids' caches are the server's
         if (_netManager.IsServer)
         {
             SubscribeLocalEvent<KsFieldGeneratorComponent, AnchorStateChangedEvent>(OnAnchorStateChanged);
@@ -74,7 +69,7 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 
         var fallbackParentUid = transformComponent.GridUid ?? transformComponent.ParentUid;
         if (!TryComp<MapGridComponent>(fallbackParentUid, out var mapGridComponent) ||
-            !_tileCache.TryGetValue(fallbackParentUid, out var gridEntTileCache))
+            !_generatorGridQuery.TryComp(fallbackParentUid, out var generatorGridComponent))
             return;
 
         var originTileCoordinates = (Vector2)_mapSystem.CoordinatesToTile(fallbackParentUid, mapGridComponent, transformComponent.Coordinates);
@@ -105,7 +100,7 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
             var tileCoordinates = (Vector2i)(originTileCoordinates + iteratedDistance * direction);
 
             tiles.Add(tileCoordinates);
-            if (!gridEntTileCache.TryGetValue(tileCoordinates, out var generatorsOnTile) ||
+            if (!generatorGridComponent.Generators.TryGetValue(tileCoordinates, out var generatorsOnTile) ||
                 generatorsOnTile.Count == 0)
                 continue;
 
@@ -179,8 +174,8 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 
     private void UpdateAnchoredPosition(Entity<KsFieldGeneratorComponent> entity, TransformComponent transformComponent, Entity<MapGridComponent> gridEntity)
     {
-        var gridEntTileCache = _tileCache.GetOrNew(gridEntity);
-        var generatorsOnTile = gridEntTileCache.GetOrNew(_mapSystem.CoordinatesToTile(gridEntity, gridEntity, transformComponent.Coordinates));
+        var generators = EnsureComp<KsFieldGeneratorGridComponent>(gridEntity).Generators;
+        var generatorsOnTile = generators.GetOrNew(_mapSystem.CoordinatesToTile(gridEntity, gridEntity, transformComponent.Coordinates));
 
         generatorsOnTile.Add(entity);
     }
@@ -192,18 +187,14 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 
     private void RemoveFromTileCache(EntityUid generatorUid, EntityUid gridUid, Vector2i tileCoordinates)
     {
-        if (!_tileCache.TryGetValue(gridUid, out var gridEntTileCache) ||
-            !gridEntTileCache.TryGetValue(tileCoordinates, out var localTileCache))
+        if (!_generatorGridQuery.TryComp(gridUid, out var generatorGridComponent) ||
+            !generatorGridComponent.Generators.TryGetValue(tileCoordinates, out var generatorsOnTile))
             return;
 
-        localTileCache.Remove(generatorUid);
+        generatorsOnTile.Remove(generatorUid);
 
-        // Clear unused caches
-        if (localTileCache.Count == 0)
-            gridEntTileCache.Remove(tileCoordinates);
-
-        if (gridEntTileCache.Count == 0)
-            _tileCache.Remove(gridUid);
+        if (generatorsOnTile.Count == 0)
+            generatorGridComponent.Generators.Remove(tileCoordinates);
     }
 
     private bool TryUpdateAnchoredPosition(Entity<KsFieldGeneratorComponent> entity, TransformComponent transformComponent)

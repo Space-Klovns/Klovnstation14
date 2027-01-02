@@ -1,0 +1,11 @@
+# Vapor haze with patches in it (KsVaporHazeOverlay). Drawn with its noise texture, at the haze's place on its grid.
+- type: shader
+  id: KsVaporHaze
+  kind: source
+  path: "/Textures/_KS14/Shaders/vapor_haze.swsl"
+  params:
+    wideTiles: 23.0
+    narrowTiles: 14.0
+    thinnest: 0.3
+    thickest: 0.9
+    shading: 0.7

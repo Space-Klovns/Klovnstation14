@@ -40,11 +40,26 @@ in YAML changes.
   penetration are all the game's own. Falloff follows `KsProjectileFalloffSystem`'s rule: only if the cvar is on and the gun or
   `klovn.projectile.damage_falloff_everywhere` opts the round in.
 - **Spread** follows `SharedGunSystem.GetRecoilAngle`: the cone starts at the gun's minimum, grows by its increase per shot,
-  shrinks by its decay over the gap, within its maximum; a wield bonus is applied. A shot's error is anywhere in the cone, so
+  shrinks by its decay over the gap, within its maximum. Held in both hands the gun's wield bonus is applied; with `wielded=false` it is the one-handed
+  spread below. A shot's error is anywhere in the cone, so
   the share that lands is how much of the cone overlaps the target. A shell's pellets are spaced evenly across their own cone, as
   the game does.
 - **Time to kill** sums the expected damage per shot until it reaches the target's health (critical, 100 by default), the first
   shot at time zero, one every 1 / rate seconds, and a magazine change when the magazine runs dry.
+
+### One-handed spread
+
+A gun with a `GunWieldBonus` can be fired in one hand, less well. Its own `Gun` angles are only the widest it may get; the
+one-handed cone is worked out from the *wielded* one (`KsGunSpread.OneHanded`, which the game and this tool both call), so a gun that
+is steady in two hands is steadier in one as well:
+
+- the first shot is the wielded minimum plus `oneHandedExtraMin` (6 degrees), or plus `oneHandedSlowExtraMin` (12) for a gun with
+  `oneHandedSlowInterval` (0.8 s) or more between shots, which settles too much in between to build up;
+- held fire widens to the wielded maximum times `oneHandedMaxScale` (3) plus `oneHandedExtraMax` (30 degrees), and gets there
+  `oneHandedShotsToMax` (3) shots after the first, at the gun's own rate;
+- it takes `oneHandedRecovery` (3.5 s) to settle again.
+
+All of these are fields of `GunWieldBonus`, which a gun can set in YAML. A gun whose wield bonus is all zero is left as it is.
 
 It is a model of an average shooter: nobody dodges, flinches, takes cover or misses by skill. It compares guns with each
 other; it does not predict a fight.

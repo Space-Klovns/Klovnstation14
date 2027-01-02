@@ -92,14 +92,7 @@ public sealed partial class StainSystem : EntitySystem
         if (entity.Comp.Stains.Count >= MaxStains)
             entity.Comp.Stains.RemoveAt(0); // remove oldest
 
-        entity.Comp.Stains.Add(new StainData
-        {
-            Texture = texture ?? DefaultStainTexture,
-            Offset = offset,
-            Rotation = rotationScale,
-            Direction = (direction ?? GetOffsetDirection(offset)).RoundToCardinalAngle(),
-            Color = color,
-        });
+        entity.Comp.Stains.Add(BuildStain(offset, color, rotationScale, texture, direction));
 
         // only set to true if we made a reactivecomponent on the entity, otherwise don't
         entity.Comp.OwnsBoundReactiveComponent |= !EnsureComp<ReactiveComponent>(entity, out var reactiveComponent);
@@ -140,18 +133,57 @@ public sealed partial class StainSystem : EntitySystem
         EntityManager.TransformQuery.Resolve(entity, ref entity.Comp1);
         EnsureStainedComponent(entity.Owner, ref entity.Comp2);
 
+        var offset = GetStainOffset(entity.Comp1!, sourceCoordinates, coefficient);
+        AddOffsetStain((entity, entity.Comp2), offset, color, rotationScale, texture, direction);
+    }
+
+    /// <summary>
+    ///     Shows on this client the stain <see cref="ApplyStain"/> would apply, without applying it: for a prediction that
+    ///         is never run again (the hit of a client's kept copy of its own shot), whose write to the networked
+    ///         <see cref="StainedComponent"/> the next state would undo. Does nothing on the server.
+    /// </summary>
+    /// <param name="rotationScale">Rolled for this hit and entity, as the server's is told by it.</param>
+    public void PredictKeptStain(EntityUid uid, in EntityCoordinates sourceCoordinates, in Color color, float rotationScale, float coefficient, SpriteSpecifier texture)
+    {
+        if (!_stainableQuery.HasComponent(uid))
+            return;
+
+        var offset = GetStainOffset(Transform(uid), sourceCoordinates, coefficient);
+        var ev = new KsKeptStainPredictedEvent(BuildStain(offset, color, rotationScale, texture, direction: null));
+        RaiseLocalEvent(uid, ref ev);
+    }
+
+    private static StainData BuildStain(in Vector2 offset, in Color color, float rotationScale, SpriteSpecifier? texture, Angle? direction)
+    {
+        return new StainData
+        {
+            Texture = texture ?? DefaultStainTexture,
+            Offset = offset,
+            Rotation = rotationScale,
+            Direction = (direction ?? GetOffsetDirection(offset)).RoundToCardinalAngle(),
+            Color = color,
+        };
+    }
+
+    /// <summary>
+    ///     Where on an entity a stain coming from <paramref name="sourceCoordinates"/> goes: on the side facing them,
+    ///         <paramref name="coefficient"/> from the centre.
+    /// </summary>
+    private Vector2 GetStainOffset(TransformComponent transformComponent, in EntityCoordinates sourceCoordinates, float coefficient)
+    {
         Vector2 sourceRelativeToEntityPosition;
 
         // just do relative if we can save a bit of calculation with it
-        if (entity.Comp1!.ParentUid == sourceCoordinates.EntityId)
-            sourceRelativeToEntityPosition = entity.Comp1.LocalPosition - sourceCoordinates.Position;
+        if (transformComponent.ParentUid == sourceCoordinates.EntityId)
+            sourceRelativeToEntityPosition = transformComponent.LocalPosition - sourceCoordinates.Position;
         else
         {
             var sourceWorldPosition = Vector2.Transform(sourceCoordinates.Position, _transformSystem.GetWorldMatrix(sourceCoordinates.EntityId));
-            sourceRelativeToEntityPosition = entity.Comp1.LocalPosition - Vector2.Transform(sourceWorldPosition, _transformSystem.GetInvWorldMatrix(entity.Comp1!.ParentUid));
+            sourceRelativeToEntityPosition = transformComponent.LocalPosition - Vector2.Transform(sourceWorldPosition, _transformSystem.GetInvWorldMatrix(transformComponent.ParentUid));
         }
 
-        AddOffsetStain((entity, entity.Comp2), sourceRelativeToEntityPosition.Normalized() * -coefficient, color, rotationScale, texture, direction);
+        // A source right at the entity's centre has no side to stain, and normalizing it would give NaN.
+        return sourceRelativeToEntityPosition.IsLengthZero() ? Vector2.Zero : sourceRelativeToEntityPosition.Normalized() * -coefficient;
     }
 
     /// <summary>

@@ -23,6 +23,16 @@ for markers, and picks the best one - subject to a reservation table so concurre
 converge on the same spot. Markers are left fully functional and are always tried first, so mapper
 intent still wins wherever markers exist, and no map files need to change.
 
+## What blocks a tile
+
+The navmesh counts an entity only on the tile its centre is on, unless it covers more: a loose vehicle, or anything whose
+hard fixtures reach over `FootprintReachThreshold` past the edge of a tile centred on it (a wreck). Those count on every
+tile they cover (`PathfindingSystem.Klovn.Footprint.cs`); mobs, movers and `KsNavmeshOwnTileOnlyComponent` opt out. A
+tile left with too little room for a mob is blocked whole (`BlockNarrowGaps`).
+
+Steering's straight walk asks the same rule (`KsBlocksOtherTiles`), so it never heads straight through a parked vehicle
+that the path goes round. A body moved more than a tile at once on one grid dirties where it was as well as where it is.
+
 ## Algorithm
 
 **Navmesh-based tactical position query**, reusing `PathfindingSystem`'s poly graph instead of
@@ -57,8 +67,8 @@ Requests go through `PathfindingSystem`'s existing time-sliced queue (`_pathRequ
 | `Content.Server/_KS14/NPC/HTN/PrimitiveTasks/Operators/TacticalPositionOperator.cs` | The single YAML-tunable `HTNOperator`: tries the marker query first, falls back to the dynamic algorithm. |
 | `Content.Server/NPC/Pathfinding/PathfindingSystem.cs` | Marked upstream edit: dispatches `TacticalPathRequest` in `Update()`'s switch. |
 | `Content.Server/NPC/Systems/NPCUtilitySystem.cs` | Marked upstream edit: `GetScore`/`GetAdjustedScore` changed `private -> internal` so the operator reuses the exact same curve-evaluation math instead of duplicating it. |
-| `Resources/Prototypes/_KsModule/NPCs/Operative/operative_hostile.yml`, `operative_retreat.yml`, `operative_advance.yml` | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
-| `Resources/Prototypes/_KsModule/Entities/Mobs/Operative/base.yml` | Per-mob blackboard tuning (`CampingTime`, `AdvanceTime`, `RetreatClaimDuration`, etc.) that sizes claim durations. |
+| `Resources/Prototypes/_KsModule/NPCs/Operative/gun.yml`, `Resources/Prototypes/_KsModule/NPCs/Operative/retreat.yml`, `Resources/Prototypes/_KsModule/NPCs/Operative/squad_plan.yml` and others beside them | Camping/retreat/advance HTN tasks, each configuring `TacticalPositionOperator` with behavior-specific reference keys and curves. Existing marker `utilityQuery` prototypes are untouched and still used for the marker phase. |
+| `Resources/Prototypes/_KsModule/Entities/Mobs/Operative/base.yml` | Per-mob blackboard tuning (such as `RetreatClaimDuration`) that sizes claim durations. |
 
 ## How `TacticalPositionOperator` works
 
@@ -86,11 +96,16 @@ camping, retreat, and advance - not three separate C# classes. Its `Plan()` runs
 
    The winning candidate's coordinates are written to `KeyCoordinates` (feeding directly into
    `MoveToOperator.TargetKey`, following the existing task-local key convention, e.g.
-   `CampingTargetCoordinates`/`RetreatTargetCoordinates`), and a claim is registered for it.
+   `CampingTargetCoordinates`/`RetreatTargetCoordinates`).
 
-`TacticalPositionOperator` also implements `IHtnConditionalShutdown` and overrides
-`TaskShutdown`, both releasing the NPC's claim early when its task ends - a fast path on top of
-the claim table's own TTL sweep.
+The claim is made when the task runs (`Update`), not while planning: most plans never run. Squadmates
+plan side by side, so the first to run has the spot; another that picked the very same one (or, with
+`ExclusiveClaims`, one within its clearance radius) plans again at once, knowing of the claim. Its lost
+plan is dropped before any of it runs (`IKsContestedOperator`), or, if the spot goes while the tasks
+before this one are running, fails at this one. Only an NPC that has the spot turns another away, so two
+can't keep turning each other away.
+It lasts until the plan ends, so for the walk and the stay. If the walk outlives the plan
+(`shutdownState: Never`), the claim lasts as long as the NPC is still being steered to that spot.
 
 ## The claim/reservation table
 
@@ -99,18 +114,22 @@ problem the old marker system didn't have (a finite, mapper-spread pool of marke
 spread NPCs out; a "pick the best point" algorithm without this table would repeatedly return the
 same optimal tile to every NPC asking).
 
-- One claim per owning NPC (`Dictionary<EntityUid, TacticalClaim>`), so claiming/releasing is O(1).
+- One claim per owning NPC (`NpcTacticalPositionClaimComponent`), so claiming/releasing is O(1). It notes what made
+  it, so a plan ending never ends a claim the squad's cover plan made since, and a new cover plan never takes the claim
+  of a member whose own plan still holds one: it is assigned its cover all the same, and claims it once it sets off there.
+- An NPC's own claim never counts against a spot, or each new search would drive it off the one it has. Nor
+  does a hostile's: an NPC does not know what the other side has picked.
 - `GetClaimPenalty` linearly scans live claims on the same map, discouraging (not hard-excluding)
   candidates within a claim's clearance radius - bounded by how many NPCs are concurrently
   camping/retreating/advancing, not total NPC count.
-- TTL is derived per-call from the calling operator's own duration blackboard key (`CampingTime`,
-  `AdvanceTime`, or the retreat-specific `RetreatClaimDuration`) plus a small safety buffer, so the
+- TTL is derived per-call from the calling operator's own duration blackboard key (`claimDurationKey`,
+  such as `RetreatClaimDuration`) plus a small safety buffer, so the
   claim system itself stays behavior-agnostic.
-- Expired claims are swept in `Update()`; `TacticalPositionOperator`'s shutdown hooks release
-  claims immediately when a task ends normally, so the TTL sweep is only the safety net for
-  ungraceful termination (NPC deleted mid-task, plan aborted before shutdown hooks run).
+- Nothing sweeps expired claims: they are skipped when read. A plan's claim holds past its TTL for as long
+  as the plan or its walk lasts: the TTL is only the safety net for a plan that never gets to end, as when the NPC's
+  HTN is removed. Falling asleep, as the dead do, ends the plan, and the claim with it.
 - Not thread-safe by design: every read/write happens from main-thread HTN callbacks
-  (`Plan`/`ConditionalShutdown`/`TaskShutdown`) or the system's own `Update` - never from
+  (`Plan`/`Update`/`ConditionalShutdown`) - never from
   `PathfindingSystem`'s parallel path-processing.
 
 ## Adding a new behavior that uses this system

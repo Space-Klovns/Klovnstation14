@@ -47,7 +47,8 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     public TimeSpan WindUpEnd;
 
     /// <summary>
-    ///     While running, when the purge comes: the rule's end time, which it mirrors.
+    ///     While running, when the purge comes: the rule's end time, which it mirrors. Not shifted by a pause of this console's map, as the
+    ///         rule isn't paused with it.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public TimeSpan PurgeEnd;

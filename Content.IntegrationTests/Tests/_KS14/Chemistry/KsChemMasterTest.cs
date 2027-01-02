@@ -129,12 +129,11 @@ public sealed class KsChemMasterTest : GameTest
             Assert.That(_source.GetTotalPrototypeQuantity(WaterReagent), Is.EqualTo((FixedPoint2) 20));
             Assert.That(_source.GetTotalPrototypeQuantity(SugarReagent), Is.EqualTo((FixedPoint2) 20));
             Assert.That(Label(_canisterUid), Is.EqualTo(label));
-            Assert.That(NewInsertionSounds().Count(), Is.EqualTo(3), "Successful pills retain their storage sounds.");
-            foreach (var sound in NewInsertionSounds())
-            {
-                Assert.That(sound.Params.Volume, Is.EqualTo(-2f));
-                Assert.That(sound.Params.MaxDistance, Is.EqualTo(7f));
-            }
+            var sounds = NewInsertionSounds().ToList();
+            Assert.That(sounds, Has.Count.EqualTo(1), "A batch goes in with one storage sound.");
+            Assert.That(sounds[0].Params.Volume, Is.EqualTo(-2f));
+            Assert.That(sounds[0].Params.MaxDistance, Is.EqualTo(7f));
+            Assert.That(sounds[0].ExcludedEntity, Is.Null, "Nothing predicts the sound, so whoever makes the pills must be sent it too.");
             foreach (var pill in _storageComponent.Container.ContainedEntities)
             {
                 Assert.That(_entities.GetComponent<PillComponent>(pill).PillType, Is.EqualTo(4));
@@ -219,22 +218,15 @@ public sealed class KsChemMasterTest : GameTest
     }
 
     [Test]
-    public async Task RejectsLongLabel()
+    public async Task RejectsBadLabel()
     {
         await WithMachine(false, () =>
         {
             Create(10, 1, new string('x', (int) SharedChemMaster.LabelMaxLength + 1));
-            AssertUnchanged();
-        });
-    }
+            AssertUnchanged(request: "a label that is too long");
 
-    [Test]
-    public async Task RejectsNullLabel()
-    {
-        await WithMachine(false, () =>
-        {
             Create(10, 1, null!);
-            AssertUnchanged();
+            AssertUnchanged(request: "no label");
         });
     }
 
@@ -502,11 +494,11 @@ public sealed class KsChemMasterTest : GameTest
             .Where(audio => !_audioBefore.Contains(audio.Owner) && audio.FileName == path);
     }
 
-    private void AssertUnchanged(bool requireNoSpawns = true, int expectedVolume = 100)
+    private void AssertUnchanged(bool requireNoSpawns = true, int expectedVolume = 100, string request = "a bad request")
     {
-        Assert.That(_storageComponent.Container.ContainedEntities, Is.Empty);
-        Assert.That(_source.Volume, Is.EqualTo((FixedPoint2) expectedVolume));
-        Assert.That(Label(_canisterUid), Is.EqualTo("original"));
+        Assert.That(_storageComponent.Container.ContainedEntities, Is.Empty, $"Something was made for {request}.");
+        Assert.That(_source.Volume, Is.EqualTo((FixedPoint2) expectedVolume), $"The source was drained for {request}.");
+        Assert.That(Label(_canisterUid), Is.EqualTo("original"), $"The canister was relabelled for {request}.");
         Assert.That(NewInsertionSounds(), Is.Empty, "Rejected batches must not play successful insertion sounds.");
         Assert.That(_created.Where(_entities.EntityExists), Is.Empty, "No loose pills may survive rejection.");
         if (requireNoSpawns)

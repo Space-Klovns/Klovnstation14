@@ -20,6 +20,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -199,22 +200,6 @@ public sealed class KsLatheMaterialTest : InteractionTest
     }
 
     /// <summary>
-    ///     Measured in a real client with latency, where a frame runs between the insert and the next state; the headless client
-    ///         here can't reproduce that ordering, so the decision is checked on its own.
-    /// </summary>
-    [Test]
-    public void TheHoldWaitsForTheServerToReachTheInsert()
-    {
-        var inserted = new Robust.Shared.Timing.GameTick(100);
-        var before = new Robust.Shared.Timing.GameTick(99);
-
-        Assert.That(Content.Client.Materials.MaterialStorageSystem.KsCanRelease(before, inserted, stored: 500, held: 500), Is.False,
-            "The client's own prediction already shows the insert, so it can't be what releases the hold.");
-        Assert.That(Content.Client.Materials.MaterialStorageSystem.KsCanRelease(inserted, inserted, stored: 500, held: 500), Is.True);
-        Assert.That(Content.Client.Materials.MaterialStorageSystem.KsCanRelease(inserted, inserted, stored: 0, held: 500), Is.False);
-    }
-
-    /// <summary>
     ///     An eject has to show through a hold left by an insert a moment before, or the amount looks stuck until it's released.
     /// </summary>
     [Test]
@@ -346,18 +331,6 @@ public sealed class KsLatheMaterialTest : InteractionTest
             Assert.That(SEntMan.GetComponent<MaterialStorageComponent>(lathe).Storage[SteelMaterial], Is.EqualTo(Stored));
             Assert.That(HandSys.EnumerateHeld((SPlayer, Hands)), Is.Empty);
         });
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     /// <summary>

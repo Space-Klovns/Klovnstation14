@@ -31,6 +31,12 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
 {
     public bool TimeSlice = true;
 
+    /// <summary>
+    ///     KS14: whether a part of the grid nothing joins to the rest becomes a grid of its own once the dungeon is done.
+    ///         If not, the grid's <see cref="MapGridComponent.CanSplit"/> is left off.
+    /// </summary>
+    public bool SplitWhenDone = true;
+
     private readonly IEntityManager _entManager;
     private readonly IPrototypeManager _prototype;
     private readonly ITileDefinitionManager _tileDefManager;
@@ -181,7 +187,7 @@ public sealed partial class DungeonJob : Job<List<Dungeon>>
         }
 
         // Defer splitting so they don't get spammed and so we don't have to worry about tracking the grid along the way.
-        _grid.CanSplit = true;
+        _grid.CanSplit = SplitWhenDone; // KS14: true -> SplitWhenDone
         _entManager.System<GridFixtureSystem>().CheckSplits(_gridUid);
         var npcSystem = _entManager.System<NPCSystem>();
         var npcs = new HashSet<Entity<HTNComponent>>();

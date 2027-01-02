@@ -3799,3 +3799,873 @@ Entries:
       message: Extraction NT troopers and the Redacted fire in bursts at range.
   id: 316
   time: '2026-12-23T19:15:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Firing a rifle in one hand starts out steadier, but spreads quickly if
+        you hold the trigger.
+    - type: Add
+      message: >-
+        Added a setting to switch away from an empty underbarrel weapon when you
+        let go of the trigger.
+    - type: Fix
+      message: >-
+        The ammo counter shows the underbarrel weapon's ammo while it is
+        selected.
+  id: 317
+  time: '2026-12-25T00:39:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Text-to-speech no longer reads whispers and radio messages out to people
+        too far away to hear them.
+    - type: Fix
+      message: >-
+        Text-to-speech no longer talks over NPC lines that have their own
+        recording.
+    - type: Fix
+      message: >-
+        Admin music plays at the volume the admin set, can be heard by people
+        who join while it plays, and stops when you disconnect.
+  id: 318
+  time: '2026-12-25T00:42:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Mass drivers start in Auto mode, stop humming when they stop, need
+        power, and no longer throw backwards when crowded.
+    - type: Fix
+      message: The mass driver console shows the drivers' real settings.
+    - type: Fix
+      message: Portals on moving shuttles work for people drifting in space.
+    - type: Fix
+      message: >-
+        A revived mortar crewman no longer takes a mortar's side back from
+        whoever captured it.
+  id: 319
+  time: '2026-12-25T02:03:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed open windows sometimes closing, or staying open through a wall,
+        when many were open at once.
+  id: 320
+  time: '2026-12-25T09:35:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Lone operatives on planets no longer arrive inside walls or under
+        shuttles.
+    - type: Fix
+      message: >-
+        Open doors at the edge of a planet can be walked through from both
+        sides.
+    - type: Fix
+      message: >-
+        Creatures and plants on ice planets no longer appear right by plasma
+        rivers.
+  id: 321
+  time: '2026-12-25T09:35:42.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The field commander's uplink is sent again if it found nowhere to land.
+    - type: Fix
+      message: Field commander waves that find nowhere to arrive are refunded.
+    - type: Fix
+      message: Pausing the game no longer uses up the field commander respawn wait.
+    - type: Fix
+      message: Raid reinforcements still come when the raid is extended.
+    - type: Fix
+      message: >-
+        Elevators that are blown in half stop instead of destroying the other
+        half.
+    - type: Fix
+      message: Landing on another z-level is heard once, not twice.
+  id: 322
+  time: '2026-12-25T16:12:19.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Reconnecting no longer sometimes keeps the previous connection's game
+        world in memory.
+  id: 323
+  time: '2026-12-25T16:12:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Pneumatic hammers and other gas pistons now hurt and throw people
+        standing in their way, in the right direction even on a turned ship.
+    - type: Fix
+      message: >-
+        NPCs no longer walk into portals they don't mean to use, or get stuck
+        going back and forth through one.
+    - type: Fix
+      message: NPCs no longer dive into fire, explosions or holes.
+    - type: Fix
+      message: >-
+        NPCs no longer keep teammates off cover they aren't going to use, and no
+        longer stall when a teammate takes their spot first.
+  id: 324
+  time: '2026-12-25T17:33:00.0000000+00:00'
+- author: 305MISTERWORLDWIDE
+  changes:
+    - type: Add
+      message: >-
+        Added the Flood, a midround antagonist that spreads through neglected
+        bodies and builds a nest aboard the station.
+    - type: Add
+      message: Flood infectors can travel through the station's vents and pipes.
+  id: 325
+  time: '2026-12-25T18:38:11.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Ore receivers no longer lose small shares of ore, and start again by
+        themselves after a pause.
+    - type: Fix
+      message: Different emitters no longer share a label on linked sensor consoles.
+    - type: Fix
+      message: Sensor readouts and sensor names now follow your language.
+    - type: Fix
+      message: Very long ships flying alongside are now picked up by sensors.
+    - type: Fix
+      message: The fax LLM no longer gets stuck after one bad answer.
+  id: 326
+  time: '2026-12-25T19:07:28.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Special rooms on raid maps are no longer sometimes sealed off from the
+        rest of the map.
+  id: 327
+  time: '2026-12-25T23:39:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Whispers hidden from chat are no longer read aloud by text-to-speech.
+    - type: Fix
+      message: >-
+        Mass driver consoles no longer list the same driver twice, and idle mass
+        drivers draw their full idle power from the start.
+    - type: Fix
+      message: >-
+        A refused execution no longer stops you from executing anyone
+        afterwards.
+  id: 328
+  time: '2026-12-26T01:09:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Fixed a client crash when a shot of yours got stuck in something.
+    - type: Fix
+      message: Your own shots are no longer invisible to you after being reflected.
+    - type: Fix
+      message: Point-blank shots no longer fly on after hitting.
+    - type: Fix
+      message: >-
+        Chemical rounds fired together no longer add their chemicals to each
+        other's pellets.
+  id: 329
+  time: '2026-12-26T02:37:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Admins: Set Outfit now gives a job's full gear, including what belongs
+        in the bag.
+    - type: Fix
+      message: >-
+        Admins: Set Outfit no longer deletes what is inside a cursed bag, and no
+        longer renames the target.
+    - type: Tweak
+      message: >-
+        Admins: Set Outfit drops what the target is holding, and tells you what
+        it couldn't give them.
+  id: 330
+  time: '2026-12-26T04:15:14.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Voice through a vehicle's hull is kept in replays you record.
+    - type: Fix
+      message: The voice page says when signing in took too long instead of retrying.
+    - type: Tweak
+      message: >-
+        Admins: vcunmute works on players who have left, by name or user id, and
+        vcmutes lists names.
+  id: 331
+  time: '2026-12-26T05:16:18.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The server no longer sends players the invisible stand-ins it uses for
+        lag compensation.
+  id: 332
+  time: '2026-12-26T07:01:17.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The Chemicals and Drinks guidebook pages open faster.
+  id: 333
+  time: '2026-12-26T07:02:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives that dive while running no longer end up off to the side of
+        where they meant to go.
+  id: 334
+  time: '2026-12-26T08:52:30.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Gas mixers, pumps, vents and phase separators no longer overfill pipes
+        that have liquid in them.
+    - type: Fix
+      message: Condensers no longer destroy small amounts of gas.
+    - type: Fix
+      message: >-
+        FPV drones can be linked to their controller again after a map is
+        loaded.
+    - type: Fix
+      message: The RCD's placement arrow now turns with the grid you're building on.
+    - type: Tweak
+      message: A mass driver now says why it refuses a second link.
+  id: 335
+  time: '2026-12-26T09:47:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed the client refusing to load because of "Field is not visible"
+        errors.
+  id: 336
+  time: '2026-12-26T11:03:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Your respawn timer now starts whenever you lose your body, even if you
+        were disconnected, and no longer runs on into a new character.
+    - type: Fix
+      message: >-
+        Being polymorphed or mind swapped into another living body no longer
+        starts your respawn timer.
+    - type: Fix
+      message: >-
+        Respawning to the lobby and then observing no longer leaves you unable
+        to respawn.
+    - type: Fix
+      message: >-
+        Getting your body back from a destroyed polymorph form no longer deletes
+        it.
+  id: 337
+  time: '2026-12-26T16:13:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Technicians in raids switch the generator back on before the relays it
+        feeds, instead of closing relays with no power behind them.
+    - type: Fix
+      message: >-
+        A technician that is done with one dark sector goes on to the next, and
+        goes back to its post when there is nothing left to repair.
+  id: 338
+  time: '2026-12-26T21:08:32.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer switch rapidly between their gun and their prying tool at
+        a door; they finish the pry.
+    - type: Fix
+      message: >-
+        Planks across a door can be hit and pried directly, by players and by
+        NPCs that smash their way through.
+  id: 339
+  time: '2026-12-27T01:40:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer keep stopping and starting over on their way to shoot at
+        a turret.
+  id: 340
+  time: '2026-12-27T03:49:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer press against a shut door they meant to stand in, or keep
+        picking a spot behind a door that won't open for them.
+  id: 341
+  time: '2026-12-27T07:19:04.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives far from the room their squad is about to storm now come up
+        behind the others instead of being left where they were.
+  id: 342
+  time: '2026-12-27T08:32:45.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: Climbing a ladder is animated.
+    - type: Add
+      message: Ore vents smoke while a wave is attacking.
+    - type: Tweak
+      message: Blood from your own shots shows on walls at once.
+  id: 343
+  time: '2026-12-27T10:05:08.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives no longer call out the same enemy over and over when they
+        can't get to it, and take cover from one they can neither shoot nor
+        reach.
+  id: 344
+  time: '2026-12-27T12:52:52.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives fight an enemy they can hit rather than stare at one behind
+        glass.
+    - type: Tweak
+      message: Operatives give up on cover that turns out to be a long way round.
+    - type: Fix
+      message: Operatives no longer walk to a melee weapon in a locker they can't open.
+  id: 345
+  time: '2026-12-27T20:35:32.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Programs on packet executors have limits on time, memory and size. The
+        guidebook lists them.
+    - type: Tweak
+      message: >-
+        Packet executors can no longer use BigInt numbers, Proxy or code made
+        from text, and data_send only sends plain data.
+    - type: Fix
+      message: >-
+        An error in one packet script no longer stops the others, and the log
+        says what went wrong.
+  id: 346
+  time: '2026-12-28T00:47:12.0000000+00:00'
+- author: TheRealSlimRedwoods
+  changes:
+    - type: Tweak
+      message: changed the medHUD icons.
+  id: 347
+  time: '2026-12-28T02:32:18.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        On weapons with several guns, clicks go to the gun you selected, and it
+        gets its accuracy bonus from being wielded.
+    - type: Fix
+      message: Doors that turn round halfway no longer play both animations at once.
+    - type: Fix
+      message: An open guidebook now follows a change of language.
+  id: 348
+  time: '2026-12-28T04:13:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs in a gunfight no longer back or sidestep off the edge of the
+        station into space.
+  id: 349
+  time: '2026-12-28T04:30:25.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Emoji no longer make chat messages, papers, faxes and labels vanish, and
+        relayed Discord messages with emoji show up again.
+    - type: Fix
+      message: >-
+        Characters with an emoji in their description no longer get their player
+        kicked while connecting.
+  id: 350
+  time: '2026-12-28T06:20:53.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Someone lifted in a fireman carry lets go of what they were pulling, and
+        an explosion knocks them off the carrier's back.
+    - type: Fix
+      message: Gun dodgers can no longer dodge shots fired by other gun dodgers.
+    - type: Fix
+      message: >-
+        The gorilla gauntlet only shoves anomalies into disposal units that are
+        anchored.
+    - type: Fix
+      message: >-
+        Firefighting foam no longer gets hotter than its boiling point, and
+        survives the ship it is on breaking apart.
+    - type: Fix
+      message: The field commander's strikes no longer land on other maps.
+    - type: Fix
+      message: >-
+        Admins ending the field commander rule after its uplink fell no longer
+        leaves the round unable to end.
+  id: 351
+  time: '2026-12-28T06:39:05.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Interrupting a later step of a construction no longer loses the
+        materials already put in.
+    - type: Fix
+      message: Laser and other beam guns can be used for executions.
+    - type: Fix
+      message: >-
+        Everyone nearby sees and hears shots being reflected, and reflected
+        beams are visible to whoever reflected them.
+    - type: Fix
+      message: >-
+        Reused arrows and syringes no longer keep the damage bonuses of earlier
+        shots.
+    - type: Fix
+      message: Dropping or putting away a gun ends the burst it was firing.
+    - type: Fix
+      message: >-
+        Bodies converted by the Flood drop what was inside them instead of
+        destroying it.
+    - type: Fix
+      message: Garbled radio messages can no longer break the chat window.
+    - type: Fix
+      message: The ChemMaster keeps the temperature of what it transfers.
+  id: 352
+  time: '2026-12-28T09:11:58.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Radio speakers near a garbling jammer no longer say the clear message,
+        or who sent it.
+    - type: Fix
+      message: Clones keep the languages the original had from traits.
+    - type: Fix
+      message: Chat lines with highlighted words are translated too.
+    - type: Fix
+      message: Emoji no longer break in rainbow popups.
+    - type: Fix
+      message: >-
+        NPCs stop looking for people they no longer have a reason to fight, and
+        fight properly across the edge of a planet that wraps around.
+    - type: Fix
+      message: The research console shows its points and tiers as soon as it opens.
+  id: 353
+  time: '2026-12-28T10:12:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Wearing a second source of night vision reaches your client at once.
+    - type: Fix
+      message: The thumbs-up of someone sinking in lava is shown in your own language.
+  id: 354
+  time: '2026-12-28T13:21:11.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Crowbars, jaws of life and the fire axe pry unpowered doors and floor
+        tiles instantly. Screwdrivers and power drills work instantly.
+    - type: Add
+      message: >-
+        Hold a door open with a crowbar or jaws of life using the "Hold open"
+        verb.
+    - type: Add
+      message: >-
+        Long tool uses, like prying a powered airlock, now play a sound as they
+        start.
+    - type: Add
+      message: >-
+        Engineering and syndicate hardsuit helmets protect against flashes and
+        welding.
+    - type: Tweak
+      message: >-
+        The wire panel now looks and works like the classic panel: click wires
+        to cut or mend, click contacts to pulse, with animated cuts and status
+        lights.
+    - type: Tweak
+      message: >-
+        Extinguishers take off fire by how much lands on you instead of putting
+        you out at once. Wading into water still puts you out. Burning heats you
+        much more slowly.
+    - type: Tweak
+      message: Mobs on fire use new fire sprites.
+    - type: Fix
+      message: Chemical fires no longer flicker.
+    - type: Fix
+      message: Explosions no longer fling loose items across the room at absurd speed.
+    - type: Tweak
+      message: The syndicate minibomb gibs whoever is right on top of it.
+    - type: Add
+      message: >-
+        Added the surplus frag grenade to the uplink, a cheap frag with a tiny
+        blast.
+    - type: Tweak
+      message: Fireman-carried people are drawn over the carrier's shoulders.
+    - type: Add
+      message: >-
+        Picking items up now has a smoother animation, and bags squish when
+        used. The squish can be turned down or off in the options.
+    - type: Add
+      message: The head of security's locker has a telescopic shield.
+    - type: Tweak
+      message: >-
+        Body temperature now changes much more slowly, and the temperatures that
+        hurt you have changed.
+    - type: Tweak
+      message: Clothing temperature protection has been reworked.
+    - type: Tweak
+      message: >-
+        Cryoxadone, Aloxadone and the other cryo medicines work below freezing,
+        and some warm the patient, so keep the cryo pod cold.
+    - type: Tweak
+      message: Aloxadone heals burns faster.
+    - type: Add
+      message: Ice crust turns into water when heat destroys it.
+    - type: Fix
+      message: Leporazine warms cold people properly.
+    - type: Fix
+      message: Dead people can be ejected from the cryo pod.
+    - type: Fix
+      message: Windows can be resized without sliding around.
+    - type: Add
+      message: >-
+        Added the AR2 pulse rifle to the traitor uplink, with rechargeable pulse
+        mags sold separately.
+  id: 355
+  time: '2026-12-28T15:57:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: Sensor consoles take less of the server's time when several are open.
+  id: 356
+  time: '2026-12-28T17:57:22.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Being told that a spray's safety is on or that a container is closed no
+        longer shows twice when your game isn't in English.
+  id: 357
+  time: '2026-12-28T19:42:17.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The molar mixer's flow is labelled in mol per atmos cycle, which is what
+        it moves, instead of mol/s.
+  id: 358
+  time: '2026-12-28T21:11:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Steam and other vapors condense on tiles at their proper rate, up to
+        nine times faster than before.
+  id: 359
+  time: '2026-12-28T22:46:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Sharp weapons can hack off a chosen limb, or the head of someone who
+        can't resist, through the new Dismember verb.
+    - type: Tweak
+      message: >-
+        Limbs come off more easily the more brute and heat damage a body has,
+        but a fresh one takes more to lose any.
+    - type: Tweak
+      message: Verbs that can't be used are faded in the right-click menu.
+    - type: Tweak
+      message: Slash damage can now take limbs off, not just piercing.
+  id: 360
+  time: '2026-12-29T00:36:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added Destiny airlocks, in solid and glass styles. The spray painter can
+        repaint them between Destiny styles.
+    - type: Tweak
+      message: Airlocks and firelocks now slide smoothly.
+    - type: Fix
+      message: >-
+        Fixed maintenance panels hanging in mid-air in open doorways. They now
+        move with the door.
+    - type: Fix
+      message: Fixed syndicate hatches changing colour while moving.
+    - type: Fix
+      message: >-
+        Fixed the high-security door's maintenance panel being in the wrong
+        place.
+  id: 361
+  time: '2026-12-29T01:36:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The Flood's AI fighters now guard its nests by need: they are called
+        from further away, watch the ways in, and answer attacks on the nest.
+    - type: Tweak
+      message: >-
+        AI Flood fighters that aren't needed at a nest leave it to look for
+        hosts, and guards turn back when led too far away.
+    - type: Fix
+      message: AI Flood no longer keep turning back for a weapon they can't pick up.
+  id: 362
+  time: '2026-12-29T01:58:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Anomaly scanners can show some data as unknown again.
+  id: 363
+  time: '2026-12-29T08:54:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The extraction EXFIL panel is more compact, sits beside the chat or
+        sidebar, and folds down to just the pulse timer.
+    - type: Add
+      message: >-
+        The EXFIL panel shows the distance and direction to exits you have
+        found, highlights the nearest usable one, and flashes when an exit's
+        status changes.
+    - type: Add
+      message: >-
+        The EXFIL panel warns you while a damping override is requested or
+        active, and tells you when it is withdrawn.
+    - type: Tweak
+      message: A room with several escape pods counts as one exit on the EXFIL panel.
+  id: 364
+  time: '2026-12-29T11:52:58.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The gases around an anomaly now change how often and how hard it pulses.
+        Tritium and zipion make it worse; frezon, carbon dioxide and nitrous
+        oxide calm it.
+  id: 365
+  time: '2026-12-29T12:26:10.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Explosions are no longer stopped by doors and walls that are broken but
+        still standing.
+  id: 366
+  time: '2026-12-29T14:56:30.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Vapour from leaks, broken pipes and boiling puddles now stays in the air
+        as coloured fumes. It drifts, thins out and can be breathed in, scrubbed
+        or vented to space.
+    - type: Add
+      message: Air alarms show how much fumes are in the air.
+    - type: Tweak
+      message: Visible gases blend from tile to tile instead of showing as squares.
+    - type: Add
+      message: >-
+        Examine a portable scrubber to see how many units of reagents are in it,
+        and use a container on it to draw them off.
+    - type: Fix
+      message: Volumetric pumps and gas mixers move liquid from pipes that hold no gas.
+    - type: Tweak
+      message: Leaks and boiling puddles no longer make smoke.
+  id: 367
+  time: '2026-12-29T17:11:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Reagent fumes condense into puddles when the air can't hold them, sooner
+        in the cold.
+    - type: Fix
+      message: >-
+        Pipes full of liquid no longer slosh back and forth through radiators,
+        or burst from devices overfilling them.
+  id: 368
+  time: '2026-12-29T17:11:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The shuttle console shows the right distance to other shuttles and
+        stations.
+    - type: Fix
+      message: Beacons near the edge of the shuttle map can be clicked.
+    - type: Fix
+      message: Dragging the shuttle map and radar follows the mouse at any UI scale.
+  id: 369
+  time: '2026-12-29T20:14:47.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Vehicles no longer jump forward slightly on the driver's screen after
+        ramming through something with high ping.
+  id: 370
+  time: '2026-12-30T02:30:17.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer shoot a squadmate who stands close behind them and a
+        little to one side.
+  id: 371
+  time: '2026-12-30T09:56:33.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The nuke calibration event now also arms the nuke when the nuclear
+        authentication disk is in it, ejecting the disk first.
+  id: 372
+  time: '2026-12-30T11:16:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Anchorless can now convert dead players who have ghosted; they are
+        brought back into their body.
+    - type: Fix
+      message: >-
+        NPCs no longer get stuck standing just out of reach of where they are
+        going.
+    - type: Fix
+      message: Examining a signal speaker now works whatever its text is.
+  id: 373
+  time: '2026-12-30T12:40:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The power transmission laser's damage now always scales with its charge,
+        up to 300 heat.
+  id: 374
+  time: '2026-12-30T14:01:53.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Strong explosions can now take your arms, hands, legs or feet off, as
+        they were meant to. Never your head.
+  id: 375
+  time: '2026-12-31T00:46:21.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: Operatives pick fuller magazines over emptier ones.
+  id: 376
+  time: '2026-12-31T01:35:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Disposal units use very little power unless they are repressurizing, and
+        light tubes use less.
+  id: 377
+  time: '2026-12-31T02:21:56.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: NPC squads stop hunting people they have lost interest in.
+    - type: Fix
+      message: >-
+        NPCs no longer stand still for good when something blocks their view of
+        a target in range.
+    - type: Tweak
+      message: >-
+        NPCs without access no longer pry open firelocks that are locked by
+        their warning lights.
+    - type: Tweak
+      message: NPCs only dive through enemy gunfire to get out of a fire or a blast.
+  id: 378
+  time: '2026-12-31T02:42:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        The AI plays a Flood form whose player disconnected, until they are
+        back.
+    - type: Tweak
+      message: >-
+        Getting into a clown car while carrying someone takes them along as a
+        passenger.
+    - type: Tweak
+      message: Extra raid insertion points are no longer close to extraction points.
+    - type: Remove
+      message: >-
+        Reattaching a severed body part no longer heals the wound or stops the
+        bleeding.
+  id: 379
+  time: '2026-12-31T03:17:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Your own bullets no longer turn into two when they are reflected.
+    - type: Fix
+      message: >-
+        Bullets are no longer reflected back and forth between two walls side by
+        side.
+    - type: Fix
+      message: >-
+        Syringes and other items shot from guns fly pointing where they were
+        shot.
+    - type: Fix
+      message: Guns that eject their empty magazine play the sound once.
+  id: 380
+  time: '2027-01-01T18:19:47.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Elevators clear the floor they arrive at again on maps with locked
+        floors.
+    - type: Fix
+      message: You can no longer see through walls on the far side of a view portal.
+    - type: Tweak
+      message: Windows can be resized from all edges and corners.
+  id: 381
+  time: '2027-01-01T19:55:51.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer stop and stare when they lose sight of a target on their
+        way round to shoot it.
+    - type: Fix
+      message: >-
+        NPCs blocking each other's shots move out of the way instead of both
+        holding fire.
+  id: 382
+  time: '2027-01-01T20:04:44.0000000+00:00'

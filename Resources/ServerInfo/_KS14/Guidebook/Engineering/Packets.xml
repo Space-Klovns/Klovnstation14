@@ -29,7 +29,7 @@
   </Box>
 
   Executor has 3 buttons:
-  - KILL: Kills any active processes in the engine.
+  - KILL: Kills any active processes in the engine, and makes it forget the functions and variables of your code. Execute the code again for signals and widget buttons to work.
   - EXEC: Directly executes the code, has 5-second cooldown.
   - UPDT: Loads device call definitions into right panel.
 
@@ -45,11 +45,24 @@
 
   Executor fully supports async execution. In order to use async methods, you must create async function ("async function fn()", as an example).
 
-  However, async execution also introduces micro-delay (usually 50ms) to every device call, as opposed to normal execution being instant.
+  However, waiting for something in one introduces a micro-delay (usually 50ms), as opposed to normal execution being instant.
 
   There are few async methods:
   - sleep(ms): Halts the execution for specific amount of milliseconds.
-  - data_send(frequency, address, object)/receive: Used for exchanging data between executors. Receiving executor halts the execution till he receives the data.
+  - data_send(frequency, address, object)/receive: Used for exchanging data between executors. Receiving executor halts the execution till he receives the data. Only text, numbers, true or false, and lists and records of those can be sent. An executor receives only once it has run a program.
+
+  ## Limits
+
+  The executor stops a script that goes over a limit and logs why. Your other scripts go on.
+
+  - Statements: the most that one run can do, waits included. Each click and each signal is a run of its own. The executor's window shows the number.
+  - Memory and time: each part of a script between two waits gets the memory shown in the window, and a fraction of a second. Use "await sleep(1)" to split up heavy work.
+  - Waiting: a script that waits for too long stops until you press EXEC or a button of its widget. All scripts together can wait for just over a hundred things at once.
+  - Busy: an executor that works without a break slows down. It ignores signals and buttons until it has caught up. When the scripts of all executors together take too much of the station's computing time, those that have been at work lately have to wait, too.
+  - Restart: an executor that has used very much memory over time restarts, and its program ends. Press EXEC again.
+  - Size: there is a limit to how much text or how many elements one value, one widget and the log can have. If nobody receives data that was sent, only the first few dozen pieces are kept, or fewer if they are large.
+
+  JavaScript's Proxy, BigInt numbers such as 1n, and code made from text (eval) aren't available.
 
   ## Device calls
   In order to interact with the device, you need to create a call object, usually its done like that:

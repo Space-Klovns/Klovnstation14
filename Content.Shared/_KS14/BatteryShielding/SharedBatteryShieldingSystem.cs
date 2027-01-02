@@ -38,10 +38,10 @@ public abstract partial class SharedBatteryShieldingSystem : EntitySystem
         var btfoEqe = EntityQueryEnumerator<BtfoingBatteryShieldingComponent, BatteryShieldingComponent>();
         while (btfoEqe.MoveNext(out var uid, out var btfoingComponent, out var shieldingComponent))
         {
-            if (_gameTiming.CurTime < btfoingComponent.BtfoTime)
+            if (btfoingComponent.BtfoTime is not { } btfoTime || _gameTiming.CurTime < btfoTime)
                 continue;
 
-            btfoingComponent.BtfoTime = TimeSpan.MaxValue;
+            btfoingComponent.BtfoTime = null;
             Dirty(uid, btfoingComponent);
 
             // Only the server plays it. Every client runs this timer, not just the user's, so a predicted
@@ -185,7 +185,7 @@ public abstract partial class SharedBatteryShieldingSystem : EntitySystem
             _adminLogManager.Add(LogType.Explosion, $"{ToPrettyString(entity.Owner)} is exploding after being emagged and having its battery shielding turned on");
 
             if (entity.Comp.EmagMalfunctionPopupLoc is { } malfPopupLoc)
-                _popupSystem.PopupPredicted(KsPopupMessage.Create(malfPopupLoc), entity.Owner, recipient: userUid, type: PopupType.LargeCaution);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(malfPopupLoc), entity.Owner, type: PopupType.LargeCaution);
 
             _audioSystem.PlayPredicted(entity.Comp.EmagMalfunctionSound, entity.Owner, user: userUid);
 

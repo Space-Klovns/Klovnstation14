@@ -25,104 +25,25 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
 /// <summary>
-///     Fluid meeting tiles through devices: liquid leaves as a puddle and unlinked vapor as smoke, without ever reaching a
-///         tile mixture (which the Debug <c>Merge</c> assert would catch), and siphons and scrubbers draw puddles and smoke
+///     Fluid meeting tiles through devices: liquid leaves as a puddle, without ever reaching a tile mixture (which the Debug
+///         <c>Merge</c> assert would catch), and vapor goes into the tile's air; siphons and scrubbers draw puddles and smoke
 ///         back in. Run under Debug.
 /// </summary>
 [TestOf(typeof(KsFluidmosTileSystem))]
-public sealed class KsFluidmosDeviceTests : GameTest
+public sealed class KsFluidmosDeviceTests : KsFluidmosDeviceTestBase
 {
-    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
-    private static readonly ProtoId<ReagentPrototype> EthanolReagent = "Ethanol";
-
     private static readonly EntProtoId OutletInjectorPrototype = "GasOutletInjector";
     private static readonly EntProtoId PassiveVentPrototype = "GasPassiveVent";
     private static readonly EntProtoId PipePrototype = "GasPipeStraight";
+    private static readonly EntProtoId SmokePrototype = "Smoke";
     private static readonly EntProtoId OxygenTankPrototype = "OxygenTankFilled";
     private static readonly EntProtoId WaterCanisterPrototype = "KsFluidmosCanisterWater";
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
 
-    private static readonly KsFluidReagentKey WaterKey = new(WaterReagent, null);
-    private static readonly KsFluidReagentKey EthanolKey = new(EthanolReagent, null);
-
-    private const float WaterUnits = 20f;
-    private const float EthanolVaporUnits = 5f;
-
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
-
-    /// <summary>
-    ///     Water liquid and ethanol vapor, at a pressure that pushes them out of the device.
-    /// </summary>
-    private void FillWithFluid(GasMixture air)
-    {
-        Assert.That(Pair.Server.System<KsFluidmosPropertiesSystem>().TryGetProperties(EthanolReagent, out var ethanol));
-
-        air.Temperature = Atmospherics.T20C;
-        air.AdjustMoles(Gas.Nitrogen, 3f * Atmospherics.OneAtmosphere * air.Volume / (Atmospherics.R * air.Temperature));
-        air.Fluid = new KsFluidMixture();
-        air.Fluid.AddLiquid(WaterKey, WaterUnits);
-        air.Fluid.SetAmount(EthanolKey, new KsFluidAmount(0f, 0f, EthanolVaporUnits * ethanol!.MolesPerUnit));
-    }
-
-    /// <summary>
-    ///     The centre of the test map's tile, where something unanchored spills onto it. <see cref="TestMapData.GridCoords"/>
-    ///         is the tile's corner, from which the slightest nudge spills it onto a neighbour instead.
-    /// </summary>
-    private static EntityCoordinates TileCentre(TestMapData testMap)
-    {
-        return new EntityCoordinates(testMap.Grid.Owner, testMap.Tile.GridIndices.X + 0.5f, testMap.Tile.GridIndices.Y + 0.5f);
-    }
-
-    private bool PuddleHas(TestMapData testMap, ProtoId<ReagentPrototype> reagent)
-    {
-        var puddleSystem = Pair.Server.System<PuddleSystem>();
-        return puddleSystem.TryGetCachedPuddle(testMap.Grid.Owner, testMap.Tile.GridIndices, out var puddle) &&
-               puddle.Comp.Solution is { } solution &&
-               solution.Comp.Solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero;
-    }
-
-    private bool AnySmokeHas(ProtoId<ReagentPrototype> reagent)
-    {
-        var entityManager = Pair.Server.EntMan;
-        var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();
-        var query = entityManager.AllEntityQueryEnumerator<SmokeComponent>();
-
-        while (query.MoveNext(out var smokeUid, out _))
-        {
-            if (solutionContainerSystem.TryGetSolution(smokeUid, SmokeComponent.SolutionName, out _, out var solution) &&
-                solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero)
-                return true;
-        }
-
-        return false;
-    }
-
     [Test]
-    public async Task OutletInjectorReleasesLiquidAsAPuddleAndVaporAsSmoke()
+    public async Task InjectorAndVentReleaseLiquidAsAPuddleAndVaporIntoTheAir()
     {
         await ReleasesThroughDevice(OutletInjectorPrototype);
-    }
-
-    [Test]
-    public async Task PassiveVentReleasesLiquidAsAPuddleAndVaporAsSmoke()
-    {
         await ReleasesThroughDevice(PassiveVentPrototype);
     }
 
@@ -241,32 +162,27 @@ public sealed class KsFluidmosDeviceTests : GameTest
 
     private async Task ReleasesThroughDevice(EntProtoId devicePrototype)
     {
-        var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
-        var nodeContainerSystem = server.System<NodeContainerSystem>();
-        var atmosphereSystem = server.System<AtmosphereSystem>();
-        EntityUid deviceUid = default;
+        var deviceUid = await SpawnDevice(testMap, devicePrototype);
 
-        await server.WaitPost(() => deviceUid = server.EntMan.SpawnEntity(devicePrototype, testMap.GridCoords));
-        await server.WaitRunTicks(5);
-
-        await server.WaitAssertion(() =>
+        await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(nodeContainerSystem.TryGetNode(deviceUid, "pipe", out PipeNode? pipe), $"{devicePrototype} has no pipe node.");
-            FillWithFluid(pipe!.Air);
-        });
+            FreezeAir(testMap);
+            var pipeAir = NodeAir(deviceUid, "pipe");
+            FillWithFluid(pipeAir);
+            for (var i = 0; i < 10; i++)
+            {
+                UpdateDevice(testMap, deviceUid);
+            }
 
-        await server.WaitRunTicks(150);
-
-        await server.WaitAssertion(() =>
-        {
-            var tileAir = atmosphereSystem.GetTileMixture(testMap.Grid.Owner, null, testMap.Tile.GridIndices);
-
+            var tileAir = TileAir(testMap);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(PuddleHas(testMap, WaterReagent), $"{devicePrototype} released no puddle of its liquid.");
-                Assert.That(AnySmokeHas(EthanolReagent), $"{devicePrototype} released no smoke of its unlinked vapor.");
-                Assert.That(tileAir?.Fluid, Is.Null, "A tile mixture holds fluid.");
+                Assert.That(EthanolVapor(tileAir), Is.GreaterThan(0f), $"{devicePrototype} released none of its unlinked vapor.");
+                Assert.That(EthanolVapor(tileAir) + EthanolVapor(pipeAir), Is.EqualTo(EthanolVaporUnits).Within(0.001f),
+                    $"{devicePrototype} made or lost vapor.");
+                Assert.That(tileAir.Fluid?.CondensedUnits ?? 0f, Is.Zero, "A tile mixture holds liquid or solid.");
             }
         });
     }
@@ -276,30 +192,22 @@ public sealed class KsFluidmosDeviceTests : GameTest
     {
         var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
-        var tileSystem = server.System<KsFluidmosTileSystem>();
         EntityUid deviceUid = default;
 
         await server.WaitPost(() =>
         {
             deviceUid = server.EntMan.SpawnEntity(null, testMap.GridCoords);
-
-            // Enough unlinked vapor to release as smoke straight away, and a puddle under the device.
-            var released = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C, FluidCapable = true };
-            FillWithFluid(released);
-            released.Fluid!.TakeLiquidAsSolution(WaterUnits);
-            tileSystem.ReleaseToTile(deviceUid, released);
-
+            var smokeUid = server.EntMan.SpawnEntity(SmokePrototype, TileCentre(testMap));
+            server.System<SmokeSystem>().StartSmoke(smokeUid, new Solution(EthanolReagent, FixedPoint2.New(EthanolVaporUnits)), duration: 10f, spreadAmount: 1);
             server.System<PuddleSystem>().TrySpillAt(testMap.Tile, new Solution(WaterReagent, FixedPoint2.New(10)), out _, sound: false);
         });
         await server.WaitRunTicks(2);
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(AnySmokeHas(EthanolReagent), "The test's vapor did not become smoke.");
-
             var destination = new GasMixture(200f) { Temperature = Atmospherics.T20C, FluidCapable = true };
             const float drained = 4f;
-            tileSystem.AbsorbFromTile(deviceUid, destination, fraction: 1f, smoke: true, puddleUnits: drained);
+            server.System<KsFluidmosTileSystem>().AbsorbFromTile(deviceUid, destination, fraction: 1f, smoke: true, puddleUnits: drained);
 
             Assert.That(destination.Fluid, Is.Not.Null, "Nothing was drawn in.");
             Assert.That(destination.Fluid!.TryGetAmount(WaterKey, out var water));
@@ -328,6 +236,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
 
         await server.WaitPost(() =>
         {
+            FreezeAir(testMap);
             FillWithFluid(PipeAir(pipeUid));
             server.EntMan.DeleteEntity(pipeUid);
         });
@@ -338,13 +247,13 @@ public sealed class KsFluidmosDeviceTests : GameTest
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(PuddleHas(testMap, WaterReagent), Is.False, "A deleted pipe spilled its liquid.");
-                Assert.That(AnySmokeHas(EthanolReagent), Is.False, "A deleted pipe released its vapor as smoke.");
+                Assert.That(EthanolVapor(TileAir(testMap)), Is.Zero, "A deleted pipe released its vapor.");
             }
         });
     }
 
     /// <summary>
-    ///     A pipe broken or destroyed by damage spills its share of its net's liquid once, and its net keeps the rest:
+    ///     A pipe broken or destroyed by damage spills its share of its net's liquid and vapor once, and its net keeps the rest:
     ///         nothing is spilled twice, made or lost.
     /// </summary>
     [TestCase(150f)] // breaks it
@@ -370,6 +279,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
         {
             var netAir = PipeAir(damagedUid);
             Assert.That(PipeAir(keptUid), Is.SameAs(netAir), "The two pipes aren't one net.");
+            FreezeAir(testMap);
             FillWithFluid(netAir);
             share = PipeNode(damagedUid).Volume / netAir.Volume;
 
@@ -388,27 +298,10 @@ public sealed class KsFluidmosDeviceTests : GameTest
             {
                 Assert.That(spilled, Is.EqualTo(WaterUnits * share).Within(0.1f), "The damaged pipe didn't spill its share of the net's liquid, once.");
                 Assert.That(spilled + kept, Is.EqualTo(WaterUnits).Within(0.1f), "Liquid was made or lost.");
+                Assert.That(EthanolVapor(TileAir(testMap)), Is.EqualTo(EthanolVaporUnits * share).Within(0.001f), "The damaged pipe didn't let out its share of the net's vapor, once.");
+                Assert.That(EthanolVapor(PipeAir(keptUid)), Is.EqualTo(EthanolVaporUnits * (1f - share)).Within(0.001f), "The net didn't keep the rest of its vapor.");
             }
         });
-    }
-
-    private PipeNode PipeNode(EntityUid pipeUid)
-    {
-        return Pair.Server.EntMan.GetComponent<Content.Shared.NodeContainer.NodeContainerComponent>(pipeUid)
-            .Nodes.Values.OfType<PipeNode>().First();
-    }
-
-    private GasMixture PipeAir(EntityUid pipeUid)
-    {
-        return PipeNode(pipeUid).Air;
-    }
-
-    private float PuddleWater(TestMapData testMap)
-    {
-        return Pair.Server.System<PuddleSystem>().TryGetCachedPuddle(testMap.Grid.Owner, testMap.Tile.GridIndices, out var puddle) &&
-               puddle.Comp.Solution is { } solution
-            ? (float)solution.Comp.Solution.GetTotalPrototypeQuantity(WaterReagent)
-            : 0f;
     }
 
     [TestCase(350f)]
@@ -445,6 +338,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
         await server.WaitPost(() =>
         {
             var tankUid = server.EntMan.SpawnEntity(OxygenTankPrototype, TileCentre(testMap));
+            FreezeAir(testMap);
             FillWithFluid(server.EntMan.GetComponent<GasTankComponent>(tankUid).Air);
             server.System<SharedDestructibleSystem>().DestroyEntity(tankUid);
         });
@@ -453,7 +347,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(PuddleHas(testMap, WaterReagent), "A destroyed gas tank's liquid vanished instead of spilling.");
-            Assert.That(AnySmokeHas(EthanolReagent), "A destroyed gas tank's unlinked vapor vanished instead of becoming smoke.");
+            Assert.That(EthanolVapor(TileAir(testMap)), Is.EqualTo(EthanolVaporUnits).Within(0.001f), "A destroyed gas tank's vapor did not all reach the air.");
         });
     }
 
@@ -471,6 +365,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
         {
             var canisterUid = server.EntMan.SpawnEntity(WaterCanisterPrototype, TileCentre(testMap));
             var tankUid = server.EntMan.SpawnEntity(OxygenTankPrototype, TileCentre(testMap));
+            FreezeAir(testMap);
             FillWithFluid(server.EntMan.GetComponent<GasTankComponent>(tankUid).Air);
             server.EntMan.DeleteEntity(canisterUid);
             server.EntMan.DeleteEntity(tankUid);
@@ -482,7 +377,7 @@ public sealed class KsFluidmosDeviceTests : GameTest
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(PuddleHas(testMap, WaterReagent), Is.False, "A deleted container spilled its liquid.");
-                Assert.That(AnySmokeHas(EthanolReagent), Is.False, "A deleted container released its vapor as smoke.");
+                Assert.That(EthanolVapor(TileAir(testMap)), Is.Zero, "A deleted container released its vapor.");
             }
         });
     }

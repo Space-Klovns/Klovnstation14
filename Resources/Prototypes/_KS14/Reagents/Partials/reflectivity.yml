@@ -1,0 +1,235 @@
+# How strongly a puddle of each reagent reflects (KsMirrorOverlay), by how it looks. Everything else has the default of
+#     ReagentPrototype.KsReflectivity.
+
+# Clear liquids, a little more than the default.
+- type: !PartialOnly reagent
+  id: Water
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Ice
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Holywater
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Saline
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: SodaWater
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: TonicWater
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: SpaceUp
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Vodka
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Tequila
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: Moonshine
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: SpaceCleaner
+  ksReflectivity: 0.4
+
+- type: !PartialOnly reagent
+  id: SpaceLube
+  ksReflectivity: 0.4
+
+# Liquid metals.
+- type: !PartialOnly reagent
+  id: Mercury
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Gold
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Silver
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Copper
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Iron
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Aluminium
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Zinc
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Brass
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Lead
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Lithium
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Sodium
+  ksReflectivity: 0.8
+
+- type: !PartialOnly reagent
+  id: Potassium
+  ksReflectivity: 0.8
+
+# Thick liquids. The other kinds of blood inherit from Blood.
+- type: !PartialOnly reagent
+  id: Blood
+  ksReflectivity: 0.1
+
+- type: !PartialOnly reagent
+  id: Slime
+  ksReflectivity: 0.1
+
+- type: !PartialOnly reagent
+  id: Sap
+  ksReflectivity: 0.1
+
+- type: !PartialOnly reagent
+  id: Ichor
+  ksReflectivity: 0.1
+
+# Barely liquid.
+- type: !PartialOnly reagent
+  id: ZombieBlood
+  ksReflectivity: 0.05
+
+- type: !PartialOnly reagent
+  id: Vomit
+  ksReflectivity: 0.05
+
+- type: !PartialOnly reagent
+  id: Fat
+  ksReflectivity: 0.05
+
+# Powders and solids.
+- type: !PartialOnly reagent
+  id: Ash
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Charcoal
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Carbon
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Flour
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Cornmeal
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Oats
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Rice
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Sugar
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: TableSalt
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Blackpepper
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: CocoaPowder
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: TeaPowder
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: SodiumCarbonate
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Sulfur
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: GreyMatter
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: VentCrud
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Mold
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Fiber
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Carpetium
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Cellulose
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: SodiumPolyacrylate
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: GroundBee
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: BuzzochloricBees
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Nutriment
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: Protein
+  ksReflectivity: 0
+
+- type: !PartialOnly reagent
+  id: PulpedBananaPeel
+  ksReflectivity: 0

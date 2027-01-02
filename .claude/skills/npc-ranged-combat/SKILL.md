@@ -41,7 +41,7 @@ component. Steps in order; "exit" means `continue` to the next NPC unless it say
 | 4 | Combat mode forced on (if the NPC has `CombatModeComponent`) | |
 | 5 | `_gun.TryGetGun` fails | `Status = NoWeapon`, `KsStopTargeting`, exit. |
 | 6 | `GetAmmoCountEvent` count 0 | If the gun has `RechargeBasicEntityAmmoComponent`: `KsUpdateSight(uid, target, false)` then `continue` (no status change; laser off and the lock grace applies, as for lost sight). Otherwise `Status = Unspecified`, `KsStopTargeting`, exit. |
-| 7 | LOS cadence: `LOSAccumulator -= frameTime`; when `< 0`, add `UnoccludedCooldown` (const `0.2f`) and re-raycast into `comp.TargetInLOS` (and, in hold-fire mode, `comp.KsTargetInLineOfFire`) | Between raycasts the old answers are reused. Three modes. **Hold-fire** (`KsHoldFireWhenBlocked`, YAML `ksHoldFireWhenBlocked: true` on `GunOperator`; all three turret compounds): `TargetInLOS` is *sight*, `InRangeUnobstructed(..., CollisionGroup.Opaque)` ignoring every mob (`NpcLineOfFireSystem.IsMob`), or only lying/dead ones if `KsStandingMobsBlockSight`; then `KsTargetInLineOfFire` = in sight and `NpcLineOfFireSystem.CanRoundReach`: one allocation-free ray from the shooter's middle to the target's, on the next round's own collision mask, with no range limit, ignoring mobs, the shooter and the target's own body (glass stops a bullet, not a laser). The same check the turret picks its target by (`KsTargetInLineOfFireCon`). **Opaque** (`opaqueKey: true`): `Opaque`, ignoring lying/dead mobs (`IsLyingMob`). **Default**: `HasLineOfFire`, the gun's own shot mask, mobs ignored. Every mob is on the `Opaque` layer, which is why mobs are filtered. |
+| 7 | LOS cadence: `LOSAccumulator -= frameTime`; when `< 0`, add `UnoccludedCooldown` (const `0.1f`) and re-raycast into `comp.TargetInLOS` (and, in hold-fire mode, `comp.KsTargetInLineOfFire`) | Between raycasts the old answers are reused. Three modes. **Hold-fire** (`KsHoldFireWhenBlocked`, YAML `ksHoldFireWhenBlocked: true` on `GunOperator`; all three turret compounds): `TargetInLOS` is *sight*, `InRangeUnobstructed(..., CollisionGroup.Opaque)` ignoring every mob (`NpcLineOfFireSystem.IsMob`), or only lying/dead ones if `KsStandingMobsBlockSight`; then `KsTargetInLineOfFire` = in sight and `NpcLineOfFireSystem.CanRoundReach`: one allocation-free ray from the shooter's middle to the target's, on the next round's own collision mask, with no range limit, ignoring mobs, the shooter and the target's own body (glass stops a bullet, not a laser). The same check the turret picks its target by (`KsTargetInLineOfFireCon`). **Opaque** (`opaqueKey: true`): `Opaque`, ignoring lying/dead mobs (`IsLyingMob`). **Default**: `HasLineOfFire`, the gun's own shot mask, mobs ignored. Every mob is on the `Opaque` layer, which is why mobs are filtered. |
 | 8 | `KsUpdateSight(uid, target, TargetInLOS)` | Every tick (not only on raycast ticks): `KsTargetLockOn.UpdateLock`; if `KsLaserSight.OnlyWhileTargeting`, `SetEnabled(TargetInLOS)`; if not in LOS, tracking `LastGoalAngle = null`. |
 | 9 | `!TargetInLOS` | `ShootAccumulator = 0`, `Status = NotInSight`, `steering.ForceMove = true`, exit. |
 | 10 | Newly in LOS and `SoundTargetInLOS != null` | `PlayPvs` the sound (blackboard key `SoundTargetInLOS`). |
@@ -316,8 +316,9 @@ the target:
   be, moving at its velocity minus the shooter's, when the round (or the last of a burst) gets there, plus
   `FriendManeuverSpeed` (2.5 tiles/s) for course changes. A strafing shooter's rounds drift, and its friends drift
   the other way relative to it.
-- **The muzzle.** A round reaches `ShotBackReach` (0.2) behind the shooter's middle as it spawns. A friend just behind
-  is hit by rounds going roughly away from it; one beside is not. Measured by
+- **The muzzle.** A round spawns at the shooter's middle and reaches behind it (`NpcShotCone.BackReach`, read from its
+  fixture), square at the end. A friend just behind is hit by rounds going roughly away from it, one behind and off to a
+  side by the corner; one beside is not. Measured by
   `KsNpcFriendlyFireTest.TestMapWhereAShotStarts`, which asserts the model against real rounds on a ring of offsets.
   Re-run it if bullet fixtures or spawn positions change.
 - **Choosing a shot.** Each friend blocks an interval of directions; `TryGetClearShot` takes the aim if it is clear,
@@ -398,8 +399,8 @@ turn at that rate). Use `offset` to place it at the hand. Omit `KsTargetLockOn` 
 - Upstream does not rotate during the `ShootAccumulator < ShootDelay` wait. Only `rotateWhileWaiting` (default true on
   `KsNpcAimTracking`) changes that.
 - `AccuracyThreshold` defaults to 30 degrees, wide enough that an untuned turret fires while still turning.
-- The LOS raycast runs at most every `UnoccludedCooldown` = 0.2 s; `TargetInLOS` is stale in between. Tests that move a
-  target out of sight must wait more than 0.2 s.
+- The LOS raycast runs at most every `UnoccludedCooldown` = 0.1 s; `TargetInLOS` is stale in between. Tests that move a
+  target out of sight must wait longer than that (derive the wait from the constant).
 - `MouseRotator` and `Input` on turrets are unused by NPC code.
 - `[Access]` on `KsTargetLockOn` and `KsLaserSight`: write through `KsSharedTargetLockOnSystem` /
   `KsLaserSightSystem`, otherwise `RA0002`. `KsNpcAimTracking` has no `[Access]` (server-side, written by
@@ -439,7 +440,7 @@ Patterns from `KsNpcTurretTrackingTest` (`GameTest`, `PoolSettings => PsDisconne
 
 `TestLaserLifecycle(true/false)` covers the laser: dark after MapInit, lit with a target, dark and lock cleared after the target is deleted or the combat component removed.
 
-Run: `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~KsNpcTurretTrackingTest"`.
+Run: `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'KsNpcTurretTrackingTest'"`.
 
 ### Prove the test fails
 

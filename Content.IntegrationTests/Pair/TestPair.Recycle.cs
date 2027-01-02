@@ -21,10 +21,16 @@ public sealed partial class TestPair
         await ResetModifiedPreferences();
         await ReleaseLeakedClientSprites(); // KS14: every client sprite otherwise lives as long as the pair
         await ReleaseIdleClientParallelJobs(); // KS14: a pooled job otherwise keeps the last connection's systems
+        await ReleasePooledClientContacts(); // KS14: as above, for a contact in a pooled array
     }
 
     private async Task ResetModifiedPreferences()
     {
+        // KS14 start: a test that stopped the server has no manager left to ask
+        if (_modifiedProfiles.Count == 0)
+            return;
+        // KS14 end
+
         var prefMan = Server.ResolveDependency<IServerPreferencesManager>();
         foreach (var user in _modifiedProfiles)
         {
@@ -36,6 +42,11 @@ public sealed partial class TestPair
 
     protected override async Task Recycle(PairSettings next, TextWriter testOut)
     {
+        // KS14 start: again, as the ticks since the cleanup ran with the client still connected and refilled both pools
+        await ReleaseIdleClientParallelJobs();
+        await ReleasePooledClientContacts();
+        // KS14 end
+
         // Move to pre-round lobby. Required to toggle dummy ticker on and off
         var gameTicker = Server.System<GameTicker>();
         if (gameTicker.RunLevel != GameRunLevel.PreRoundLobby)

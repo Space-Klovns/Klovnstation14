@@ -326,28 +326,35 @@ public sealed class KsNpcDoorTest : GameTest
     /// <summary>
     ///     A door that refuses an NPC that believed it would open is a no-go for it and for its squadmate, and it has
     ///         something to say about it; the squadmate does not, and the same door is not reported twice. The memory
-    ///         fades.
+    ///         fades. One that does not warn its squad keeps a door that fooled it to itself.
     /// </summary>
     [Test]
     public async Task TestRefusedDoorIsRememberedBySquad()
     {
         var (entManager, gridUid) = await SetUpGrid();
         var doorSystem = entManager.System<NpcDoorSystem>();
-        EntityUid doorUid = default, firstUid = default, secondUid = default;
+        EntityUid doorUid = default, secretDoorUid = default, firstUid = default, secondUid = default, secretiveUid = default;
 
         await Pair.Server.WaitPost(() =>
         {
             doorUid = SpawnPoweredDoorAt(entManager, SecurityDoor, gridUid, 3, 0);
+            secretDoorUid = SpawnPoweredDoorAt(entManager, SecurityDoor, gridUid, 3, 3);
             firstUid = SpawnAt(entManager, ForgetfulMob, gridUid, 0, 0);
             secondUid = SpawnAt(entManager, ForgetfulMob, gridUid, 0, 1);
+            secretiveUid = SpawnAt(entManager, SecretiveMob, gridUid, 0, 2);
         });
 
         await Pair.RunTicksSync(90); // for the squad to form
 
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(entManager.System<NpcSquadSystem>().TryGetSquad(firstUid, out var squadEntity) && squadEntity.Value.Comp.Members.Count == 2,
-                "the two should be in one squad");
+            Assert.That(entManager.System<NpcSquadSystem>().TryGetSquad(firstUid, out var squadEntity) && squadEntity.Value.Comp.Members.Count == 3,
+                "the three should be in one squad");
+
+            doorSystem.ReportRefused(secretiveUid, secretDoorUid);
+            Assert.That(doorSystem.IsNoGo(secretiveUid, secretDoorUid), "one that does not warn its squad should still remember the door itself");
+            Assert.That(doorSystem.IsNoGo(secondUid, secretDoorUid), Is.False, "its squadmate should not have been told");
+            Assert.That(doorSystem.GetDoorAccess(secondUid, secretDoorUid), Is.EqualTo(NpcDoorAccess.Openable), "so its squadmate still counts on that door");
 
             doorSystem.ReportRefused(firstUid, doorUid);
             Assert.Multiple(() =>
@@ -371,44 +378,13 @@ public sealed class KsNpcDoorTest : GameTest
     }
 
     /// <summary>
-    ///     One that does not warn its squad keeps a door that fooled it to itself: its squadmate still counts on it.
-    /// </summary>
-    [Test]
-    public async Task TestDoorWarningCanBeSwitchedOff()
-    {
-        var (entManager, gridUid) = await SetUpGrid();
-        var doorSystem = entManager.System<NpcDoorSystem>();
-        EntityUid doorUid = default, firstUid = default, secondUid = default;
-
-        await Pair.Server.WaitPost(() =>
-        {
-            doorUid = SpawnPoweredDoorAt(entManager, SecurityDoor, gridUid, 3, 0);
-            firstUid = SpawnAt(entManager, SecretiveMob, gridUid, 0, 0);
-            secondUid = SpawnAt(entManager, SecurityMob, gridUid, 0, 1);
-        });
-
-        await Pair.RunTicksSync(90); // for the squad to form
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            Assert.That(entManager.System<NpcSquadSystem>().TryGetSquad(firstUid, out var squadEntity) && squadEntity.Value.Comp.Members.Count == 2,
-                "the two should be in one squad");
-
-            doorSystem.ReportRefused(firstUid, doorUid);
-            Assert.Multiple(() =>
-            {
-                Assert.That(doorSystem.IsNoGo(firstUid, doorUid), "the one refused should remember the door");
-                Assert.That(doorSystem.IsNoGo(secondUid, doorUid), Is.False, "its squadmate should not have been told");
-            });
-        });
-    }
-
-    /// <summary>
     ///     Live: an NPC walking through a door whose access was taken from it - while it still shows the old access - is
-    ///         refused, and knows the door for a no-go from then on.
+    ///         refused, and knows the door for a no-go from then on. So is one going no further than the doorway itself, which
+    ///         used to press against the door for good without ever trying it.
     /// </summary>
-    [Test]
-    public async Task TestWalkingIntoAFoolingDoorMarksIt()
+    [TestCase(4.5f)]
+    [TestCase(2.5f)]
+    public async Task TestWalkingIntoAFoolingDoorMarksIt(float goalX)
     {
         var (entManager, gridUid) = await SetUpGrid();
         var doorSystem = entManager.System<NpcDoorSystem>();
@@ -438,7 +414,7 @@ public sealed class KsNpcDoorTest : GameTest
 
             var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
             htnComponent.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
-            entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)));
+            entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(goalX, 0.5f)));
             entManager.System<NPCSystem>().WakeNPC(walkerUid, htnComponent);
         });
 

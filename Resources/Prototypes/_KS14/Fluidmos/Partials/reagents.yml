@@ -91,25 +91,41 @@
   - !type:BoilTileEffect
     evaporate: true
 
-# Volatile reagents with no gas boil off a hot puddle as smoke. WeldingFuel is left out: its acetylene boiling point
-#     (188 K) would boil every room-temperature fuel puddle away into smoke, and chemfires burn those puddles.
+# Volatile reagents with no gas boil off a hot puddle as vapor. WeldingFuel is left out: its acetylene boiling point
+#     (188 K) would boil every room-temperature fuel puddle away into fumes, and chemfires burn those puddles.
 - type: !PartialOnly reagent
   id: Ethanol
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
 
 - type: !PartialOnly reagent
   id: Chlorine
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
 
 - type: !PartialOnly reagent
   id: SpaceCleaner
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
+
+# The acids eat at skin as vapor too, not only when breathed in: a tenth of it a second, as smoke gives.
+- type: !PartialOnly reagent
+  id: SulfuricAcid
+  fluidmos:
+    vaporTouchRate: 0.1
+
+- type: !PartialOnly reagent
+  id: FluorosulfuricAcid
+  fluidmos:
+    vaporTouchRate: 0.1
+
+- type: !PartialOnly reagent
+  id: PolytrinicAcid
+  fluidmos:
+    vaporTouchRate: 0.1
 
 # Puddles colder than their melting point freeze into the tile's ice sheet (FreezeTileEffect).
 - type: !PartialOnly reagent

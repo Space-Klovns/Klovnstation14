@@ -1,0 +1,7 @@
+# A stalker wall breaking apart: the debris of one hard hit, in every direction rather than back at a shooter.
+- type: ksParticles
+  parent: KsImpactDebrisRock
+  id: KsStalkerWallBreakDebris
+  count: 24
+  burst: 24
+  velocity: { kind: circle, a: 2, b: 12.5 }

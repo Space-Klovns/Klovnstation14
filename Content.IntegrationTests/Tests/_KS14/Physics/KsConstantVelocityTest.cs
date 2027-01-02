@@ -3,12 +3,14 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Physics;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Physics;
@@ -169,6 +171,60 @@ public sealed class KsConstantVelocityTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     What the body was like before survives a save of a running map, as the changes to it do.
+    /// </summary>
+    [Test]
+    public async Task TestSavedAndLoadedBodyGetsItsOwnPhysicsBack()
+    {
+        var mapLoaderSystem = SEntMan.System<MapLoaderSystem>();
+        var path = new ResPath($"/{nameof(TestSavedAndLoadedBodyGetsItsOwnPhysicsBack)}.yml");
+        var map = await Pair.CreateTestMap();
+        const float linearDamping = 0.25f;
+        const float angularDamping = 0.75f;
+
+        await Server.WaitPost(() =>
+        {
+            var physicsSystem = SEntMan.System<SharedPhysicsSystem>();
+            var bodyUid = SEntMan.SpawnEntity("KsConstantVelocityTestBody", new EntityCoordinates(map.Grid, 0.5f, 0.5f));
+            var physicsComponent = SEntMan.GetComponent<PhysicsComponent>(bodyUid);
+            physicsSystem.SetLinearDamping(bodyUid, physicsComponent, linearDamping);
+            physicsSystem.SetAngularDamping(bodyUid, physicsComponent, angularDamping);
+            SEntMan.AddComponent<KsConstantVelocityComponent>(bodyUid).LockPosition = true;
+        });
+        await Pair.RunTicksSync(5);
+
+        EntityUid loadedUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(mapLoaderSystem.TrySaveMap(map.MapUid, path));
+            Assert.That(mapLoaderSystem.TryLoadMap(path, out var loadedMap, out _));
+
+            var query = SEntMan.EntityQueryEnumerator<KsConstantVelocityComponent, PhysicsComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out _, out var physicsComponent, out var transformComponent))
+            {
+                if (transformComponent.MapUid != loadedMap!.Value.Owner)
+                    continue;
+
+                loadedUid = uid;
+                Assert.That(physicsComponent.BodyType, Is.EqualTo(BodyType.Kinematic), "precondition: saved while locked");
+                Assert.That(physicsComponent.LinearDamping, Is.Zero, "precondition: saved without drag");
+            }
+
+            Assert.That(loadedUid.IsValid(), "the body must be loaded");
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.RemoveComponent<KsConstantVelocityComponent>(loadedUid);
+            var physicsComponent = SEntMan.GetComponent<PhysicsComponent>(loadedUid);
+            Assert.That(physicsComponent.BodyType, Is.EqualTo(BodyType.Dynamic), "the body type from before the lock");
+            Assert.That(physicsComponent.LinearDamping, Is.EqualTo(linearDamping), "the linear damping from before");
+            Assert.That(physicsComponent.AngularDamping, Is.EqualTo(angularDamping), "the angular damping from before");
+        });
+    }
+
     [Test]
     public async Task TestMovesGrid()
     {
@@ -205,20 +261,14 @@ public sealed class KsConstantVelocityTest : GameTest
     }
 
     [Test]
-    public async Task TestCanCollideFalsePassesThroughWall()
+    public async Task TestCanCollideDecidesWhetherAWallStopsIt()
     {
-        var bodyX = await RunIntoWall(canCollide: false);
-        Assert.That(bodyX, Is.GreaterThan(WallX + 1f), "the body should have passed straight through the wall");
-    }
+        var throughX = await RunIntoWall(canCollide: false);
+        Assert.That(throughX, Is.GreaterThan(WallX + 1f), "the body should have passed straight through the wall");
 
-    /// <summary>
-    ///     The control for <see cref="TestCanCollideFalsePassesThroughWall"/>: the same setup, colliding, is stopped.
-    /// </summary>
-    [Test]
-    public async Task TestCanCollideTrueIsBlockedByWall()
-    {
-        var bodyX = await RunIntoWall(canCollide: true);
-        Assert.That(bodyX, Is.LessThan(WallX), "the body should have been stopped by the wall");
+        // The control: the same setup, colliding.
+        var stoppedX = await RunIntoWall(canCollide: true);
+        Assert.That(stoppedX, Is.LessThan(WallX), "the body should have been stopped by the wall");
     }
 
     /// <summary>
@@ -269,16 +319,10 @@ public sealed class KsConstantVelocityTest : GameTest
             Assert.That(targetDrift, Is.LessThan(0.001f), "the locked target should not have moved");
             Assert.That(targetAngularVelocity, Is.EqualTo(ImpactSpin).Within(0.001f), "the locked target should still be spinning");
         });
-    }
 
-    /// <summary>
-    ///     The control for <see cref="TestLockPositionHoldsAgainstImpact"/>: the same ram, unlocked, shoves the target away.
-    /// </summary>
-    [Test]
-    public async Task TestUnlockedBodyIsKnockedByImpact()
-    {
-        var (targetDrift, _, _) = await RunImpact(lockPosition: false);
-        Assert.That(targetDrift, Is.GreaterThan(0.1f), "the unlocked target should have been shoved away");
+        // The control: the same ram, unlocked.
+        var (unlockedDrift, _, _) = await RunImpact(lockPosition: false);
+        Assert.That(unlockedDrift, Is.GreaterThan(0.1f), "the unlocked target should have been shoved away");
     }
 
     /// <summary>

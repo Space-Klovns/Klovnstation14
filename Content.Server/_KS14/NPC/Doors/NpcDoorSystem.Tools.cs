@@ -111,7 +111,8 @@ public sealed partial class NpcDoorSystem
     /// <summary>
     ///     Whether <paramref name="itemUid"/> would pry <paramref name="doorUid"/> open for <paramref name="npcUid"/>,
     ///         asked the way the prying system asks: a door cancels the attempt if it is bolted (unless the tool forces),
-    ///         welded, or a powered airlock and the tool cannot pry powered ones. A multi-tool counts if prying is one
+    ///         welded, or a powered airlock and the tool cannot pry powered ones. A firelock whose lights warn it off is refused by the
+    ///         NPC itself (<see cref="PriesLockedFirelocks"/>), not by the door. A multi-tool counts if prying is one
     ///         of its modes; it is switched to it when used.
     /// </summary>
     public bool CanPryWith(EntityUid npcUid, EntityUid doorUid, EntityUid itemUid)
@@ -120,7 +121,8 @@ public sealed partial class NpcDoorSystem
         if (!_doorQuery.TryComp(doorUid, out var doorComponent) || doorComponent.State != DoorState.Closed)
             return false;
 
-        if (!IsPryingTool(itemUid, out var pryingComponent))
+        if (!IsPryingTool(itemUid, out var pryingComponent) ||
+            IsFirelockHoldingBack(npcUid, doorUid) && !PriesLockedFirelocks(npcUid))
             return false;
 
         var beforePryEvent = new BeforePryEvent(npcUid, pryingComponent.PryPowered, pryingComponent.Force, StrongPry: true);

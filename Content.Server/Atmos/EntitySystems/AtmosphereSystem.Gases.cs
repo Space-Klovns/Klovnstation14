@@ -126,7 +126,7 @@ namespace Content.Server.Atmos.EntitySystems
                 if (MathF.Abs(receiver.Temperature - source.Temperature) > Atmospherics.MinimumTemperatureDeltaToConsider)
                 {
                     // Often this divides a pipe net into new and completely empty pipe nets
-                    if (receiver.TotalMoles == 0)
+                    if (receiver.TotalMoles == 0 && receiver.Fluid is null or { IsEmpty: true } /* KS14: added, a net of liquid alone holds heat too */)
                         receiver.Temperature = source.Temperature;
                     else
                     {
@@ -150,7 +150,7 @@ namespace Content.Server.Atmos.EntitySystems
         ///     If the output mixture is null, then this is being released into space.
         ///     It can't transfer air to a mixture with higher pressure.
         /// </summary>
-        public bool ReleaseGasTo(GasMixture mixture, GasMixture? output, float targetPressure, bool ksThrottle = false /* KS14: added, true applies Joule-Thomson; tile-to-tile flow leaves it off */)
+        public bool ReleaseGasTo(GasMixture mixture, GasMixture? output, float targetPressure, bool ksThrottle = false /* KS14: added, true applies Joule-Thomson; tile-to-tile flow leaves it off */, EntityUid? ksDeviceUid = null /* KS14: added, the device releasing it, whose tile takes the fluid an output cannot hold */)
         {
             var outputStartingPressure = output?.Pressure ?? 0;
             var inputStartingPressure = mixture.Pressure;
@@ -171,6 +171,14 @@ namespace Content.Server.Atmos.EntitySystems
 
             if (ksThrottle) // KS14
                 _ksTransferThermoSystem.Apply(removed, inputStartingPressure, outputStartingPressure, doesWork: false); // KS14
+
+            // KS14 start: what the output cannot hold goes onto the device's tile, output or no output
+            if (ksDeviceUid is { } ksReleasingUid)
+            {
+                _ksFluidmosTileSystem.MergeIntoAir(ksReleasingUid, output, removed);
+                return true;
+            }
+            // KS14 end
 
             if (output != null)
                 Merge(output, removed);
@@ -198,7 +206,7 @@ namespace Content.Server.Atmos.EntitySystems
             if (!(mixture.TransferMoles /* KS14: TotalMoles -> TransferMoles, so pure-liquid pipes still flow */ > 0) || !(mixture.Temperature > 0)) return false;
 
             // We calculate the necessary moles to transfer with the ideal gas law.
-            var transferMoles = pressureDelta * output.Volume / (mixture.Temperature * Atmospherics.R);
+            var transferMoles = pressureDelta * output.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / (mixture.Temperature * Atmospherics.R);
 
             // And now we transfer the gas.
             var ksInputPressure = mixture.Pressure; // KS14
@@ -211,9 +219,10 @@ namespace Content.Server.Atmos.EntitySystems
         /// <summary>
         ///     Scrubs specified gases from a gas mixture into a <see cref="destination"/> gas mixture.
         /// </summary>
-        public void ScrubInto(GasMixture mixture, GasMixture destination, IReadOnlyCollection<Gas> filterGases, float? ksInletPressure = null, GasMixture? ksHeatSink = null /* KS14: added, compresses what is scrubbed from this pressure, shedding heat into the sink */, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */)
+        public void ScrubInto(GasMixture mixture, GasMixture destination, IReadOnlyCollection<Gas> filterGases, float? ksInletPressure = null, GasMixture? ksHeatSink = null /* KS14: added, compresses what is scrubbed from this pressure, shedding heat into the sink */, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */, bool ksScrubVapor = false /* KS14: added, whether it takes the reagent vapor too */)
         {
             var buffer = new GasMixture(mixture.Volume) { Temperature = mixture.Temperature };
+            if (ksScrubVapor) mixture.KsMoveVaporTo(buffer); // KS14
 
             foreach (var gas in filterGases)
             {
@@ -302,7 +311,7 @@ namespace Content.Server.Atmos.EntitySystems
             var temperature = mixture.Temperature;
             var energy = GetThermalEnergy(mixture);
 
-            foreach (var prototype in GasReactions)
+            foreach (var prototype in _gasReactions /* KS14: GasReactions -> _gasReactions, enumerating it as IEnumerable allocated on every call */)
             {
                 if (energy < prototype.MinimumEnergyRequirement ||
                     temperature < prototype.MinimumTemperatureRequirement ||

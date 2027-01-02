@@ -50,7 +50,8 @@ public sealed partial class KsDissolveTrashTileReaction : ITileReaction
             if (used + DissolveCost > reactVolume)
                 break;
 
-            if (!IsLooseTrash(uid, entityManager))
+            // Dissolved already this tick, by another splash.
+            if (entityManager.IsQueuedForDeletion(uid) || !IsLooseTrash(uid, entityManager))
                 continue;
 
             entityManager.QueueDeleteEntity(uid);

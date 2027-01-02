@@ -524,35 +524,46 @@ public sealed class KsFluidmosPhaseTests : GameTest
                 Assert.That(atmosphereSystem.PumpGasTo(inlet, outlet, Atmospherics.MaxOutputPressure), Is.False,
                     "A pump kept feeding a liquid-filled net.");
             }
+
+            // Ice takes up room as liquid does.
+            Assert.That(server.System<KsFluidmosPropertiesSystem>().TryGetProperties(WaterReagent, out var water));
+            var icyOutlet = MakePipe(water!.MeltingPoint - 10f);
+            icyOutlet.Fluid = new KsFluidMixture();
+            icyOutlet.Fluid.SetAmount(WaterKey, new KsFluidAmount(NodeVolume / KsFluidmos.LitersPerUnit, 0f, 0f));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(icyOutlet.Pressure, Is.GreaterThan(Atmospherics.MaxOutputPressure), "An ice-packed net has no hydraulic pressure.");
+                Assert.That(atmosphereSystem.PumpGasTo(inlet, icyOutlet, Atmospherics.MaxOutputPressure), Is.False,
+                    "A pump kept feeding an ice-packed net.");
+            }
         });
     }
 
     /// <summary>
-    ///     Ice takes up room as liquid does: a net packed with it has the same hydraulic pressure, and pumps stop.
+    ///     A pump gives a half flooded net only the gas that fits above the liquid.
     /// </summary>
     [Test]
-    public async Task IcePackedNetsStopPumps()
+    public async Task PumpFillsOnlyTheFreeVolume()
     {
         var server = Pair.Server;
         var atmosphereSystem = server.System<AtmosphereSystem>();
-        var propertiesSystem = server.System<KsFluidmosPropertiesSystem>();
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(propertiesSystem.TryGetProperties(WaterReagent, out var water));
-            var inlet = MakePipe(Atmospherics.T20C);
-            inlet.AdjustMoles(Gas.Nitrogen, 5f);
-
-            var outlet = MakePipe(water!.MeltingPoint - 10f);
-            outlet.Fluid = new KsFluidMixture();
-            outlet.Fluid.SetAmount(WaterKey, new KsFluidAmount(NodeVolume / KsFluidmos.LitersPerUnit, 0f, 0f));
-
-            using (Assert.EnterMultipleScope())
+            float Pumped(float condensedFraction)
             {
-                Assert.That(outlet.Pressure, Is.GreaterThan(Atmospherics.MaxOutputPressure), "An ice-packed net has no hydraulic pressure.");
-                Assert.That(atmosphereSystem.PumpGasTo(inlet, outlet, Atmospherics.MaxOutputPressure), Is.False,
-                    "A pump kept feeding an ice-packed net.");
+                var inlet = MakePipe(Atmospherics.T20C);
+                AddHeadspace(inlet, 2f * Atmospherics.MaxOutputPressure);
+
+                var outlet = MakePipe(Atmospherics.T20C);
+                outlet.Fluid = new KsFluidMixture();
+                outlet.Fluid.AddLiquid(WaterKey, condensedFraction * NodeVolume / KsFluidmos.LitersPerUnit);
+                Assert.That(atmosphereSystem.PumpGasTo(inlet, outlet, Atmospherics.OneAtmosphere), "precondition: the pump moves gas");
+                return outlet.GetMoles(Gas.Nitrogen);
             }
+
+            Assert.That(Pumped(0.5f), Is.EqualTo(0.5f * Pumped(0f)).Within(1f).Percent);
         });
     }
 

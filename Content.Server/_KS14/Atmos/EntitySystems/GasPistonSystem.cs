@@ -6,12 +6,12 @@ using Robust.Server.GameObjects;
 using Content.Shared.Atmos;
 using Content.Shared._KS14.GenericSpriteFlick;
 using Content.Shared._KS14.Atmos.Components;
-using Robust.Shared.Physics.Events;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Robust.Server.Audio;
 using Content.Server.Atmos.EntitySystems;
 using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Content.Shared._KS14.Atmos.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Server.Administration.Logs;
@@ -47,7 +47,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
 
     private const LookupFlags InitLookupFlags = LookupFlags.Approximate | LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained;
 
-    // this horrible approach is taken because startcollideevent and endcollideevent dont like anchored objects
+    // looked up rather than kept from collide events, which dont like anchored objects
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<GasPistonComponent> entity, ref MapInitEvent args)
     {
@@ -80,14 +80,22 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             entity.Comp.CollidingUids.Remove(removedUid);
     }
 
+    /// <summary>
+    ///     Whether something is in the piston's way: either mask will do, as for any two bodies in the physics engine. Wanting
+    ///         both spared every ordinary mob, whose layer nothing in a machine's mask looks for. Nothing with its collision off
+    ///         is, such as someone being carried: throwing them would turn it back on, with them still carried.
+    /// </summary>
     private bool CanCollideWith(int fromMask, int fromLayer, EntityUid toUid)
     {
-        if (!TryComp<FixturesComponent>(toUid, out var fixturesComponent))
+        if (!TryComp<PhysicsComponent>(toUid, out var physicsComponent) ||
+            !physicsComponent.CanCollide ||
+            !TryComp<FixturesComponent>(toUid, out var fixturesComponent))
             return false;
 
         foreach (var (_, fixture) in fixturesComponent.Fixtures)
         {
-            if ((fromMask & fixture.CollisionLayer) == 0 ||
+            if (!fixture.Hard ||
+                (fromMask & fixture.CollisionLayer) == 0 &&
                 (fromLayer & fixture.CollisionMask) == 0)
                 continue;
 
@@ -95,22 +103,6 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         }
 
         return false;
-    }
-
-    private void OnStartCollide(Entity<GasPistonComponent> entity, ref StartCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Add(args.OtherEntity);
-    }
-
-    private void OnEndCollide(Entity<GasPistonComponent> entity, ref EndCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Remove(args.OtherEntity);
     }
 
     [SubscribeLocalEvent]
@@ -151,7 +143,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         var totalDamage = damage.GetTotal();
         var transformComponent = Transform(entity);
 
-        var throwVector = transformComponent.LocalRotation.ToWorldVec();
+        var throwVector = _transformSystem.GetWorldRotation(transformComponent).ToWorldVec(); // world space, as TryThrow takes it
         var throwForce = entity.Comp.MaxThrowForce * fraction;
 
         entity.Comp.CollidingUids.Clear();
@@ -162,10 +154,10 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             _damageableSystem.ChangeDamage(collidingUid, damage, origin: entity.Owner);
             _throwingSystem.TryThrow(collidingUid, throwVector, baseThrowSpeed: throwForce, user: entity.Owner, predicted: false);
 
-            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damageto {ToPrettyString(entity.Owner):target} via piston, power-scale: {fraction}x");
+            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damage to {ToPrettyString(collidingUid):target} via piston, power-scale: {fraction}x");
         }
 
-        if (entity.Comp.CollidingUids.Count == 0 &&
+        if (entity.Comp.CollidingUids.Count > 0 &&
             totalDamage >= 10)
             _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):gas-piston} pushed and damaged {entity.Comp.CollidingUids.Count} entities, power-scale: {fraction}x");
 
@@ -190,8 +182,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         var chamberPressure = air.Pressure;
         var removedAir = air.RemoveRatio(entity.Comp.RemovedGasRatio);
         _transferThermoSystem.Apply(removedAir, chamberPressure, environmentAir.Pressure, doesWork: true, heatSink: environmentAir);
-        _fluidmosTileSystem.ReleaseToTile(entity, removedAir);
-        _atmosphereSystem.Merge(environmentAir, removedAir);
+        _fluidmosTileSystem.MergeIntoAir(entity, environmentAir, removedAir);
     }
 
     private void Retract(Entity<GasPistonComponent> entity)

@@ -32,23 +32,16 @@ public abstract partial class SharedAtmosphereSystem
     }
 
     /// <summary>
-    ///     The fluid half of <see cref="Merge"/>. A receiver that cannot hold fluid (a tile, say) must never be handed any:
-    ///         every route from a device into a tile detaches it first. Reaching here means one did not, so this asserts
+    ///     The fluid half of <see cref="Merge"/>. Tile air takes vapor, but must never be handed liquid or solid:
+    ///         every route from a device into a tile detaches them first. Failing here means one did not, so this asserts
     ///         in Debug, logs, and drops the fluid.
     /// </summary>
     private void KsMergeFluid(GasMixture receiver, GasMixture giver)
     {
-        if (giver.Fluid is not { } fluid || fluid.IsEmpty)
+        if (receiver.KsTryAddFluid(giver.Fluid))
             return;
 
-        if (!receiver.FluidCapable)
-        {
-            DebugTools.Assert(false, "Fluid merged into a mixture that cannot hold it; release it through KsFluidmosTileSystem first.");
-            Log.Error($"Dropped {fluid.LiquidUnits} u of liquid and {fluid.VaporMoles} mol of vapor merged into a mixture that cannot hold fluid.");
-            return;
-        }
-
-        receiver.Fluid ??= new KsFluidMixture(fluid.Count);
-        receiver.Fluid.Add(fluid);
+        DebugTools.Assert(false, "Fluid merged into a mixture that cannot hold it; release it through KsFluidmosTileSystem first.");
+        Log.Error($"Dropped {giver.Fluid?.LiquidUnits} u of liquid and {giver.Fluid?.VaporMoles} mol of vapor merged into a mixture that cannot hold fluid.");
     }
 }

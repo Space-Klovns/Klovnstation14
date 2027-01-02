@@ -1,6 +1,6 @@
 namespace Content.Shared.DeviceLinking.Events;
 
-public sealed class LinkAttemptEvent : CancellableEntityEventArgs
+public sealed partial /* KS14: made partial, for the reason of a refusal */ class LinkAttemptEvent : CancellableEntityEventArgs
 {
     public readonly EntityUid Source;
     public readonly EntityUid Sink;

@@ -16,7 +16,7 @@ namespace Content.Shared._KS14.Medical.IvDrip;
 ///     Injection itself is server-authoritative - see <see cref="IvDripSystem.Update"/> for why.
 ///         Everything the client needs to draw the window and the hotbar action is networked here.
 /// </remarks>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(fieldDeltas: true)]
+[RegisterComponent, AutoGenerateComponentPause, NetworkedComponent, AutoGenerateComponentState(fieldDeltas: true)]
 [Access(typeof(IvDripSystem))]
 public sealed partial class IvDripComponent : Component
 {
@@ -92,6 +92,7 @@ public sealed partial class IvDripComponent : Component
     ///         clock, so map-serializing it or replicating it to a client means nothing.
     /// </remarks>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextInjection;
 
     /// <summary>

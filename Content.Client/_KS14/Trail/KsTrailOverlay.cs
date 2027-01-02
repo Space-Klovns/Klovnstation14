@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Client.Graphics;
 using Content.Shared._KS14.Trail;
 using Robust.Client.GameObjects;
@@ -28,6 +29,12 @@ public sealed partial class KsTrailOverlay : Overlay
 
     public const int ConstZIndex = (int)Shared.DrawDepth.DrawDepth.Effects;
 
+    /// <summary>
+    ///     How many times its own size a blur is allowed to smear a trail, when culling: generous, as the gaussian
+    ///         takes several passes.
+    /// </summary>
+    private const float BlurReach = 8f;
+
     private readonly OverlayResourceCache<OverlayResources> _resources = new();
 
     /// <summary>
@@ -46,7 +53,7 @@ public sealed partial class KsTrailOverlay : Overlay
         if (args.Viewport.Eye == null)
             return false;
 
-        return _entityManager.EntityQueryEnumerator<KsTrailComponent>().MoveNext(out _, out _);
+        return _entityManager.KsAnyOnMap<KsTrailComponent>(args.MapId);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -58,17 +65,22 @@ public sealed partial class KsTrailOverlay : Overlay
         // OverlayDrawArgs is a ref struct, so nothing from it survives into the render target
         // lambda in the blur pass. Pull out what that pass needs while we still can.
         var worldBounds = args.WorldBounds;
+        var viewBounds = worldBounds.CalcBoundingBox();
 
         worldHandle.UseShader(null);
         _blurredTrails.Clear();
 
-        var eqe = _entityManager.EntityQueryEnumerator<KsTrailComponent, TransformComponent>();
-        while (eqe.MoveNext(out var trailComponent, out var transformComponent))
+        var enumerator = _entityManager.KsEntitiesOnMap<KsTrailComponent>(args.MapId);
+        while (enumerator.MoveNext(out _, out var trailComponent, out var transformComponent))
         {
             if (trailComponent.Color.A <= 0f || _trailSystem.GetDrawLength(trailComponent) <= 0)
                 continue;
 
             var trailMatrix = GetTrailMatrix(transformComponent);
+            var reach = GetReach(trailComponent, GetWidestTile(trailComponent, curTime));
+            if (!viewBounds.Enlarged(reach).Contains(Vector2.Transform(Vector2.Zero, trailMatrix)))
+                continue;
+
             var sourceDistance = GetSourceDistance(trailComponent, transformComponent);
 
             if (trailComponent.Blur > 0f)
@@ -85,6 +97,29 @@ public sealed partial class KsTrailOverlay : Overlay
 
         worldHandle.SetTransform(Matrix3x2.Identity);
         worldHandle.UseShader(null);
+    }
+
+    /// <summary>
+    ///     How far from its own position a trail can draw, whichever way it points: to its last tile, plus a tile and
+    ///         its blur.
+    /// </summary>
+    /// <param name="trailComponent">The trail.</param>
+    /// <param name="tileSize">The longest side of its largest tile, in world units.</param>
+    public static float GetReach(KsTrailComponent trailComponent, float tileSize)
+    {
+        var length = Math.Clamp(trailComponent.Length, 0, KsTrailComponent.MaxLength);
+        var blur = trailComponent.Blur / EyeManager.PixelsPerMeter * MathF.Max(1f, trailComponent.BlurScale);
+        return MathF.Abs(trailComponent.Spacing) * length + tileSize + blur * BlurReach;
+    }
+
+    private float GetWidestTile(KsTrailComponent trailComponent, TimeSpan curTime)
+    {
+        var size = (Vector2)_spriteSystem.GetFrame(trailComponent.Sprite, curTime).Size;
+        if (trailComponent.StartSprite is { } startSprite)
+            size = Vector2.Max(size, (Vector2)_spriteSystem.GetFrame(startSprite, curTime).Size);
+
+        var worldSize = _trailSystem.GetTileSize(trailComponent, size / EyeManager.PixelsPerMeter);
+        return MathF.Max(MathF.Abs(worldSize.X), worldSize.Y);
     }
 
     /// <summary>

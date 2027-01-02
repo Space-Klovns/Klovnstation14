@@ -128,7 +128,8 @@ public sealed class KsTguiKnobTest : GameTest
 
     /// <summary>
     ///     Up is more, relative to the press, only once held for a tenth of a second, and nothing is reported until the button
-    ///         is let go.
+    ///         is let go. The value stays inside the range, and with no <c>stepPixelSize</c> the knob's own width is the whole
+    ///         range.
     /// </summary>
     [Test]
     public async Task DragChangesTheValueUpwardsAndReportsOnlyOnRelease()
@@ -158,40 +159,19 @@ public sealed class KsTguiKnobTest : GameTest
             Assert.That(changes, Is.EqualTo(new[] { 600f }));
             Assert.That(knob.Value, Is.EqualTo(600f), "The knob stays where it was let go.");
             Assert.That(knob.IsEditing, Is.False, "A drag does not start editing.");
-        });
-    }
 
-    [Test]
-    public async Task DragStaysInsideTheRange()
-    {
-        var changes = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var knob = Make(changes, value: 990f);
+            var nearTheTop = Make(changes, value: 990f);
+            nearTheTop.BeginPress(300f);
+            nearTheTop.Advance(KsTguiKnob.HoldSeconds);
+            nearTheTop.DragTo(-5000f);
+            Assert.That(nearTheTop.Value, Is.EqualTo(1000f), "A drag far up stops at the maximum.");
+            nearTheTop.DragTo(9000f);
+            Assert.That(nearTheTop.Value, Is.EqualTo(0f), "A drag far down stops at the minimum.");
 
-            knob.BeginPress(300f);
-            knob.Advance(KsTguiKnob.HoldSeconds);
-            knob.DragTo(-5000f);
-            Assert.That(knob.Value, Is.EqualTo(1000f));
-            knob.DragTo(9000f);
-            Assert.That(knob.Value, Is.EqualTo(0f));
-        });
-    }
-
-    /// <summary>
-    ///     With no <c>stepPixelSize</c> the knob's own width is the whole range.
-    /// </summary>
-    [Test]
-    public async Task DefaultStepPixelSizeIsTheKnobsWidthOverTheSteps()
-    {
-        var changes = new List<float>();
-        await Client.WaitPost(() =>
-        {
-            var knob = Make(changes);
-            knob.StepPixelSize = null;
-
-            knob.BeginPress(300f);
-            Assert.That(knob.EffectiveStepPixelSize, Is.EqualTo(39f / 200f).Within(0.0001f));
+            var withoutStepSize = Make(changes);
+            withoutStepSize.StepPixelSize = null;
+            withoutStepSize.BeginPress(300f);
+            Assert.That(withoutStepSize.EffectiveStepPixelSize, Is.EqualTo(39f / 200f).Within(0.0001f), "The 39px knob's width over its 200 steps.");
         });
     }
 
@@ -440,6 +420,89 @@ public sealed class KsTguiKnobTest : GameTest
             Assert.That(vertices.Any(v => v.Color.A <= 0.001f));
             Assert.That(vertices.Any(v => v.Color.A >= 0.99f));
         });
+    }
+
+    /// <summary>
+    ///     The triangles are kept while nothing they depend on changes, and match a knob drawn for the first time as soon as
+    ///         something does.
+    /// </summary>
+    [Test]
+    public async Task GeometryIsOnlyRebuiltWhenWhatItShowsChanges()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            const float scale = 2f;
+            KsTguiKnob Knob() => new() { MinValue = 0f, MaxValue = 100f };
+            ArraySegment<DrawVertexUV2DColor> Build(KsTguiKnob knob, XColor modulate) =>
+                knob.BuildVertices(scale, new Vector2(knob.KnobSide * scale), modulate);
+
+            var kept = Knob();
+            kept.SetValue(40f);
+
+            // A mark that working the triangles out again would overwrite.
+            var first = Build(kept, XColor.White);
+            var mark = new Vector2(-1234f, 0f);
+            first.AsSpan()[0].Position = mark;
+            Assert.That(Build(kept, XColor.White)[0].Position, Is.EqualTo(mark), "Nothing changed, so nothing should be worked out again.");
+
+            Action<KsTguiKnob>[] changes =
+            [
+                knob => knob.SetValue(60f),
+                knob => knob.Color = KsTguiColor.Red,
+                knob => knob.FillValue = 20f,
+                knob => knob.Bipolar = true,
+                knob => knob.MaxValue = 200f,
+                knob => knob.KnobSize = 2f,
+            ];
+            for (var i = 0; i < changes.Length; i++)
+            {
+                changes[i](kept);
+                var fresh = Knob();
+                fresh.SetValue(40f);
+                foreach (var change in changes.Take(i + 1))
+                    change(fresh);
+
+                AssertSame(Build(kept, XColor.White), Build(fresh, XColor.White), $"after change {i}");
+                if (i == changes.Length - 1)
+                    AssertSame(Build(kept, XColor.White.WithAlpha(0.5f)), Build(fresh, XColor.White.WithAlpha(0.5f)), "under a fade");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     As above for each thing the dial is given, on its own: a knob in a window never changes only its scale or its theme.
+    /// </summary>
+    [Test]
+    public void DialFollowsEveryPartOfItsLook()
+    {
+        var look = new KsTguiKnobDial.Look(2f, new Vector2(100f), 1f, XColor.DarkBlue, XColor.Red, 10f, 135f, 90f, XColor.White);
+        KsTguiKnobDial.Look[] others =
+        [
+            look with { UiScale = 1f },
+            look with { PixelSize = new Vector2(120f) },
+            look with { KnobSize = 1.5f },
+            look with { WindowBase = XColor.DarkGreen },
+            look with { Ring = XColor.Blue },
+            look with { CursorDegrees = 50f },
+            look with { FillStart = 180f },
+            look with { FillSweep = 45f },
+            look with { Modulate = XColor.White.WithAlpha(0.5f) },
+        ];
+
+        foreach (var other in others)
+        {
+            var kept = new KsTguiKnobDial();
+            var before = kept.Build(look).ToArray();
+            var after = kept.Build(other);
+            AssertSame(after, new KsTguiKnobDial().Build(other), $"{other}");
+            Assert.That(after.Select(vertex => (vertex.Position, vertex.Color)),
+                Is.Not.EqualTo(before.Select(vertex => (vertex.Position, vertex.Color))), $"{other} should look different.");
+        }
+    }
+
+    private static void AssertSame(ArraySegment<DrawVertexUV2DColor> actual, ArraySegment<DrawVertexUV2DColor> expected, string message)
+    {
+        Assert.That(actual.Select(vertex => (vertex.Position, vertex.Color)), Is.EqualTo(expected.Select(vertex => (vertex.Position, vertex.Color))), message);
     }
 
     /// <summary>

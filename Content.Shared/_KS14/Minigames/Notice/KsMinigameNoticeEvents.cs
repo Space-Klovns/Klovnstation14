@@ -5,15 +5,6 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Minigames.Notice;
 
-/// <summary>
-///     Server to client: a line about a minigame for this player's chat, formatted in the client's culture.
-/// </summary>
-[Serializable, NetSerializable]
-public sealed class KsMinigameChatLineEvent(KsPopupPayload message) : EntityEventArgs
-{
-    public readonly KsPopupPayload Message = message;
-}
-
 /// <summary>Server to ghost client: a line about a minigame for deadchat, formatted in the client's culture.</summary>
 [Serializable, NetSerializable]
 public sealed class KsMinigameGhostNoticeEvent(KsPopupPayload message) : EntityEventArgs

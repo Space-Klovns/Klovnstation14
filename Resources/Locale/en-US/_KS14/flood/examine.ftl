@@ -1,0 +1,11 @@
+ks-flood-countdown = A shambling pod will emerge in { $seconds } s.
+ks-flood-hold-offspring = Pod release paused. This growth already has too many living offspring.
+ks-flood-hold-population = Pod release paused. The hive has reached its population limit.
+ks-flood-hold-crowded = Pod release paused. Move nearby Flood away to make room.
+ks-flood-swarm-count = This swarm contains { $count } skittering sacs.
+ks-flood-spent = This puppet has already been reanimated.
+ks-flood-examine-converting = It is converting a corpse. Kill the skittering sac to stop the takeover.
+ks-flood-examine-feeding = It is feeding on a living host, which can still shake it off.
+ks-flood-examine-host-dead = A skittering sac is converting this corpse.
+ks-flood-examine-host-living = A skittering sac is latched onto this living host.
+ks-flood-examine-door-digested = Living tissue is working its way into the frame. Clear away the carpet beside it to stop it.

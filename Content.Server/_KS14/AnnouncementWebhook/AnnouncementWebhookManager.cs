@@ -10,6 +10,7 @@ using Content.Shared._KS14.CCVar;
 using Robust.Shared.Configuration;
 using HttpListener = SpaceWizards.HttpListener.HttpListener;
 using HttpListenerContext = SpaceWizards.HttpListener.HttpListenerContext;
+using HttpListenerRequest = SpaceWizards.HttpListener.HttpListenerRequest;
 using HttpListenerResponse = SpaceWizards.HttpListener.HttpListenerResponse;
 
 namespace Content.Server._KS14.AnnouncementWebhook;
@@ -79,9 +80,9 @@ public sealed partial class AnnouncementWebhookManager
                 var context = await _httpListener.GetContextAsync();
                 _ = Task.Run(() => ProcessRequestAsync(context));
             }
-            catch (ObjectDisposedException) when (!_enabled)
+            catch (Exception ex) when ((!_enabled || _shutdown) && ex is ObjectDisposedException or HttpListenerException)
             {
-                // shut down does this, so exit silently
+                // being switched off or shut down does this, so exit silently
                 break;
             }
             catch (HttpListenerException ex)
@@ -108,17 +109,36 @@ public sealed partial class AnnouncementWebhookManager
 
     private async Task ProcessRequestAsync(HttpListenerContext context)
     {
-        var request = context.Request;
         var response = context.Response;
 
         try
         {
+            var (statusCode, message) = await AnswerAsync(context.Request);
+            response.StatusCode = statusCode;
+            await WriteResponseAsync(response, message);
+        }
+        catch (Exception ex)
+        {
+            // Nobody left to answer.
+            _sawmill.Warning($"Could not answer a request: {ex}");
+        }
+        finally
+        {
+            // Whatever the answer: an unclosed response holds on to its connection.
+            response.Close();
+        }
+    }
+
+    /// <summary>
+    ///     Queues the announcement a request asks for, if it may.
+    /// </summary>
+    /// <returns>What to respond with.</returns>
+    private async Task<(int StatusCode, string Message)> AnswerAsync(HttpListenerRequest request)
+    {
+        try
+        {
             if (request.HttpMethod != "POST")
-            {
-                response.StatusCode = 405; // Method Not Allowed
-                await WriteResponseAsync(response, "You are only allowed to use POST here");
-                return;
-            }
+                return (405 /* Method Not Allowed */, "You are only allowed to use POST here");
 
             string body;
             using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
@@ -128,34 +148,24 @@ public sealed partial class AnnouncementWebhookManager
 
             var data = JsonSerializer.Deserialize<RequestData>(body);
             if (data == null)
-            {
-                response.StatusCode = 400;
-                await WriteResponseAsync(response, "Bad data sent");
-                return;
-            }
+                return (400 /* Bad Request */, "Bad data sent");
 
             if (data.Token != _token)
-            {
-                response.StatusCode = 401; // Unauthorized
-                await WriteResponseAsync(response, "Bad API token");
-                return;
-            }
+                return (401 /* Unauthorized */, "Bad API token");
+
+            if (data.Message == null)
+                return (400 /* Bad Request */, "No message sent");
 
             _sawmill.Info($"Received announcement message successfully: `{data.Message}`");
             _pendingAnnouncements.Enqueue(data.Message);
 
-            response.StatusCode = 200;
-            await WriteResponseAsync(response, "OK");
+            return (200 /* OK */, "OK");
         }
         catch (Exception ex)
         {
             _sawmill.Error($"Exception occurred when processing request: {ex}");
-
-            response.StatusCode = 500;
-            await WriteResponseAsync(response, $"An error occurred processing request");
+            return (500 /* Internal Server Error */, "An error occurred processing request");
         }
-
-        response.Close();
     }
 
     /// <summary>
@@ -170,5 +180,5 @@ public sealed partial class AnnouncementWebhookManager
         await response.OutputStream.WriteAsync(buffer, new CancellationTokenSource(5000).Token);
     }
 
-    private sealed record RequestData(string Token, string Message);
+    private sealed record RequestData(string? Token, string? Message);
 }

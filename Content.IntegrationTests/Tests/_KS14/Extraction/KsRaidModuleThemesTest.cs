@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Extraction.Hazards;
 using Content.Server._KS14.Extraction.Admin;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Hazards;
@@ -364,7 +365,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
         var factionSystem = Server.System<NpcFactionSystem>();
         var mapSystem = Server.System<SharedMapSystem>();
         var responseSystem = Server.System<KsRaidResponseSystem>();
-        var layoutSystem = Server.System<KsRaidLayoutSystem>();
+        var mapQuerySystem = Server.System<KsRaidMapQuerySystem>();
         var adminSystem = Server.System<KsRaidAdminSystem>();
 
         // One raid per theme and seed, whatever the module's rule lists.
@@ -375,6 +376,12 @@ public sealed class KsRaidModuleThemesTest : GameTest
             {
                 raidsToMake.Add((theme, seed));
             }
+        }
+
+        // A raid of the rule's own whose entry names no theme could not open, and these raids replace them.
+        foreach (var entry in SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).Raids)
+        {
+            Assert.That(entry.Themes, Is.Not.Empty, $"a raid of {_moduleRule} has no theme to be made of");
         }
 
         await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, raidsToMake);
@@ -506,6 +513,9 @@ public sealed class KsRaidModuleThemesTest : GameTest
 
                 CheckHazards(theme, (mapUid, raidMap), label);
 
+                var wallMountProblems = KsRaidWallMountFacing.FindProblems(SEntMan, (gridUid, gridComponent), out _, out _);
+                Assert.That(wallMountProblems, Is.Empty, $"{label}: wall mounts face no floor");
+
                 // A core can be entered: both doors of every connector, and every core room walked to.
                 var coreProblems = KsRaidTestHelpers.FindCoreAccessProblems(Pair, mapUid);
                 Assert.That(coreProblems, Is.Empty, $"{label}:\n{string.Join("\n", coreProblems)}");
@@ -545,7 +555,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     Assert.That(siteRoom?.Role, Is.EqualTo(KsRaidRoomRole.Outer), $"{label}: response site at {site.Anchor}");
                 }
 
-                Assert.That(layoutSystem.TryPickRelocationTile((mapUid, raidMap), out var relocation), Is.True, $"{label}: nowhere to re-localise to");
+                Assert.That(mapQuerySystem.TryPickRelocationTile((mapUid, raidMap), out var relocation), Is.True, $"{label}: nowhere to re-localise to");
                 var relocationTile = mapSystem.TileIndicesFor(gridUid, gridComponent, relocation);
                 var relocationRoom = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(relocationTile));
                 Assert.That(relocationRoom?.Zone, Is.EqualTo(raidMap.DeepestZone), $"{label}: re-localised to {relocationTile}");

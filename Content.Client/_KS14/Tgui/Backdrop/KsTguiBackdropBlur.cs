@@ -99,23 +99,19 @@ public sealed class KsTguiBackdropBlur(KsTguiBackdropUIController controller) : 
         drawing.SetTransform(Matrix3x2.Identity);
         drawing.Modulate = Color.White;
 
-        // Only what reaches the region is worth the work.
-        var scissor = UIBox2i.FromDimensions(Vector2i.Zero, region.Size);
-        var total = 0;
-        var transform = Matrix3x2.Identity;
+        var target = UIBox2i.FromDimensions(Vector2i.Zero, region.Size);
         foreach (var (control, position) in _earlier)
         {
-            var args = new Control.ControlRenderArguments
-            {
-                Handle = handle,
-                Total = ref total,
-                Position = position - region.TopLeft,
-                Modulate = Color.White,
-                ScissorBox = scissor,
-                CoordinateTransform = ref transform,
-            };
+            // Only what reaches the region is worth the work. This is the engine's test against a scissor box, made on these
+            //      entries only: their descendants are drawn even outside the region. Passing the engine a scissor box, to
+            //      cull those too, takes a ControlRenderArguments, whose ref fields a client's sandbox can reject.
+            var margin = control.RectDrawClipMargin;
+            var box = UIBox2i.FromDimensions(position - region.TopLeft, control.PixelSize);
+            var clipBox = new UIBox2i(box.Left - margin, box.Top - margin, box.Right + margin, box.Bottom + margin);
+            if (!target.Intersects(clipBox))
+                continue;
 
-            controller.UiManager.RenderControl(in args, control);
+            controller.UiManager.RenderControl(handle, control, position - region.TopLeft);
         }
 
         handle.SetScissor(null);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Fluidmos.Reactions;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Atmos;
@@ -42,6 +43,7 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFluidReactionSystem _reactionSystem = default!;
     [Dependency] private KsGasThermoSystem _gasThermoSystem = default!;
+    [Dependency] private KsLiquidMixtureSystem _liquidMixtureSystem = default!;
 
     /// <summary>
     ///     The longest time step a single phase step takes, however long the mixture went unprocessed.
@@ -67,13 +69,6 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
     private const float SettledPressureFraction = 0.001f;
 
     /// <summary>
-    ///     Most entries whose amounts a step keeps on the stack; more than this goes to the heap.
-    /// </summary>
-    private const int MaxStackEntries = 32;
-
-    private readonly List<(KsFluidReagentKey Key, KsFluidReagentProperties Properties)> _entries = new();
-
-    /// <summary>
     ///     One phase step for <paramref name="mixture"/>. Does nothing to mixtures that cannot hold fluid.
     /// </summary>
     public void UpdatePhases(GasMixture mixture, IGasMixtureHolder? holder)
@@ -81,81 +76,111 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         if (mixture.Immutable || !mixture.FluidCapable)
             return;
 
-        var fluid = mixture.Fluid;
+        if (!TryBeginStep(mixture, holder, out var fluid, out var deltaTime))
+            return;
+
+        var entries = _liquidMixtureSystem.Gather(mixture, fluid);
+        var step = SetUpStep(mixture, entries, deltaTime);
+        var unitsMoved = StepEntries(mixture, fluid, entries, ref step);
+        FinishStep(mixture, fluid, step, unitsMoved);
+    }
+
+    /// <summary>
+    ///     Runs the mixture's reactions, then decides whether its phases need stepping: not those of a dry mixture with
+    ///         nothing to condense, nor of a settled one nothing has touched.
+    /// </summary>
+    /// <param name="deltaTime">Seconds the step covers.</param>
+    private bool TryBeginStep(GasMixture mixture, IGasMixtureHolder? holder, [NotNullWhen(true)] out KsFluidMixture? fluid,
+        out float deltaTime)
+    {
+        fluid = mixture.Fluid;
+        deltaTime = 0f;
 
         // Reactions first, so whatever they make settles into its phase on this same step.
         if (fluid != null)
             _reactionSystem.React(mixture, fluid, holder);
 
         var temperature = mixture.Temperature;
-        var pressure = mixture.Pressure;
 
         if (fluid == null)
         {
             // A dry pipe only wakes for a linked gas past saturation, so pumped-in steam can condense.
-            if (!AnyLinkedGasCondenses(mixture, temperature))
-                return;
+            if (!_liquidMixtureSystem.AnyLinkedGasCondenses(mixture, temperature))
+                return false;
 
             fluid = mixture.Fluid = new KsFluidMixture();
         }
-        else if (fluid.PhaseSettled &&
-                 !fluid.CompositionChanged &&
-                 MathF.Abs(temperature - fluid.LastTemperature) < SettledTemperature &&
-                 MathF.Abs(pressure - fluid.LastPressure) <= SettledPressureFraction * MathF.Max(pressure, 1f))
+        else if (IsSettled(mixture, fluid, temperature))
         {
-            return;
+            return false;
         }
 
         var now = _gameTiming.CurTime;
-        var deltaTime = fluid.LastPhaseTime is { } lastTime
+        deltaTime = fluid.LastPhaseTime is { } lastTime
             ? MathF.Min((float)(now - lastTime).TotalSeconds, MaxStepSeconds)
             : FirstStepSeconds;
         fluid.LastPhaseTime = now;
+        return true;
+    }
 
-        GatherEntries(mixture, fluid);
+    /// <summary>
+    ///     Whether nothing has changed enough since the last step settled for another to do anything.
+    /// </summary>
+    private bool IsSettled(GasMixture mixture, KsFluidMixture fluid, float temperature)
+    {
+        if (!fluid.PhaseSettled ||
+            fluid.NeedsPhaseStep(_propertiesSystem) ||
+            !(MathF.Abs(temperature - fluid.LastTemperature) < SettledTemperature))
+            return false;
 
+        // Last, as the pressure has to be worked out.
+        var pressure = mixture.Pressure;
+        return MathF.Abs(pressure - fluid.LastPressure) <= SettledPressureFraction * MathF.Max(pressure, 1f);
+    }
+
+    /// <summary>
+    ///     Reads what the step starts from, and fills in the entries' activities.
+    /// </summary>
+    private PhaseStep SetUpStep(GasMixture mixture, Span<KsPhaseEntry> entries, float deltaTime)
+    {
+        var temperature = mixture.Temperature;
+        var pressure = mixture.Pressure;
         var heatCapacity = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
         var freeVolume = mixture.FreeVolume;
         var interfaceArea = mixture.Volume * KsFluidmos.PipeInterfaceAreaPerLiter;
 
-        // Each entry's amounts, read once. A mixture holds a handful of reagents, so this lives on the stack.
-        var entryCount = _entries.Count;
-        var amounts = entryCount <= MaxStackEntries
-            ? stackalloc KsFluidAmount[entryCount]
-            : new KsFluidAmount[entryCount];
-
-        for (var i = 0; i < entryCount; i++)
-        {
-            fluid.TryGetAmount(_entries[i].Key, out amounts[i]);
-        }
-
         // Each reagent's activity in its liquid (Raoult's mole fraction, times its activity coefficient when it mixes
         //     non-ideally), and the bubble point the liquid flashes down to if it is boiling.
-        var activities = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var freezingGammas = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var phaseMoles = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        ComputeActivities(amounts, activities, freezingGammas, phaseMoles, temperature);
-        var bubbleTemperature = BubbleTemperature(amounts, activities, temperature, pressure, out var flashWeight);
+        _liquidMixtureSystem.ComputeActivities(entries, temperature);
+        var bubbleTemperature = _liquidMixtureSystem.BubbleTemperature(entries, temperature, pressure, out var flashWeight);
 
-        var unitsMoved = 0f;
         var solventDensity = freeVolume > 0f ? _gasThermoSystem.ReducedSolventDensity(mixture, temperature, 1f / freeVolume) : 0f;
-        var step = new PhaseStep(heatCapacity, temperature, pressure, freeVolume, interfaceArea, deltaTime, bubbleTemperature, flashWeight, solventDensity);
+        return new PhaseStep(heatCapacity, temperature, pressure, freeVolume, interfaceArea, deltaTime, bubbleTemperature, flashWeight, solventDensity);
+    }
 
-        for (var i = 0; i < entryCount; i++)
+    /// <summary>
+    ///     Moves each entry towards its phases, one after another.
+    /// </summary>
+    /// <returns>Units that changed phase.</returns>
+    private float StepEntries(GasMixture mixture, KsFluidMixture fluid, Span<KsPhaseEntry> entries, ref PhaseStep step)
+    {
+        var unitsMoved = 0f;
+        for (var i = 0; i < entries.Length; i++)
         {
-            var (key, properties) = _entries[i];
-            ref var amount = ref amounts[i];
+            ref var entry = ref entries[i];
+            var properties = entry.Properties;
+            ref var amount = ref entry.Amount;
             var before = amount;
 
             // What is dissolved in it lowers where it freezes; worked out from before this step moved anything.
             var meltingPoint = properties.Freezable
-                ? EffectiveMeltingPoint(properties, before, freezingGammas[i], phaseMoles[i])
+                ? KsLiquidMixtureSystem.EffectiveMeltingPoint(entry)
                 : properties.MeltingPoint;
 
-            var belowTriplePoint = IsBelowTriplePoint(properties, step.Pressure, amount.Liquid > 0f ? activities[i] : 1f, meltingPoint);
+            var belowTriplePoint = IsBelowTriplePoint(properties, step.Pressure, amount.Liquid > 0f ? entry.Activity : 1f, meltingPoint);
 
             if (properties.Volatile)
-                Vaporise(mixture, ref step, properties, ref amount, activities[i], belowTriplePoint);
+                Vaporise(mixture, ref step, properties, ref amount, entry.Activity, belowTriplePoint);
 
             if (properties.Freezable)
                 Freeze(ref step, properties, ref amount, meltingPoint, belowTriplePoint);
@@ -166,9 +191,17 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
                 continue;
 
             unitsMoved += moved;
-            fluid.SetAmount(key, amount);
+            fluid.SetAmount(entry.Key, amount);
         }
 
+        return unitsMoved;
+    }
+
+    /// <summary>
+    ///     Writes the step's temperature back, drops an emptied mixture's fluid, and notes whether it has settled.
+    /// </summary>
+    private void FinishStep(GasMixture mixture, KsFluidMixture fluid, in PhaseStep step, float unitsMoved)
+    {
         mixture.Temperature = step.Temperature;
 
         if (fluid.IsEmpty)
@@ -179,66 +212,8 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
 
         fluid.LastTemperature = mixture.Temperature;
         fluid.LastPressure = mixture.Pressure;
-        fluid.MarkPhaseStepped();
-        fluid.PhaseSettled = MathF.Abs(mixture.Temperature - temperature) < SettledTemperature && unitsMoved < SettledUnits;
-    }
-
-    /// <summary>
-    ///     The volatile reagents to step: every entry, plus each linked gas present with no entry of its own.
-    /// </summary>
-    private void GatherEntries(GasMixture mixture, KsFluidMixture fluid)
-    {
-        _entries.Clear();
-
-        for (var i = 0; i < fluid.Reagents.Count; i++)
-        {
-            var key = fluid.Reagents.GetKey(i);
-            if (_propertiesSystem.TryGetProperties(key.Prototype, out var properties))
-                _entries.Add((key, properties));
-        }
-
-        var byGas = _propertiesSystem.ByGas;
-        for (var gas = 0; gas < byGas.Length; gas++)
-        {
-            if (byGas[gas] is not { } properties || mixture.GetMoles(gas) <= KsFluidmos.MinVaporMoles)
-                continue;
-
-            var key = new KsFluidReagentKey(properties.Id, null);
-            if (!fluid.Reagents.ContainsKey(key))
-                _entries.Add((key, properties));
-        }
-    }
-
-    /// <summary>
-    ///     Whether any linked gas in a dry mixture is past saturation, below its critical temperature.
-    /// </summary>
-    /// <param name="linePressure">
-    ///     The pressure a packet flows at, which sets its partial pressures by mole fraction. Without it, they come from
-    ///         the mixture's own volume.
-    /// </param>
-    private bool AnyLinkedGasCondenses(GasMixture mixture, float temperature, float? linePressure = null)
-    {
-        var byGas = _propertiesSystem.ByGas;
-        for (var gas = 0; gas < byGas.Length; gas++)
-        {
-            if (byGas[gas] is not { } properties)
-                continue;
-
-            var moles = mixture.GetMoles(gas);
-            if (moles <= KsFluidmos.MinVaporMoles || temperature >= properties.CriticalTemperature || !properties.Volatile)
-                continue;
-
-            if (temperature < properties.MinActiveTemperature)
-                return true;
-
-            var partialPressure = linePressure is { } pressure
-                ? pressure * moles / mixture.TotalMoles
-                : moles * Atmospherics.R * temperature / mixture.Volume;
-            if (partialPressure > KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature))
-                return true;
-        }
-
-        return false;
+        fluid.MarkPhaseStepped(_propertiesSystem);
+        fluid.PhaseSettled = MathF.Abs(mixture.Temperature - step.StartTemperature) < SettledTemperature && unitsMoved < SettledUnits;
     }
 
     /// <summary>
@@ -287,11 +262,10 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         var maxLatentMoles = latentHeat > 0f
             ? step.HeatCapacity * KsFluidmos.MaxPhaseDeltaT / latentHeat * molesPerUnit
             : float.PositiveInfinity;
-        float moles;
-
         // A supercritical gas around it dissolves it, raising the vapor it holds in equilibrium. Not boiling: the bubble
         //     point and the flash are left as they were, so it dissolves at the Hertz–Knudsen rate.
-        var enhancement = step.SolventDensity > 1f ? MathF.Exp(SupercriticalLogEnhancement(properties, step.SolventDensity, temperature)) : 1f;
+        var enhancement = step.SolventDensity > 1f ? MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, step.SolventDensity, temperature)) : 1f;
+        float moles;
 
         if (temperature < properties.MinActiveTemperature && enhancement <= 1f)
         {
@@ -315,40 +289,65 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
                 return;
 
             // The liquid boils as a whole, at its bubble point: a single reagent's own boiling point at this pressure.
-            var flashPoint = step.BubbleTemperature;
-            if (!fromSolid && gap > 0f && temperature > flashPoint && amount.Liquid > 0f)
-            {
-                // Flash: limited by energy, down to the bubble point at this pressure, and by equilibrium. The energy
-                //     is shared by what each reagent adds to the vapor pressure, so no reagent gets it for being first.
-                var weight = moleFraction * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, step.StartTemperature);
-                var flashShare = step.FlashWeight > 0f ? MathF.Min(weight / step.FlashWeight, 1f) : 1f;
-                step.FlashWeight -= weight;
-
-                var units = KsPhaseMath.UnitsToReach(step.HeatCapacity, temperature, flashPoint, latentHeat, heatCapacityChange);
-                moles = MathF.Min(MathF.Max(units, 0f) * flashShare * molesPerUnit, gap);
-            }
-            else
-            {
-                var partialPressure = vaporMoles * Atmospherics.R * temperature / step.FreeVolume;
-                var flux = KsPhaseMath.HertzKnudsenFlux(
-                    KsFluidmos.HertzKnudsenAlpha,
-                    moleFraction * saturationPressure * enhancement - partialPressure,
-                    properties.InverseSqrtTwoPiMR,
-                    temperature);
-                moles = flux * step.InterfaceArea * step.DeltaTime;
-
-                // Never overshoot equilibrium, nor move more latent heat than the step allows.
-                moles = gap >= 0f ? MathF.Min(moles, gap) : MathF.Max(moles, gap);
-                moles = Math.Clamp(moles, -maxLatentMoles, maxLatentMoles);
-            }
+            moles = !fromSolid && gap > 0f && temperature > step.BubbleTemperature && amount.Liquid > 0f
+                ? FlashMoles(ref step, properties, moleFraction, latentHeat, heatCapacityChange, gap)
+                : DiffuseMoles(step, properties, vaporMoles, moleFraction * saturationPressure * enhancement, gap, maxLatentMoles);
         }
 
         moles = Math.Clamp(moles, -vaporMoles, sourceUnits * molesPerUnit);
         if (moles == 0f || !float.IsFinite(moles))
             return;
 
-        var changedUnits = moles / molesPerUnit;
-        step.Temperature = KsPhaseMath.TemperatureAfter(step.HeatCapacity, temperature, changedUnits, latentHeat, heatCapacityChange);
+        ApplyVaporisation(mixture, ref step, properties, ref amount, moles, latentHeat, heatCapacityChange, fromSolid);
+    }
+
+    /// <summary>
+    ///     Moles a boiling liquid flashes off: limited by energy, down to the bubble point at this pressure, and by
+    ///         equilibrium. The energy is shared by what each reagent adds to the vapor pressure, so no reagent gets it
+    ///         for being first.
+    /// </summary>
+    /// <param name="gap">Moles short of equilibrium.</param>
+    private static float FlashMoles(ref PhaseStep step, KsFluidReagentProperties properties, float moleFraction, float latentHeat,
+        float heatCapacityChange, float gap)
+    {
+        var weight = moleFraction * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, step.StartTemperature);
+        var flashShare = step.FlashWeight > 0f ? MathF.Min(weight / step.FlashWeight, 1f) : 1f;
+        step.FlashWeight -= weight;
+
+        var units = KsPhaseMath.UnitsToReach(step.HeatCapacity, step.Temperature, step.BubbleTemperature, latentHeat, heatCapacityChange);
+        return MathF.Min(MathF.Max(units, 0f) * flashShare * properties.MolesPerUnit, gap);
+    }
+
+    /// <summary>
+    ///     Moles evaporating (negative: condensing) over the step at the Hertz–Knudsen rate.
+    /// </summary>
+    /// <param name="vaporPressure">The pressure its vapor would be at in equilibrium.</param>
+    /// <param name="gap">Moles short of equilibrium; negative past it.</param>
+    private static float DiffuseMoles(in PhaseStep step, KsFluidReagentProperties properties, float vaporMoles, float vaporPressure,
+        float gap, float maxLatentMoles)
+    {
+        var temperature = step.Temperature;
+        var partialPressure = vaporMoles * Atmospherics.R * temperature / step.FreeVolume;
+        var flux = KsPhaseMath.HertzKnudsenFlux(
+            KsFluidmos.HertzKnudsenAlpha,
+            vaporPressure - partialPressure,
+            properties.InverseSqrtTwoPiMR,
+            temperature);
+        var moles = flux * step.InterfaceArea * step.DeltaTime;
+
+        // Never overshoot equilibrium, nor move more latent heat than the step allows.
+        moles = gap >= 0f ? MathF.Min(moles, gap) : MathF.Max(moles, gap);
+        return Math.Clamp(moles, -maxLatentMoles, maxLatentMoles);
+    }
+
+    /// <summary>
+    ///     Moves <paramref name="moles"/> into the vapor (negative: out of it), with the latent heat.
+    /// </summary>
+    private static void ApplyVaporisation(GasMixture mixture, ref PhaseStep step, KsFluidReagentProperties properties,
+        ref KsFluidAmount amount, float moles, float latentHeat, float heatCapacityChange, bool fromSolid)
+    {
+        var changedUnits = moles / properties.MolesPerUnit;
+        step.Temperature = KsPhaseMath.TemperatureAfter(step.HeatCapacity, step.Temperature, changedUnits, latentHeat, heatCapacityChange);
         step.HeatCapacity += changedUnits * heatCapacityChange;
 
         if (fromSolid)
@@ -443,17 +442,5 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         ///     The mixture's reduced supercritical solvent density, <see cref="KsGasThermoSystem.ReducedSolventDensity(GasMixture, float, float)"/>.
         /// </summary>
         public readonly float SolventDensity = solventDensity;
-    }
-
-    /// <summary>
-    ///     The log of how far a supercritical solvent of <paramref name="solventDensity"/> raises the reagent's vapor
-    ///         pressure. Nothing for a linked reagent past its own critical temperature, whose gas is the solvent.
-    /// </summary>
-    private static float SupercriticalLogEnhancement(KsFluidReagentProperties properties, float solventDensity, float temperature)
-    {
-        if (solventDensity <= 1f || properties.Linked && temperature >= properties.CriticalTemperature)
-            return 0f;
-
-        return KsPhaseMath.SupercriticalLogEnhancement(solventDensity, properties.SupercriticalAffinity);
     }
 }

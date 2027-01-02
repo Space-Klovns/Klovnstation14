@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Squad;
 using Content.Server._KS14.NPC.Squad;
@@ -29,9 +30,54 @@ public sealed class KsNpcCombatReactionTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
+    public static PoolSettings NoLightTree => new() { Connected = false, ServerLightTree = false };
+
+    private const string SingleGun = "KsCombatReactionTestSingleGun";
+    private const string PelletGun = "KsCombatReactionTestPelletGun";
+    private const double GunDegrees = 2;
+    private const double PelletDegrees = 20;
+    private const int PelletCount = 6;
+
+    // Two guns alike in all but their round.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsCombatReactionTestSingleGun
+  components:
+  - type: Item
+  - type: Gun
+    minAngle: 2
+    maxAngle: 2
+  - type: BasicEntityAmmoProvider
+    proto: KsNpcTestCartridge
+
+- type: entity
+  parent: KsCombatReactionTestSingleGun
+  id: KsCombatReactionTestPelletGun
+  components:
+  - type: BasicEntityAmmoProvider
+    proto: KsCombatReactionTestPelletCartridge
+
+- type: entity
+  parent: KsNpcTestCartridge
+  id: KsCombatReactionTestPelletCartridge
+  components:
+  - type: CartridgeAmmo
+    proto: KsCombatReactionTestPellets
+
+- type: entity
+  parent: KsNpcTestBullet
+  id: KsCombatReactionTestPellets
+  components:
+  - type: ProjectileSpread
+    proto: KsNpcTestBullet
+    count: 6
+    spread: 20
+";
+
     /// <summary>
     ///     A calm NPC holds fire on a target it has only just seen, and reacts once its reaction time (0.6s on the
-    ///         test mob) has passed.
+    ///         test mob) has passed. An alert one - already in combat - reacts at once.
     /// </summary>
     [Test]
     public async Task TestReactionTimeDelaysFirstReaction()
@@ -45,6 +91,17 @@ public sealed class KsNpcCombatReactionTest : GameTest
             Assert.That(perceptionSystem.TryGetContact(npcUid, targetUid, out var contact) && contact.State == NpcContactState.Visible,
                 "the target should be in sight");
             Assert.That(contact.Reacted, Is.False, "a target seen for the first time should not be reacted to yet");
+
+            // The same first look at the same target, by one that is already in combat.
+            var alertUid = SpawnAt(entManager, LonerMob, entManager.GetComponent<TransformComponent>(npcUid).GridUid!.Value, 0, 1);
+            entManager.System<NPCSystem>().SleepNPC(alertUid);
+            entManager.GetComponent<HTNComponent>(alertUid).Blackboard
+                .SetValue(EnsureVirtualMarkerOperator.MarkerSet, new HashSet<string> { "OpInCombat" });
+
+            perceptionSystem.UpdateNow(alertUid);
+            Assert.That(perceptionSystem.TryGetContact(alertUid, targetUid, out var alertContact) && alertContact.State == NpcContactState.Visible,
+                "the target should be in sight of the alert NPC");
+            Assert.That(alertContact.Reacted, "an NPC already in combat should react at once");
         });
 
         await Pair.RunTicksSync(24); // 0.8s
@@ -137,11 +194,16 @@ public sealed class KsNpcCombatReactionTest : GameTest
 
     /// <summary>
     ///     Whether the NPC was going somewhere when it lost sight of a target is remembered with it: one on the move
-    ///         carries on after it, one holding still waits for it to show itself again.
+    ///         carries on after it, one holding still waits for it to show itself again. One juking about in a firefight is
+    ///         holding, however it moves, unless it has had no shot yet: then it is on its way to one.
     /// </summary>
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TestLosingSightRecordsWhetherObserverWasMoving(bool moving)
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(true, false, true)]
+    [TestCase(true, false, true, true, true)]
+    [TestCase(true, true, true, true)]
+    [TestCase(false, false, true, true)]
+    public async Task TestLosingSightRecordsWhetherObserverWasMoving(bool moving, bool recordsMoving, bool juking = false, bool shooting = false, bool hasHadShot = false)
     {
         var (entManager, npcUid, targetUid) = await SetUpLoner();
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
@@ -155,32 +217,22 @@ public sealed class KsNpcCombatReactionTest : GameTest
             if (moving)
                 entManager.EnsureComponent<NPCSteeringComponent>(npcUid);
 
+            if (juking)
+                entManager.EnsureComponent<NPCJukeComponent>(npcUid);
+
+            if (shooting)
+            {
+                var rangedComponent = entManager.EnsureComponent<NPCRangedCombatComponent>(npcUid);
+                rangedComponent.Target = targetUid;
+                rangedComponent.KsLastTargetInLos = hasHadShot ? targetUid : null;
+            }
+
             transformSystem.SetCoordinates(targetUid, entManager.GetComponent<TransformComponent>(targetUid).Coordinates.Offset(new System.Numerics.Vector2(0f, 20f)));
             perceptionSystem.UpdateNow(npcUid);
 
             perceptionSystem.TryGetContact(npcUid, targetUid, out var contact);
             Assert.That(contact.State, Is.EqualTo(NpcContactState.Lost));
-            Assert.That(contact.ObserverWasMoving, Is.EqualTo(moving));
-        });
-    }
-
-    /// <summary>
-    ///     An alert NPC - already in combat - reacts at once.
-    /// </summary>
-    [Test]
-    public async Task TestAlertNpcReactsAtOnce()
-    {
-        var (entManager, npcUid, targetUid) = await SetUpLoner();
-        var perceptionSystem = entManager.System<NpcPerceptionSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            entManager.GetComponent<HTNComponent>(npcUid).Blackboard
-                .SetValue(EnsureVirtualMarkerOperator.MarkerSet, new HashSet<string> { "OpInCombat" });
-
-            perceptionSystem.UpdateNow(npcUid);
-            perceptionSystem.TryGetContact(npcUid, targetUid, out var contact);
-            Assert.That(contact.Reacted, "an NPC already in combat should react at once");
+            Assert.That(contact.ObserverWasMoving, Is.EqualTo(recordsMoving));
         });
     }
 
@@ -290,8 +342,8 @@ public sealed class KsNpcCombatReactionTest : GameTest
     }
 
     /// <summary>
-    ///     A buckshot shotgun counts its pellet spread, so the NPC's preferred firing distance is close - not the
-    ///         dozens of tiles a 2-degree single projectile gets.
+    ///     A gun that fires pellets counts their spread on top of its own, so the NPC's preferred firing distance is close,
+    ///         not the dozens of tiles the same gun gets with a single projectile.
     /// </summary>
     [Test]
     public async Task TestShotgunFiringDistanceCountsPellets()
@@ -302,18 +354,23 @@ public sealed class KsNpcCombatReactionTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
         {
-            var shotgunUid = entManager.SpawnEntity("WeaponShotgunKammerer", entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
-            Assert.That(gunSystem.TryGetGun(shotgunUid, out var gunEntity), "the shotgun should be a gun");
+            var coordinates = entManager.GetComponent<TransformComponent>(npcUid).Coordinates;
+            Assert.That(gunSystem.TryGetGun(entManager.SpawnEntity(SingleGun, coordinates), out var singleGun), "the single-shot gun should be a gun");
+            Assert.That(gunSystem.TryGetGun(entManager.SpawnEntity(PelletGun, coordinates), out var pelletGun), "the pellet gun should be a gun");
 
-            var (spread, projectiles) = jukeSystem.GetShotSpread(gunEntity);
+            var (singleSpread, singleProjectiles) = jukeSystem.GetShotSpread(singleGun);
+            var (pelletSpread, pelletProjectiles) = jukeSystem.GetShotSpread(pelletGun);
 
             Assert.Multiple(() =>
             {
-                Assert.That(projectiles, Is.GreaterThan(1), "buckshot fires several pellets");
-                Assert.That(spread.Degrees, Is.GreaterThan(gunEntity.Comp.MaxAngleModified.Degrees),
-                    "the pellet spread should widen the gun's own");
-                Assert.That(jukeSystem.GetDesiredFiringDistance(targetUid, spread, 1.8f), Is.LessThan(5f),
-                    "a shotgun's preferred distance should be close range");
+                Assert.That(singleProjectiles, Is.EqualTo(1), "a plain cartridge fires one projectile");
+                Assert.That(singleSpread.Degrees, Is.EqualTo(GunDegrees).Within(0.01), "with one projectile the spread is the gun's own");
+                Assert.That(pelletProjectiles, Is.EqualTo(PelletCount), "every pellet counts");
+                Assert.That(pelletSpread.Degrees, Is.EqualTo(GunDegrees + PelletDegrees).Within(0.01), "the pellet spread should widen the gun's own");
+                Assert.That(jukeSystem.GetDesiredFiringDistance(targetUid, singleSpread, 1.8f), Is.GreaterThan(10f),
+                    "with one projectile the same gun should be good at a long range");
+                Assert.That(jukeSystem.GetDesiredFiringDistance(targetUid, pelletSpread, 1.8f), Is.InRange(0.5f, 5f),
+                    "a gun firing pellets should be good at close range");
             });
         });
     }
@@ -363,41 +420,47 @@ public sealed class KsNpcCombatReactionTest : GameTest
     }
 
     /// <summary>
-    ///     Light detection switched on without a server light tree - the ordinary test server has none - does not
-    ///         hide anyone: every target counts as lit.
+    ///     Light detection switched on without a server light tree does not
+    ///         hide anyone: every target counts as lit. Nor does turning the light tree cvar on mid-round: that builds no
+    ///         tree, being only read at startup, so light detection must not believe there is one.
     /// </summary>
     [Test]
+    [PairConfig(nameof(NoLightTree))]
     public async Task TestLightDetectionWithoutLightTreeTreatsTargetsAsLit()
     {
         await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Content.Shared._KS14.CCVar.KsCCVars.NpcLightDetection, true);
-        await AssertTargetsCountAsLitWithoutLightTree();
-    }
-
-    /// <summary>
-    ///     Turning the server light tree cvar on mid-round builds no tree - it is only read at startup - so it must
-    ///         not make light detection believe there is one, and leave every target reading as pitch dark.
-    /// </summary>
-    [Test]
-    public async Task TestLightTreeCvarTurnedOnMidRoundTreatsTargetsAsLit()
-    {
-        await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Content.Shared._KS14.CCVar.KsCCVars.NpcLightDetection, true);
-        await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Robust.Shared.CVars.LookupEnableServerLightTree, true);
-        await AssertTargetsCountAsLitWithoutLightTree();
-    }
-
-    private async Task AssertTargetsCountAsLitWithoutLightTree()
-    {
-        var (entManager, _, targetUid) = await SetUpPair();
+        var (entManager, npcUid, targetUid) = await SetUpPair();
         var lightDetectionSystem = entManager.System<NpcLightDetectionSystem>();
 
         await Pair.Server.WaitAssertion(() =>
         {
-            var mapUid = entManager.GetComponent<TransformComponent>(targetUid).MapUid!.Value;
-            Assert.That(entManager.HasComponent<Robust.Shared.ComponentTrees.LightTreeComponent>(mapUid), Is.False,
-                "this test server should have no light tree");
+            AssertNoLightTree(entManager, targetUid);
             Assert.That(lightDetectionSystem.GetLightLevel(targetUid), Is.EqualTo(1f),
                 "with no light tree to compute from, a target should count as lit");
+            Assert.That(entManager.HasComponent<Content.Server._KS14.NPC.Components.NpcLightLevelCacheComponent>(targetUid), "light detection should be on, and have worked the level out");
         });
+
+        await OverrideCVar(Content.IntegrationTests.Fixtures.Attributes.Side.Server, Robust.Shared.CVars.LookupEnableServerLightTree, true);
+
+        // On the map there was, and on one made since. Not the same target: its level is worked out once a tick and kept.
+        var (_, _, laterTargetUid) = await SetUpPair();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            AssertNoLightTree(entManager, npcUid);
+            Assert.That(lightDetectionSystem.GetLightLevel(npcUid), Is.EqualTo(1f),
+                "with the light tree cvar turned on and still no tree, a target should count as lit");
+
+            AssertNoLightTree(entManager, laterTargetUid);
+            Assert.That(lightDetectionSystem.GetLightLevel(laterTargetUid), Is.EqualTo(1f),
+                "nor should a target on a map made with the cvar on be in the dark");
+        });
+    }
+
+    private static void AssertNoLightTree(IEntityManager entManager, EntityUid uid)
+    {
+        var mapUid = entManager.GetComponent<TransformComponent>(uid).MapUid!.Value;
+        Assert.That(entManager.HasComponent<Robust.Shared.ComponentTrees.LightTreeComponent>(mapUid), Is.False,
+            "this test server should have no light tree");
     }
 
     private static void ApplyEffects(NPCBlackboard blackboard, Dictionary<string, object>? effects)

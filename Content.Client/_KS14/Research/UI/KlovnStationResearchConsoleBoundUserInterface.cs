@@ -68,13 +68,12 @@ public sealed partial class KlovnStationResearchConsoleBoundUserInterface : Boun
             return;
 
         // Efficiently update without full panel rebuilds
-        if (!_consoleMenu.List.SequenceEqual(castState.Researches))
-        {
+        var researchesChanged = !_consoleMenu.List.SequenceEqual(castState.Researches);
+        if (researchesChanged)
             _consoleMenu.UpdatePanels(castState.Researches);
-        }
-        else if (_consoleMenu.Points != castState.Points) // Only update points if techs haven't changed
-        {
+
+        // The tiers it shows follow the technologies too
+        if (researchesChanged || _consoleMenu.Points != castState.Points)
             _consoleMenu.UpdateInformationPanel(castState.Points);
-        }
     }
 }

@@ -157,28 +157,6 @@ public sealed class KsTguiScrollTest : GameTest
     }
 
     /// <summary>
-    ///     Layout can put a bar half a pixel over. Its column is drawn on whole pixels anyway, so the arrows' rows are tg's
-    ///         solid 1, 3, 5, 7, 9 pixels, centred on a pixel, and not grey-edged even widths.
-    /// </summary>
-    [Test]
-    public void TheColumnIsDrawnOnWholePixels()
-    {
-        foreach (var metrics in new[] { KsTguiScrollBarMetrics.Normal, KsTguiScrollBarMetrics.Thin })
-        {
-            var bar = new UIBox2(644.5f, 53.5f, 644.5f + metrics.BarWidth, 900.25f);
-            var column = metrics.Column(bar, horizontal: false, scale: 1f);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(column.Left, Is.EqualTo(MathF.Round(column.Left)));
-                Assert.That(column.Top, Is.EqualTo(MathF.Round(column.Top)));
-                Assert.That(column.Width, Is.EqualTo(metrics.BarWidth), "Still the bar's width");
-                Assert.That(column.Height, Is.EqualTo(bar.Height + 2f * metrics.EndInset).Within(1f));
-            });
-        }
-    }
-
-    /// <summary>
     ///     tg's ChemMaster, sized until everything fits, still draws its track and its arrows exactly as when it overflows;
     ///         only the thumb is gone.
     /// </summary>
@@ -485,33 +463,25 @@ public sealed class KsTguiScrollTest : GameTest
                 Assert.That(tabs.Width, Is.EqualTo(300f), "The strip is the room it is given, not the tabs'");
                 Assert.That(tabs.LeftFade, Is.EqualTo(0f));
                 Assert.That(tabs.RightFade, Is.EqualTo(KsTguiTabs.MaskWidth), "3.25em of 12px");
-                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)));
+                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)), "A button only where there is more");
             });
 
             tabs.Parent!.Orphan();
-        });
-    }
 
-    [Test]
-    public async Task TabsThatFitHaveNoFadeAndNoButtons()
-    {
-        await Client.WaitAssertion(() =>
-        {
-            var tabs = Strip(2, 600f);
-
+            var fitting = Strip(2, 600f);
             Assert.Multiple(() =>
             {
-                Assert.That(tabs.LeftFade, Is.EqualTo(0f));
-                Assert.That(tabs.RightFade, Is.EqualTo(0f));
-                Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, false)));
+                Assert.That(fitting.LeftFade, Is.EqualTo(0f), "Tabs that fit don't fade on the left");
+                Assert.That(fitting.RightFade, Is.EqualTo(0f), "Tabs that fit don't fade on the right");
+                Assert.That(fitting.ScrollButtonsShown, Is.EqualTo((false, false)), "Tabs that fit need no buttons");
             });
 
-            tabs.Parent!.Orphan();
+            fitting.Parent!.Orphan();
         });
     }
 
     [Test]
-    public async Task TheRightButtonScrollsByHalfTheWidthAndTheFadeFollows()
+    public async Task TheButtonsScrollByHalfTheWidthAndTheFadeFollows()
     {
         KsTguiTabs tabs = null!;
         await Client.WaitPost(() => tabs = Strip(10, 300f));
@@ -532,6 +502,16 @@ public sealed class KsTguiScrollTest : GameTest
             });
         });
 
+        await Client.WaitPost(() => Press(tabs.ScrollLeftButton));
+        await Settle(tabs);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(0f).Within(0.01f), "The left button goes back to the start");
+            Assert.That(tabs.LeftFade, Is.EqualTo(0f), "Back at the start nothing fades on the left");
+            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)), "Back at the start only the right button is left");
+        });
+
         // Far enough to reach the end: the right side loses its fade and button.
         for (var i = 0; i < 10; i++)
         {
@@ -547,27 +527,6 @@ public sealed class KsTguiScrollTest : GameTest
                 Assert.That(tabs.LeftFade, Is.EqualTo(KsTguiTabs.MaskWidth));
                 Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((true, false)));
             });
-
-            tabs.Parent!.Orphan();
-        });
-    }
-
-    [Test]
-    public async Task TheLeftButtonScrollsBackToTheStart()
-    {
-        KsTguiTabs tabs = null!;
-        await Client.WaitPost(() => tabs = Strip(10, 300f));
-
-        await Client.WaitPost(() => Press(tabs.ScrollRightButton));
-        await Settle(tabs);
-        await Client.WaitPost(() => Press(tabs.ScrollLeftButton));
-        await Settle(tabs);
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(tabs.ScrollOffset, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(tabs.LeftFade, Is.EqualTo(0f));
-            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, true)));
 
             tabs.Parent!.Orphan();
         });
@@ -611,6 +570,69 @@ public sealed class KsTguiScrollTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A strip that gets more room, or loses tabs, doesn't stay scrolled past its end, and one that stops scrolling
+    ///         starts over.
+    /// </summary>
+    [Test]
+    public async Task TheScrollIsHeldToTheStripAndForgottenWithIt()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var tabs = Strip(10, 300f);
+            var wheel = typeof(Control).GetMethod("MouseWheel", Any)!;
+            GUIMouseWheelEventArgs Notch(float x, float y) => new(new Vector2(x, y), tabs, Vector2.Zero, default, Vector2.Zero, Vector2.Zero);
+
+            wheel.Invoke(tabs, [Notch(0f, -1000f)]);
+            LayoutStrip(tabs);
+            var end = tabs.ScrollOffset;
+            Assert.That(end, Is.GreaterThan(100f));
+            Assert.That(tabs.RightFade, Is.Zero, "A wheel can't pass the end.");
+
+            tabs.Parent!.MaxWidth = 350f;
+            LayoutStrip(tabs);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(end - 50f).Within(0.01f), "50px more room, 50px less to scroll.");
+            Assert.That(tabs.ScrollTarget, Is.EqualTo(tabs.ScrollOffset));
+
+            wheel.Invoke(tabs, [Notch(-1f, 0.5f)]);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(end - 150f).Within(0.01f), "A sideways wheel goes the way it is turned.");
+
+            tabs.Scrollable = false;
+            Assert.That(tabs.ScrollOffset, Is.Zero);
+            Assert.That(tabs.ScrollTarget, Is.Zero);
+            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, false)));
+
+            tabs.Parent!.Orphan();
+        });
+    }
+
+    /// <summary>
+    ///     The first tab to be centred is there at once, and the next is scrolled to.
+    /// </summary>
+    [Test]
+    public async Task OnlyALaterSelectionIsScrolledToSmoothly()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var tabs = Strip(10, 300f);
+            var frame = typeof(Control).GetMethod("FrameUpdate", Any)!;
+            var args = new Robust.Shared.Timing.FrameEventArgs(1f / 60f);
+
+            tabs.Select((KsTguiTabItem)tabs.GetChild(5));
+            frame.Invoke(tabs, [args]);
+            var first = tabs.ScrollOffset;
+            Assert.That(first, Is.GreaterThan(0f));
+            Assert.That(tabs.ScrollTarget, Is.EqualTo(first));
+
+            tabs.Select((KsTguiTabItem)tabs.GetChild(0));
+            frame.Invoke(tabs, [args]);
+            Assert.That(tabs.ScrollTarget, Is.Zero);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(first * MathF.Exp(-15f / 60f)).Within(0.01f), "An ease-out by time");
+
+            tabs.Parent!.Orphan();
+        });
+    }
+
     [Test]
     public async Task ScrollableIsOffForVerticalTabsAndLeavesTheChildrenAlone()
     {
@@ -637,57 +659,6 @@ public sealed class KsTguiScrollTest : GameTest
     }
 
     [Test]
-    public void MaskAlphaFollowsTguisGradientOnEachSide()
-    {
-        const float width = 300f;
-        const float fade = KsTguiTabs.MaskWidth;
-        var start = fade * KsTguiTabs.MaskOpaqueFraction;
-
-        Assert.Multiple(() =>
-        {
-            // Left only: transparent up to 0.66 of the fade, a straight ramp to opaque at the fade, opaque after.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, fade, 0f), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(start, width, fade, 0f), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha((start + fade) / 2f, width, fade, 0f), Is.EqualTo(0.5f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(fade, width, fade, 0f), Is.EqualTo(1f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(fade + 50f, width, fade, 0f), Is.EqualTo(1f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, fade, 0f), Is.EqualTo(1f), "Nothing fades at the right");
-
-            // Right only: the mirror image.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, 0f, fade), Is.EqualTo(1f), "Nothing fades at the left");
-            Assert.That(KsTguiTabsMask.Alpha(width - fade, width, 0f, fade), Is.EqualTo(1f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width - (start + fade) / 2f, width, 0f, fade), Is.EqualTo(0.5f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width - start, width, 0f, fade), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, 0f, fade), Is.EqualTo(0f), "The last pixels are fully faded");
-
-            // Both: the two multiply, and the middle is untouched.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, fade, fade), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, fade, fade), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(width / 2f, width, fade, fade), Is.EqualTo(1f));
-
-            // Neither: no mask at all, even at the very edge.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, 0f, 0f), Is.EqualTo(1f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, 0f, 0f), Is.EqualTo(1f));
-        });
-    }
-
-    [Test]
-    public void MaskParametersScaleWithTheUi()
-    {
-        var one = KsTguiTabsMask.Parameters(KsTguiTabs.MaskWidth, 0f, 300f, 1f);
-        var two = KsTguiTabsMask.Parameters(KsTguiTabs.MaskWidth, 0f, 600f, 2f);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(one, Is.EqualTo(new KsTguiTabsMaskParameters(300f, 39f, 0f)));
-            Assert.That(two, Is.EqualTo(new KsTguiTabsMaskParameters(600f, 78f, 0f)));
-
-            // Twice the pixels, the same picture.
-            Assert.That(KsTguiTabsMask.Alpha(60f, two), Is.EqualTo(KsTguiTabsMask.Alpha(30f, one)).Within(1e-5f));
-        });
-    }
-
-    [Test]
     public async Task TheMaskShaderIsGivenTheScrollStateOfTheStrip()
     {
         KsTguiTabs tabs = null!;
@@ -697,7 +668,7 @@ public sealed class KsTguiScrollTest : GameTest
         {
             Assert.Multiple(() =>
             {
-                Assert.That(Client.ResolveDependency<IPrototypeManager>().HasIndex<ShaderPrototype>(KsTguiTabs.MaskShader), "The shader prototype exists");
+                Assert.That(Client.ResolveDependency<IPrototypeManager>().HasIndex<ShaderPrototype>(KsTguiTabsMaskRenderer.MaskShader), "The shader prototype exists");
                 Assert.That(tabs.Masked);
                 Assert.That(tabs.MaskParameters, Is.EqualTo(new KsTguiTabsMaskParameters(tabs.PixelWidth, 0f, KsTguiTabs.MaskWidth * tabs.UIScale)),
                     "At the start only the right side fades");

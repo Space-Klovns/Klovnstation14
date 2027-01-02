@@ -5,7 +5,7 @@ namespace Content.Server._KS14.NPC.Perception;
 ///         hide - and a reaction time before it engages one it has only just spotted. Kept up to date by
 ///         <see cref="NpcPerceptionSystem"/>; HTN reads it through <c>PerceivedContactsQuery</c> and friends.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(NpcPerceptionSystem))]
 public sealed partial class NpcPerceptionComponent : Component
 {
@@ -13,7 +13,7 @@ public sealed partial class NpcPerceptionComponent : Component
     ///     How often what the NPC can see is re-checked.
     /// </summary>
     [DataField]
-    public TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.2);
+    public TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.1);
 
     /// <summary>
     ///     How long a hostile out of sight is remembered.
@@ -147,7 +147,7 @@ public sealed partial class NpcPerceptionComponent : Component
 
     /// <summary>
     ///     How far ahead of where a lost hostile was last seen, in seconds of its last velocity, the NPC guesses it
-    ///         has got to. A squad's hunt keeps asking through its watch (<c>NpcSquadTacticsSystem.UpdatePrediction</c>),
+    ///         has got to. A squad's hunt keeps asking through its watch (<c>NpcHuntSystem.UpdatePrediction</c>),
     ///         so the guess moves on up to this long after the loss.
     /// </summary>
     [DataField]
@@ -211,9 +211,11 @@ public sealed partial class NpcPerceptionComponent : Component
     #endregion
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextUpdate;
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextCallout;
 
     /// <summary>

@@ -2,8 +2,6 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
-using Content.Server.NPC.HTN;
-using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
@@ -12,9 +10,6 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 
 public sealed partial class TacticalPositionOperator
 {
-    /// <inheritdoc/>
-    public HTNPlanState ShutdownState => HTNPlanState.TaskFinished;
-
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(
         NPCBlackboard blackboard, CancellationToken cancelToken)
     {
@@ -25,8 +20,7 @@ public sealed partial class TacticalPositionOperator
         // anti-stacking for the marker pool is out of scope (mappers already space markers out).
         if (MarkerPrototype is not null)
         {
-            var markerResult = _npcUtilitySystem.GetEntities(blackboard, MarkerPrototype);
-            var markerTarget = markerResult.GetHighest();
+            var markerTarget = _npcUtilitySystem.KsGetHighest(blackboard, MarkerPrototype);
 
             if (markerTarget.IsValid())
             {
@@ -103,13 +97,12 @@ public sealed partial class TacticalPositionOperator
             return NoSpot();
         }
 
-        _npcTacticalPositionClaimSystem.Claim(owner, best.Coordinates, GetClaimTtl(blackboard), ClaimClearanceRadius);
-
         SendDebugFrame(owner, debugCandidates, best.Coordinates);
 
         return (true, new Dictionary<string, object>
         {
             { KeyCoordinates, best.Coordinates },
+            { PickedKey, best.Coordinates },
         });
     }
 
@@ -125,10 +118,13 @@ public sealed partial class TacticalPositionOperator
             _plan.LosRadius = MathF.Min(_plan.LosRadius, _npcPerceptionSystem.GetNoticeRange(owner, noticeTargetUid) - NoticeMargin);
         _plan.CoverOnly = CoverOnlyKey is not null && blackboard.TryGetValue<bool>(CoverOnlyKey, out var coverOnly, _entityManager) && coverOnly;
 
+        EntityCoordinates losReference = default;
         _plan.LosReference = LosReferenceCoordinatesKey is not null &&
-            blackboard.TryGetValue<EntityCoordinates>(LosReferenceCoordinatesKey, out var losReference, _entityManager)
+            blackboard.TryGetValue(LosReferenceCoordinatesKey, out losReference, _entityManager)
                 ? _transformSystem.ToMapCoordinates(losReference)
                 : null;
+
+        _plan.LosReferenceUid = losReference.EntityId;
 
         _plan.VisionRadius = blackboard.GetValueOrDefault<float>(blackboard.GetVisionRadiusKey(_entityManager), _entityManager);
         _plan.AvoidFireLanes = AvoidFireLanes && _npcSquadFireLaneSystem.Enabled;
@@ -256,27 +252,5 @@ public sealed partial class TacticalPositionOperator
     private TacticalPositionDebugClaim ToDebugClaim((EntityCoordinates Coordinates, float ClearanceRadius) claim)
     {
         return new TacticalPositionDebugClaim(_entityManager.GetNetCoordinates(claim.Coordinates), claim.ClearanceRadius);
-    }
-
-    private TimeSpan GetClaimTtl(NPCBlackboard blackboard)
-    {
-        var duration = blackboard.GetValueOrDefault<float>(ClaimDurationKey, _entityManager);
-        return TimeSpan.FromSeconds(duration) + ClaimTtlBuffer;
-    }
-
-    public void ConditionalShutdown(NPCBlackboard blackboard)
-    {
-        ReleaseClaim(blackboard);
-    }
-
-    public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)
-    {
-        base.TaskShutdown(blackboard, status);
-        ReleaseClaim(blackboard);
-    }
-
-    private void ReleaseClaim(NPCBlackboard blackboard)
-    {
-        _npcTacticalPositionClaimSystem.ReleaseClaim(blackboard.GetOwner());
     }
 }

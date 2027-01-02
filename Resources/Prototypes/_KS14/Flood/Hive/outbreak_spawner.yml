@@ -1,0 +1,36 @@
+- type: entity
+  parent: MarkerBase
+  id: KsFloodScoutSpawner
+  categories: [ HideSpawnMenu, DoNotMap ]
+  name: Flood outbreak spawn
+  description: A place where an outbreak can begin.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/overseer.rsi
+    state: alive
+  - type: GhostRoleMobSpawner
+    prototype: KsFloodScout
+  - type: GhostRole
+    name: ks-flood-name
+    description: ks-flood-scout-description
+    # The scout already has a tile mover. MakeSentient would add physics and speech.
+    makeSentient: false
+    rules: ks-flood-rules
+    mindRoles:
+    - KsMindRoleFlood
+    raffle:
+      settings: default
+  - type: KsFloodScoutRole
+    followerPrototype: KsFloodCombat
+
+# For mappers: a place the outbreak is more likely to start, if it is fair to.
+- type: entity
+  parent: MarkerBase
+  id: KsFloodSpawnSuggestion
+  name: Flood spawn suggestion
+  description: A damp, forgotten corner.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/overseer.rsi
+    state: alive
+  - type: KsFloodSpawnSuggestion

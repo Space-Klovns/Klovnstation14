@@ -6,7 +6,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Projectiles;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true /* KS14: added, the client stops predicting one that is no longer its shot */)]
 public sealed partial class ProjectileComponent : Component
 {
     /// <summary>
@@ -78,7 +78,7 @@ public sealed partial class ProjectileComponent : Component
     /// <summary>
     ///     If true, the projectile has hit enough targets and should no longer interact with further collisions pending deletion.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField /* KS14: added */]
     public bool ProjectileSpent;
 
     // KS14 start
@@ -106,6 +106,6 @@ public sealed partial class ProjectileComponent : Component
     /// <summary>
     ///     Tracks the amount of damage dealt for penetration purposes.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField /* KS14: added */]
     public FixedPoint2 PenetrationAmount = FixedPoint2.Zero;
 }

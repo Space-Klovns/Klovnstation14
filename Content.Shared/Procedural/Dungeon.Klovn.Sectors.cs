@@ -395,6 +395,45 @@ public sealed class KsDungeonSectors
         var dy = Math.Max(Math.Max(a.Bottom - (b.Top - 1), b.Bottom - (a.Top - 1)), 0);
         return Math.Max(dx, dy);
     }
+
+    /// <summary>
+    ///     The belt, sectors and gates of whichever dungeon has them, their room indices shifted as in
+    ///         <see cref="KsDungeonCore.Flatten"/>. Null if none has them.
+    /// </summary>
+    public static KsDungeonSectors? Flatten(IReadOnlyList<Dungeon> dungeons)
+    {
+        var offset = 0;
+        foreach (var dungeon in dungeons)
+        {
+            if (dungeon.KsSectors is { } sectors)
+                return sectors.Shifted(offset);
+
+            offset += dungeon.Rooms.Count;
+        }
+
+        return null;
+    }
+
+    private KsDungeonSectors Shifted(int roomOffset)
+    {
+        var shifted = new KsDungeonSectors
+        {
+            Core = Core,
+            Belt = Belt,
+            Centre = Centre,
+            Quartered = Quartered,
+            PlannedBeltGates = PlannedBeltGates,
+        };
+
+        Array.Copy(PlannedBulkheadGates, shifted.PlannedBulkheadGates, shifted.PlannedBulkheadGates.Length);
+
+        foreach (var gate in Gates)
+        {
+            shifted.Gates.Add(gate with { Room = gate.Room + roomOffset });
+        }
+
+        return shifted;
+    }
 }
 
 /// <summary>

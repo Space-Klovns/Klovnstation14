@@ -154,6 +154,7 @@ public sealed class KsEyeBlinkingTest : GameTest
                 Assert.That(SEntMan.TryGetComponent<ActionComponent>(oldActionUid, out var actionComponent) && actionComponent.AttachedEntity == bodyUid,
                     Is.False, "The body kept the close-eyes action without its eyes.");
                 Assert.That(blinkingComponent.Status & BlinkStatus.EyesClosed, Is.EqualTo(BlinkStatus.Normal), "The eyes stayed shut by an action their old holder can no longer use.");
+                Assert.That(SEntMan.GetComponent<BlindableComponent>(bodyUid).IsBlind, "A body without eyes can see.");
             }
         });
 

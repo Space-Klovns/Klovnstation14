@@ -18,7 +18,8 @@ public sealed partial class KsRaidReinforcementStateComponent : Component
     public Dictionary<KsRaidReinforcementGroupKey, KsRaidReinforcementGroup> Groups = new();
 
     /// <summary>
-    ///     When each group still being kept up is next due; a group stopped (too near the end) has no entry.
+    ///     When each group still being kept up is next due; a group is passed over, not dropped, too near
+    ///         the end, which can still move back out.
     /// </summary>
     [ViewVariables, AutoPausedField]
     public Dictionary<KsRaidReinforcementGroupKey, TimeSpan> GroupNextArrival = new();

@@ -1,5 +1,4 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -19,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -93,18 +93,6 @@ public sealed class KsTguiMaterialListTest : GameTest
     private KsTguiOreSiloWindow Window()
     {
         return Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiOreSiloWindow>().Single();
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     private static KsTguiMaterialEntry Entry(Control window, ProtoId<MaterialPrototype> material)
@@ -240,25 +228,32 @@ public sealed class KsTguiMaterialListTest : GameTest
     ///     On the way from 120 to 105, 110.15 is too wide for the cell and loses its first digit to the clip: <c>.10.15 sheets</c>.
     ///         tg's format is three significant figures, which is what keeps a moving number the width of a settled one.
     /// </summary>
-    [TestCase(110.15f, "110 sheets")]
-    [TestCase(12.34f, "12.3 sheets")]
-    [TestCase(1.234f, "1.23 sheets")]
-    [TestCase(99999.4f, "99,999 sheets")]
-    public async Task AnAmountIsThreeFiguresAndFitsItsCell(float sheets, string expected)
+    [Test]
+    public async Task AnAmountIsThreeFiguresAndFitsItsCell()
     {
         await OpenSilo();
 
         await Client.WaitAssertion(() =>
         {
             var entry = Entry(Window(), SteelMaterial);
-            var text = entry.AmountNumber.Format!(sheets);
-            Assert.That(text, Is.EqualTo(expected));
+            Assert.Multiple(() =>
+            {
+                foreach (var (sheets, expected) in new[]
+                         {
+                             (110.15f, "110 sheets"), (12.34f, "12.3 sheets"), (1.234f, "1.23 sheets"), (99999.4f, "99,999 sheets"),
+                         })
+                {
+                    var text = entry.AmountNumber.Format!(sheets);
+                    Assert.That(text, Is.EqualTo(expected), $"{sheets} sheets should be written in three figures.");
 
-            var unclipped = new Label { Text = text };
-            Window().AddChild(unclipped);
-            unclipped.ForceRunStyleUpdate();
-            unclipped.Measure(new Vector2(float.PositiveInfinity, float.PositiveInfinity));
-            Assert.That(unclipped.DesiredSize.X, Is.LessThanOrEqualTo(entry.Size.X), "The clip would cut into the number.");
+                    var unclipped = new Label { Text = text };
+                    Window().AddChild(unclipped);
+                    unclipped.ForceRunStyleUpdate();
+                    unclipped.Measure(new Vector2(float.PositiveInfinity, float.PositiveInfinity));
+                    Assert.That(unclipped.DesiredSize.X, Is.LessThanOrEqualTo(entry.Size.X), $"The clip would cut into '{text}'.");
+                    unclipped.Orphan();
+                }
+            });
         });
     }
 
@@ -287,17 +282,19 @@ public sealed class KsTguiMaterialListTest : GameTest
         });
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TheSilosBuiOpensTheThemesWindow(bool tgui)
+    /// <summary>
+    ///     Under tgui, <see cref="PressingAMachineLinksItToTheSilo"/> checks it.
+    /// </summary>
+    [Test]
+    public async Task BaronGetsTheSamePortedSiloWindow()
     {
-        await OpenSilo(tgui);
+        await OpenSilo(tgui: false);
 
         await Client.WaitAssertion(() =>
         {
             var windows = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.ToList();
-            Assert.That(windows.OfType<KsTguiOreSiloWindow>().Any(), Is.True);
-            Assert.That(windows.OfType<OreSiloMenu>().Any(), Is.False);
+            Assert.That(windows.OfType<KsTguiOreSiloWindow>().Any(), Is.True, "Baron should get the ported window.");
+            Assert.That(windows.OfType<OreSiloMenu>().Any(), Is.False, "Baron should not get the stock menu.");
         });
     }
 
@@ -308,6 +305,9 @@ public sealed class KsTguiMaterialListTest : GameTest
 
         await Client.WaitPost(() =>
         {
+            var stockMenus = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<OreSiloMenu>();
+            Assert.That(stockMenus, Is.Empty, "The stock menu should not open beside the ported window.");
+
             var buttons = Descendants<KsTguiButton>(Window()).Where(button => !Descendants<KsTguiMaterialEntry>(Window()).Any(entry => Descendants<KsTguiButton>(entry).Contains(button))).ToList();
             Assert.That(buttons, Has.Count.EqualTo(1), "The machine in reach should be listed once. ");
             Press(buttons[0]);

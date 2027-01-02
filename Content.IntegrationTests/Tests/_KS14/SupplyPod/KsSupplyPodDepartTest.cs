@@ -60,4 +60,39 @@ public sealed class KsSupplyPodDepartTest : GameTest
             Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(returningUid).Ascending, Is.False, "control: it should be on its way back down");
         });
     }
+
+    /// <summary>
+    ///     A pod with no fall sound left to play, whether on its way up or already heard falling, sits out a paused map
+    ///         and carries on.
+    /// </summary>
+    [Test]
+    public async Task APodWithNoFallSoundToComeSurvivesItsMapPausing()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var supplyPodSystem = Server.System<SupplyPodSystem>();
+        var mapSystem = Server.System<SharedMapSystem>();
+
+        EntityUid risingUid = default, fallingUid = default;
+        await Server.WaitPost(() =>
+        {
+            risingUid = supplyPodSystem.SpawnUnlaunchedPod(_pod, testMap.GridCoords);
+            Assert.That(supplyPodSystem.TryLaunchPod(risingUid), Is.True);
+            fallingUid = SEntMan.SpawnEntity(_pod, testMap.GridCoords);
+        });
+
+        // Its sound has no delay, so this plays it.
+        await Pair.RunTicksSync(3);
+        await Server.WaitPost(() => mapSystem.SetPaused(testMap.MapId, true));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(risingUid).Ascending, Is.True, "precondition: still on its way up");
+            var landsAt = SEntMan.GetComponent<ActiveSupplyPodComponent>(fallingUid).LaunchFinishTime;
+
+            Assert.That(() => mapSystem.SetPaused(testMap.MapId, false), Throws.Nothing, "unpausing a map with supply pods in flight should not throw");
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(fallingUid).LaunchFinishTime, Is.GreaterThan(landsAt),
+                "the falling pod should land later for having been paused");
+        });
+    }
 }

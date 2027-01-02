@@ -126,8 +126,8 @@ public sealed class KsRaidExtraInsertionTest : GameTest
             theme,
             new System.Random(seed),
             out _,
-            core: KsRaidLayoutSystem.FlattenCore(dungeons),
-            sectors: KsRaidLayoutSystem.FlattenSectors(dungeons),
+            core: KsDungeonCore.Flatten(dungeons),
+            sectors: KsDungeonSectors.Flatten(dungeons),
             extraInsertionRandom: new System.Random(seed + 1));
 
         return built ? raidMapComponent : null;
@@ -155,12 +155,13 @@ public sealed class KsRaidExtraInsertionTest : GameTest
 
     /// <summary>
     ///     Each point new, in an outer room of the outer ring, far enough from the core by the theme's ratio, and
-    ///         walking no less far to the core than the nearest insertion.
+    ///         walking no less far to the core than the nearest insertion, and not close to an exit.
     /// </summary>
     private static void PointsKeepTheInsertionRules(KsRaidThemePrototype theme, KsRaidMapComponent raidMap, string label)
     {
         var coreWalk = KsRaidTestHelpers.WalkOver(raidMap, raidMap.Connectors.Select(connector => connector.InnerDoor));
         var nearestInsertion = raidMap.InsertionTiles.Min(insertion => coreWalk[insertion]);
+        var exitWalk = KsRaidTestHelpers.WalkOver(raidMap, raidMap.ExtractionTiles);
 
         Assert.That(raidMap.ExtraInsertionTiles, Is.Unique, $"{label}: extra points repeat");
         foreach (var point in raidMap.ExtraInsertionTiles)
@@ -174,6 +175,7 @@ public sealed class KsRaidExtraInsertionTest : GameTest
 
             Assert.That(coreWalk.TryGetValue(point, out var walk), Is.True, $"{label}: extra point {point} cannot walk to the core");
             Assert.That(walk, Is.GreaterThanOrEqualTo(nearestInsertion), $"{label}: extra point {point} walks {walk} to the core, the nearest insertion {nearestInsertion}");
+            Assert.That(exitWalk[point], Is.GreaterThanOrEqualTo(theme.MinExtractionDistance), $"{label}: extra point {point} walks only {exitWalk[point]} to an exit");
             var straight = KsRaidTestHelpers.DistanceToBox(point, raidMap.CoreBounds!.Value);
             Assert.That(walk, Is.GreaterThanOrEqualTo(theme.MinCoreWalkRatio * straight), $"{label}: extra point {point} walks {walk} to the core, {straight:0.0} away");
         }

@@ -5,6 +5,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.OreWell;
 
 [RegisterComponent]
+[Access(typeof(OreWellReceiverSystem))]
 public sealed partial class OreWellReceiverComponent : Component
 {
     [DataField]
@@ -18,6 +19,12 @@ public sealed partial class OreWellReceiverComponent : Component
 
     [DataField]
     public bool Enabled = false;
+
+    /// <summary>
+    ///     Whether it gets a share of each delivery: powered, enabled and not paused.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Active;
 
     /// <summary>
     ///     Sound played when receiving ore.

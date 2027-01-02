@@ -85,6 +85,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         base.Started(uid, component, gameRule, args);
 
         component.NextOrderTime = _gameTiming.CurTime + component.OrderInterval;
+        NumberQueuedWaves(component);
         RefreshRespawnWindow();
     }
 
@@ -99,6 +100,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         AllowBuildingInSafeZones(component);
         RestoreAftermathLights(component);
         RefreshRespawnWindow();
+        ReleaseRoundOnEnded(component);
     }
 
     protected override void ActiveTick(EntityUid uid, KsFieldCommanderRuleComponent component, GameRuleComponent gameRule, float frameTime)
@@ -146,6 +148,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         {
             component.NextOrderTime = curTime + component.OrderInterval;
             GiveOrders((uid, component));
+            RetryUplink((uid, component), curTime);
             RefreshRcdBlock((uid, component));
         }
 
@@ -170,7 +173,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
 
         if (objectiveUids.Count == 0 ||
             !_scenarioSystem.SetPersistent(component.Faction, persistent: true) ||
-            !_scenarioSystem.SetObjectivePending(component.Faction, pending: true))
+            !HoldRoundOpen(component))
             return false;
 
         // The commander decides how the round ends; an objective must not hand it to the defenders by lasting.
@@ -288,7 +291,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
     private void OnPassengerDisembarked(Entity<KsFieldCommanderUnitComponent> entity, ref KsSupplyPodPassengerDisembarkedEvent args)
     {
         // The time in the pod is no time spent stuck.
-        ResetStuck(entity.Comp);
+        _unitProgressSystem.Reset(entity.Comp);
 
         if (!entity.Comp.GiveOrders ||
             !TryComp<KsFieldCommanderRuleComponent>(entity.Comp.RuleUid, out var ruleComponent))
@@ -309,9 +312,9 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
                 OnUplinkLost((ruleUid, ruleComponent));
 
                 // Only a win over the uplink leads on; one that lasted to call down its bombardment ends the round.
-                //      The failed commander comes first, if there is one; the vote then follows his death.
-                if (ruleComponent.UplinkDestroyedTime != null && !TryBeginMobik((ruleUid, ruleComponent)))
-                    TryStartEndlessVote((ruleUid, ruleComponent));
+                if (ruleComponent.UplinkDestroyedTime != null)
+                    LeadOnFromUplink((ruleUid, ruleComponent));
+
                 continue;
             }
 

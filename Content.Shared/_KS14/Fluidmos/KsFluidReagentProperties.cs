@@ -109,5 +109,20 @@ public sealed class KsFluidReagentProperties
     /// </summary>
     public float SupercriticalAffinity { get; init; } = 1f;
 
+    /// <summary>
+    ///     <see cref="KsFluidmosReagentData.VaporTouchRate"/>, from 0 to 1.
+    /// </summary>
+    public float VaporTouchRate { get; init; }
+
+    /// <summary>
+    ///     <see cref="Content.Shared.Chemistry.Reagent.ReagentPrototype.KsExplosivePower"/>.
+    /// </summary>
+    public float ExplosivePower { get; init; }
+
+    /// <summary>
+    ///     <see cref="Content.Shared.Chemistry.Reagent.ReagentPrototype.KsCookOffTemperature"/>.
+    /// </summary>
+    public float? CookOffTemperature { get; init; }
+
     public bool Linked => GasIndex >= 0;
 }

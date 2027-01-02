@@ -32,6 +32,17 @@ public static class KsInstrumentDraw
         }
     }
 
+    /// <summary>A range ring's distance, just inside the ring up the bow axis and kept inside the view.</summary>
+    public static void DrawRingLabel(DrawingHandleScreen handle, Font font, Vector2 centre, float radiusPx, float worldRadius,
+        Vector2 viewSize, float uiScale, Color color)
+    {
+        var label = $"{worldRadius:0}";
+        var dimensions = handle.GetDimensions(font, label, 0.7f);
+        var pos = new Vector2(centre.X + 3f * uiScale, centre.Y - radiusPx + 2f * uiScale);
+        pos = Vector2.Clamp(pos, Vector2.Zero, Vector2.Max(Vector2.Zero, viewSize - dimensions));
+        handle.DrawString(font, pos, label, 0.7f, color);
+    }
+
     /// <summary>
     ///     The instrument dead screen: the stock NO SIGNAL layout redrawn in an
     ///         instrument palette and the face font. The fork counterpart of

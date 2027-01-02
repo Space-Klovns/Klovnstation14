@@ -28,6 +28,13 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.gun.trigger_spasm_chance", 0.220f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
+    ///     Whether letting go of the trigger with the selected gun of a gun-switching gun (an underbarrel launcher) empty
+    ///         switches to the next loaded one, or back to the main gun. Each player's own choice, read by shared code.
+    /// </summary>
+    public static readonly CVarDef<bool> GunAutoSwitchWhenEmpty =
+        CVarDef.Create("klovn.gun.auto_switch_when_empty", false, CVar.CLIENT | CVar.REPLICATED | CVar.ARCHIVE);
+
+    /// <summary>
     ///     The master switch for projectile damage falloff: off, nothing falls off. On, a projectile falls off if it
     ///         qualifies, see <see cref="ProjectileDamageFalloffEverywhere"/>. Read by shared code, and the client
     ///         predicts hits, so it is replicated.

@@ -249,7 +249,7 @@ public sealed partial class GasAnalyzerSystem : EntitySystem
             mixture.Pressure,
             mixture.Temperature,
             GenerateGasEntryArray(mixture),
-            Content.Shared._KS14.Fluidmos.KsFluidEntry.FromMixture(mixture.Fluid, _ksFluidmosPropertiesSystem, mixture.Pressure, mixture.Temperature), // KS14
+            _ksFluidmosPropertiesSystem.GetEntries(mixture), // KS14
             _ksGasThermoSystem.SolventEnhancement(mixture) // KS14
         );
     }

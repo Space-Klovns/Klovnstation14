@@ -479,14 +479,15 @@ public static class KsNpcSquadTestHelpers
       entity_storage: !type:Container
   - type: Damageable
 
-# Real tools, with what the door tests' assertions rely on about them spelled out: which doors each one pries, and
-#   that the breaker breaks access.
+# Real tools, with what the door tests' assertions rely on about them spelled out: which doors each one pries, that
+#   prying takes time, and that the breaker breaks access.
 - type: entity
   parent: Crowbar
   id: KsTestCrowbar
   components:
   - type: Prying
     pryPowered: false
+    ksInstantUnpowered: false
 
 - type: entity
   parent: JawsOfLife
@@ -494,6 +495,7 @@ public static class KsNpcSquadTestHelpers
   components:
   - type: Prying
     pryPowered: true
+    ksInstantUnpowered: false
 
 - type: entity
   parent: AccessBreaker
@@ -541,6 +543,22 @@ public static class KsNpcSquadTestHelpers
 
         mapSystem.SetTiles(grid.Owner, grid.Comp, tiles);
         return grid;
+    }
+
+    /// <summary>
+    ///     A new test map whose grid covers the given tile rectangle, inclusive.
+    /// </summary>
+    public static async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpGrid(Content.IntegrationTests.Pair.TestPair pair, Vector2i min, Vector2i max)
+    {
+        var server = pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await pair.CreateTestMap();
+        EntityUid gridUid = default;
+
+        await server.WaitPost(() => gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner);
+
+        return (entManager, gridUid);
     }
 
     /// <summary>
@@ -592,6 +610,39 @@ public static class KsNpcSquadTestHelpers
 
         Assert.Fail($"the navmesh of {entManager.ToPrettyString(gridUid)} still had no poly at tile {missingTile} " +
             $"after {maxTicks} ticks (tick {pair.Server.Timing.CurTick})");
+    }
+
+    /// <summary>
+    ///     Asserts that a squad tactics update allocates nothing, with nothing going on: it runs for every squad twice a second.
+    /// </summary>
+    public static void AssertQuietUpdateDoesNotAllocate(IEntityManager entManager)
+    {
+        var tacticsSystem = entManager.System<Content.Server._KS14.NPC.Squad.Tactics.NpcSquadTacticsSystem>();
+        var members = 0;
+        var enumerator = entManager.EntityQueryEnumerator<Content.Server._KS14.NPC.Squad.NpcSquadComponent>();
+        while (enumerator.MoveNext(out var squadComponent))
+        {
+            members += squadComponent.Members.Count;
+        }
+
+        Assert.That(members, Is.Positive, "the test needs a squad: an update with none to go over allocates nothing anyway");
+
+        // Warm up: first-use allocations - component storage, lazily built lists - are not per update.
+        for (var i = 0; i < 20; i++)
+        {
+            tacticsSystem.UpdateNow();
+        }
+
+        const int updates = 200;
+        var before = System.GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0; i < updates; i++)
+        {
+            tacticsSystem.UpdateNow();
+        }
+
+        var perUpdate = (System.GC.GetAllocatedBytesForCurrentThread() - before) / (double) updates;
+        Assert.That(perUpdate, Is.LessThan(16), $"a quiet update allocated {perUpdate:F1} bytes");
     }
 
     /// <summary>

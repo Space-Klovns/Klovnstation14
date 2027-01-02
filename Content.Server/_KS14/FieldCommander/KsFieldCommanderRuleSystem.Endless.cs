@@ -26,7 +26,7 @@ public sealed partial class KsFieldCommanderRuleSystem
             component.Endless ||
             component.EndlessVoteRunning ||
             // The scenario would otherwise end the round over the lost uplink as soon as this returns.
-            !_scenarioSystem.SetObjectivePending(component.Faction, pending: true))
+            !HoldRoundOpen(component))
             return false;
 
         component.EndlessVoteRunning = true;
@@ -81,8 +81,7 @@ public sealed partial class KsFieldCommanderRuleSystem
             return;
         }
 
-        _scenarioSystem.SetObjectivePending(component.Faction, pending: false);
-        _scenarioSystem.CheckObjectiveRoundEnd();
+        ReleaseRound(component);
     }
 
     /// <summary>
@@ -95,9 +94,11 @@ public sealed partial class KsFieldCommanderRuleSystem
         if (component.Endless)
             return;
 
-        _scenarioSystem.SetObjectivePending(component.Faction, pending: true);
+        HoldRoundOpen(component);
 
         component.Endless = true;
+        // Settled: a vote still running, and whatever comes of it, has nothing left to decide.
+        component.EndlessVoteRunning = false;
         component.EndlessWavesSent = 0;
         component.CarriedBudget = 0f;
         SetNextWave(component, GetCommanderTime(component) + component.EndlessFirstWaveDelay);

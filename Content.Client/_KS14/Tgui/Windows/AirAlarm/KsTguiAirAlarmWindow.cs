@@ -259,6 +259,7 @@ public sealed partial class KsTguiAirAlarmWindow : FancyWindow, IKsAirAlarmWindo
         foreach (var (address, device) in state.DeviceData)
             UpdateDeviceData(address, device);
 
+        TrackMissingDevices(state);
         RefreshStatus(state);
         RefreshEmptyNotices();
     }
@@ -439,6 +440,7 @@ public sealed partial class KsTguiAirAlarmWindow : FancyWindow, IKsAirAlarmWindo
         _scrubbers.Clear();
         _sensorContainer.RemoveAllChildren();
         _sensors.Clear();
+        _missingDevices.Clear();
         RefreshEmptyNotices();
         ResyncAllRequested?.Invoke();
     }

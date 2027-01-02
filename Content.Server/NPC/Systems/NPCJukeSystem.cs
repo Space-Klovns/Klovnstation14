@@ -198,6 +198,9 @@ public sealed partial class NPCJukeSystem : EntitySystem
             // KS14: ANK start: ranged juking
             else if (_npcRangedQuery.TryGetComponent(uid, out var rangedCombatComponent))
             {
+                if (KsIsWalkingOutOfTheWay(uid, args.Steering, rangedCombatComponent))
+                    return;
+
                 if (!TryComp(rangedCombatComponent.Target, out TransformComponent? targetTransformComponent) ||
                     !_gunSystem.TryGetGun(uid, out var gunEntity))
                     return;
@@ -255,7 +258,8 @@ public sealed partial class NPCJukeSystem : EntitySystem
                     if (!_npcLineOfFireSystem.IsClear(
                         new Robust.Shared.Map.MapCoordinates(interestWorldPosition, targetTransformComponent.MapID),
                         new Robust.Shared.Map.MapCoordinates(targetWorldPosition, targetTransformComponent.MapID),
-                        shotMask)) // KS14: what its gun can shoot through, not what stops a hand
+                        shotMask,
+                        rangedCombatComponent.Target)) // KS14: what its gun can shoot through, not what stops a hand; a turret is not in the way of a shot at itself
                     {
                         continue;
                     }
@@ -269,7 +273,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
 
                 // If no or barely any juking was done, don't cancel seeking
                 if (!anythingDone &&
-                    !KsTryStrafe(component, ref args, targetUnitDirection, new Robust.Shared.Map.MapCoordinates(targetWorldPosition, targetTransformComponent.MapID), shotMask)) // KS14: sidestep instead of standing still
+                    !KsTryStrafe(component, ref args, targetUnitDirection, new Robust.Shared.Map.MapCoordinates(targetWorldPosition, targetTransformComponent.MapID), shotMask, rangedCombatComponent.Target)) // KS14: sidestep instead of standing still
                     return;
             }
             // KS14: ANK end

@@ -361,9 +361,10 @@ public sealed class KsAirHeatExchangeTests : GameTest
 
     /// <summary>
     ///     Air that isn't there isn't vacuum: a tile sealed by a wall has no mixture, and exchanges nothing.
+    ///         Nullspace has no air either, though asking for some answers with space's.
     /// </summary>
     [Test]
-    public async Task ASealedTileExchangesNothing()
+    public async Task ASealedTileAndNullspaceExchangeNothing()
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
@@ -386,25 +387,12 @@ public sealed class KsAirHeatExchangeTests : GameTest
                 beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
 
             Assert.That(heat, Is.Zero, "A sealed tile was treated as vacuum.");
-        });
-    }
 
-    /// <summary>
-    ///     Nullspace has no air either, though asking for some answers with space's.
-    /// </summary>
-    [Test]
-    public async Task NullspaceExchangesNothing()
-    {
-        var server = Pair.Server;
-        Entity<SolutionComponent> beaker = default;
+            var nullspaceBeaker = SpawnBeaker(MapCoordinates.Nullspace);
+            var nullspaceHeat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(nullspaceBeaker.Owner,
+                nullspaceBeaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
 
-        await server.WaitAssertion(() =>
-        {
-            beaker = SpawnBeaker(MapCoordinates.Nullspace);
-            var heat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(beaker.Owner,
-                beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
-
-            Assert.That(heat, Is.Zero, "An entity in nullspace exchanged heat with something.");
+            Assert.That(nullspaceHeat, Is.Zero, "An entity in nullspace exchanged heat with something.");
         });
     }
 
@@ -520,7 +508,7 @@ public sealed class KsAirHeatExchangeTests : GameTest
             Assert.That(solutionContainerSystem.TryGetSolution(sheet.Owner, KsIceSheetComponent.SolutionName, out _, out var solution));
             var volumeBefore = solution.Volume;
 
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
             Assert.That(solution.Volume, Is.EqualTo(volumeBefore), "Ice sublimed out of a sealed tile.");
         });
     }
@@ -551,25 +539,17 @@ public sealed class KsAirHeatExchangeTests : GameTest
         });
         await server.WaitRunTicks(TicksPerSecond * 5);
 
-        EntityUid sealedPuddleUid = default;
-        EntityUid openPuddleUid = default;
         var iceSystem = server.System<KsIceSheetSystem>();
         await server.WaitPost(() =>
         {
             Assert.That(server.System<AtmosphereSystem>().GetTileMixture(testMap.Grid.Owner, testMap.MapUid, sealedTile), Is.Null,
                 "The wall's tile has air, so this proves nothing.");
 
-            var puddleSystem = server.System<PuddleSystem>();
             foreach (var tile in new[] { sealedTile, openTile })
             {
                 iceSystem.AddIce(mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile),
                     new Solution(WaterReagent.Id, FixedPoint2.New(5)) { Temperature = 250f });
             }
-
-            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, sealedTile),
-                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out sealedPuddleUid, sound: false, tileReact: false));
-            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, openTile),
-                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out openPuddleUid, sound: false, tileReact: false));
         });
         await server.WaitRunTicks(2);
 
@@ -582,10 +562,17 @@ public sealed class KsAirHeatExchangeTests : GameTest
                 return solution!.Temperature;
             }
 
+            // In the same tick as the exchange, or the game's own heat pass may come first and leave nothing to give.
+            var puddleSystem = server.System<PuddleSystem>();
+            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, sealedTile),
+                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out var sealedPuddleUid, sound: false, tileReact: false));
+            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, openTile),
+                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out var openPuddleUid, sound: false, tileReact: false));
+
             var openBefore = Temperature(openPuddleUid);
             var sealedBefore = Temperature(sealedPuddleUid);
 
-            iceSystem.UpdateHeatExchange(0.1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(0.1f, conductance: 0f, referenceVolume: 20f);
 
             var openDrop = openBefore - Temperature(openPuddleUid);
             Assert.That(openDrop, Is.GreaterThan(0f), "The ice took no heat from its puddle, so this proves nothing.");
@@ -619,7 +606,7 @@ public sealed class KsAirHeatExchangeTests : GameTest
             Assert.That(solutionContainerSystem.TryGetSolution(sheet.Owner, KsIceSheetComponent.SolutionName, out _, out var solution));
             volumeBefore = solution!.Volume;
 
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
             Assert.That(solution.Volume, Is.LessThan(volumeBefore), "Ice did not sublime into a map's air.");
         });
     }

@@ -5,9 +5,13 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.Fairness;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
+using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Pinning;
+using Content.Shared._KS14.NPC;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
@@ -123,6 +127,11 @@ public sealed class KsRaidScavengerCombatTest : GameTest
     /// </summary>
     private const int PinnedHiddenStreak = 15;
 
+    /// <summary>
+    ///     Set by a scavenger that ducks, to when it may again.
+    /// </summary>
+    private const string DuckDueAtKey = "PinnedCoverDueAt";
+
     [Test]
     public async Task TestPinnedScavengerDucksOutOfSightAndStaysOut()
     {
@@ -153,8 +162,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                 scavengers[row] = SpawnScavenger(gridUid, 5.5f, rowY + 0.5f);
 
                 // In company: one always on its own is defensive and takes cover with a shot, not out of sight (KsNpcSoloSystem).
-                //      Behind the wall, out of sight of the hostile: one that shot at it too would take its fire turn off the other's.
-                SpawnScavenger(gridUid, 9.5f, rowY + 5.5f);
+                //      Behind the wall and asleep: awake, it may wander into the doorway and shoot, and the other then ducks to
+                //      wait for its fire turn.
+                var companionUid = SpawnScavenger(gridUid, 9.5f, rowY + 5.5f);
+                entManager.System<NPCSystem>().SleepNPC(companionUid);
             }
         });
 
@@ -165,8 +176,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         var hiddenSamples = 0;
         var hiddenStreak = 0;
         var longestHiddenStreak = 0;
-        var controlHiddenStreak = 0;
-        var controlLongestHiddenStreak = 0;
+        var ducked = false;
+        var controlDucked = false;
 
         // The hostile of row 0 fires at its scavenger, a round every few ticks, for about two seconds, then stops; sampled
         //      after that too, to see whether it stays out of sight.
@@ -198,17 +209,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                     hiddenStreak = 0;
                 }
 
-                // The control fights as ever, and may step out of a straight line for a moment as it does: what it must not do
-                //      is wait out of sight, as the pinned one does.
-                if (!InSight(scavengers[1], hostiles[1]))
-                {
-                    controlHiddenStreak++;
-                    controlLongestHiddenStreak = System.Math.Max(controlLongestHiddenStreak, controlHiddenStreak);
-                }
-                else
-                {
-                    controlHiddenStreak = 0;
-                }
+                // The control fights as ever, and may back out through the doorway as it does, then hold there a while for having
+                //      lost sight of the hostile. So it is whether it ducks that is asked of it, not whether it's in sight.
+                ducked |= entManager.GetComponent<HTNComponent>(scavengers[0]).Blackboard.ContainsKey(DuckDueAtKey);
+                controlDucked |= entManager.GetComponent<HTNComponent>(scavengers[1]).Blackboard.ContainsKey(DuckDueAtKey);
             });
         }
 
@@ -219,8 +223,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             Assert.That(hiddenSamples, Is.GreaterThan(0), "the pinned scavenger should have got out of its shooter's sight");
             // A sample is four ticks: the scavenger waits in cover for seconds, not a flicker round a corner.
             Assert.That(longestHiddenStreak, Is.GreaterThanOrEqualTo(PinnedHiddenStreak), "and stayed out of sight for a while");
-            Assert.That(controlLongestHiddenStreak, Is.LessThan(PinnedHiddenStreak),
-                "the control scavenger should never have stayed out of its shooter's sight");
+            Assert.That(ducked, "by ducking");
+            Assert.That(controlDucked, Is.False, "the control scavenger should never have ducked");
         });
     }
 
@@ -265,8 +269,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         // Three scavengers a long way apart, each with a hostile in plain sight. The first two hold a precise rifle, which
         //      unchecked keeps a shooter well beyond its range: only the cap holds the first back, and the second, its cap
         //      taken away, is the control that shows the cap is what does. The third, with its own gun, starts just beyond the
-        //      range it shoots from.
-        await Server.WaitPost(() =>
+        //      range it shoots from, and never counts as on its own, as one that does never closes in (KsNpcSoloSystem). No real
+        //      company: it circles the hostile, and would leave a companion behind.
+        await Server.WaitAssertion(() =>
         {
             tooCloseHostile = SpawnHostile(gridUid, 0.5f, 0.5f);
             tooCloseScavenger = SpawnScavenger(gridUid, 0.5f + maxFiringDistance - 2f, 0.5f);
@@ -279,6 +284,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
             farHostile = SpawnHostile(gridUid, 0.5f, -60.5f);
             farScavenger = SpawnScavenger(gridUid, 0.5f + rangedRange + 0.9f, -60.5f);
+#pragma warning disable RA0002 // set up as a prototype would
+            Server.EntMan.GetComponent<KsNpcFairnessComponent>(farScavenger).Solo = null;
+#pragma warning restore RA0002
         });
 
         var tooCloseStart = DistanceBetween(tooCloseScavenger, tooCloseHostile);
@@ -302,7 +310,11 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         }
 
         var farEnd = 0f;
-        await Server.WaitPost(() => farEnd = DistanceBetween(farScavenger, farHostile));
+        await Server.WaitAssertion(() =>
+        {
+            AssertInCompany(farScavenger);
+            farEnd = DistanceBetween(farScavenger, farHostile);
+        });
 
         var tooCloseSettled = SettledMean(tooCloseSamples);
         // The uncapped control backs right out of sight, loses the hostile and then goes to look where it was last seen, so its
@@ -326,6 +338,27 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Asserts that the scavenger is in company: one always on its own holds back by itself (<see cref="KsNpcSoloSystem"/>),
+    ///         and would hide a scavenger that does not hold or keep its distance.
+    /// </summary>
+    private void AssertInCompany(EntityUid scavengerUid)
+    {
+        Assert.That(Server.EntMan.System<KsNpcSoloSystem>().IsSolo(scavengerUid), Is.False, "precondition: the scavenger has company");
+    }
+
+    /// <summary>
+    ///     How the scavenger knows of the hostile now, or null if it doesn't.
+    /// </summary>
+    private NpcContactState? ContactState(EntityUid scavengerUid, EntityUid hostileUid)
+    {
+        return Server.EntMan.System<NpcPerceptionSystem>().TryGetContact(scavengerUid, hostileUid, out var contact) ? contact.State : null;
+    }
+
+    /// <summary>
+    ///     A scavenger that has seen its hostile and then lost it behind a wall holds for a while, knowing it lost it,
+    ///         rather than walking after it.
+    /// </summary>
     [Test]
     public async Task TestScavengerHoldsAfterLosingSightInsteadOfChasing()
     {
@@ -344,12 +377,19 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
             hostileUid = SpawnHostile(gridUid, 11.5f, 0.5f);
             scavengerUid = SpawnScavenger(gridUid, 5.5f, 0.5f);
+            // In company: one always on its own stays and watches for a hostile lost this far off whether it holds or not (KsNpcSoloSystem).
+            SpawnScavenger(gridUid, 5.5f, 3.5f);
         });
 
         await Pair.RunTicksSync(90);
 
         // Seen for a while, then gone: moved behind the wall (the scavenger sees it no longer).
-        await Server.WaitPost(() => transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(13.9f, 0.5f))));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ContactState(scavengerUid, hostileUid), Is.EqualTo(NpcContactState.Visible), "precondition: the scavenger sees the hostile in the open");
+            AssertInCompany(scavengerUid);
+            transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(13.9f, 0.5f)));
+        });
 
         // The scavenger is perhaps in the middle of a step when the hostile goes, and takes a moment to notice and plan again
         //      (the planning budget is wall-clock, so a loaded machine takes longer): that step is not what is being asked about.
@@ -357,23 +397,29 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         //      chase would keep walking at its speed, a search only starts when the hold is over.
         await Pair.RunTicksSync(30); // one second
         var positionWhenSettled = Vector2.Zero;
-        await Server.WaitPost(() => positionWhenSettled = transformSystem.GetWorldPosition(scavengerUid));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ContactState(scavengerUid, hostileUid), Is.EqualTo(NpcContactState.Lost), "precondition: a second behind the wall, the hostile is a lost contact");
+            positionWhenSettled = transformSystem.GetWorldPosition(scavengerUid);
+        });
 
         await Pair.RunTicksSync(45); // a second and a half more: well inside the hold
         var advancedWhileHolding = 0f;
-        await Server.WaitPost(() => advancedWhileHolding = transformSystem.GetWorldPosition(scavengerUid).X - positionWhenSettled.X);
-
-        Assert.Multiple(() =>
+        await Server.WaitAssertion(() =>
         {
-            Assert.That(advancedWhileHolding, Is.LessThan(0.5f), "just after losing sight the scavenger should not advance on where the hostile went");
+            Assert.That(ContactState(scavengerUid, hostileUid), Is.EqualTo(NpcContactState.Lost), "precondition: the hostile stayed a lost contact through the hold");
+            advancedWhileHolding = transformSystem.GetWorldPosition(scavengerUid).X - positionWhenSettled.X;
         });
+
+        Assert.That(advancedWhileHolding, Is.LessThan(0.5f), "just after losing sight the scavenger should not advance on where the hostile went");
     }
 
     /// <summary>
     ///     A scavenger that has lost its hostile behind a wall, once its hold is over, walks to where the hostile was last seen
     ///         and not to where it is now: the hostile is moved to the far side of the wall, out of the scavenger's reach but
     ///         inside its vision, as it goes. Sampled up to a generous cap, the scavenger must get to the last-seen spot, and
-    ///         never to the wall's other side. (Today's chase does not follow a hidden target: after the hold nothing is
+    ///         not to the wall's other side first. Where it wanders after that is not looked at: now and then that is round the
+    ///         wall's end, by chance. (Today's chase does not follow a hidden target: after the hold nothing is
     ///         chased, and the scavenger had gone back to idling, so this fails without the search.)
     /// </summary>
     [Test]
@@ -402,16 +448,17 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
         var lastSeen = new Vector2(11.5f, 0.5f);
         var laterSpot = new Vector2(14.5f, -3.5f);
-        var startDistance = 0f;
-        await Server.WaitPost(() =>
+        const float reachedDistance = 1f;
+        await Server.WaitAssertion(() =>
         {
-            startDistance = (transformSystem.GetWorldPosition(scavengerUid) - lastSeen).Length();
+            Assert.That((transformSystem.GetWorldPosition(scavengerUid) - lastSeen).Length(), Is.GreaterThan(reachedDistance + 3f),
+                "setup: the scavenger should have a way to go to the last-seen spot");
             transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, laterSpot));
         });
 
         var closestToLastSeen = float.MaxValue;
         var crossed = false;
-        for (var second = 0; second < 30 && !crossed; second++)
+        for (var second = 0; second < 30 && !crossed && closestToLastSeen > reachedDistance; second++)
         {
             await RunSeconds(1);
             await Server.WaitPost(() =>
@@ -425,7 +472,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(crossed, Is.False, "it should not go round the wall to where the hostile is now");
-            Assert.That(closestToLastSeen, Is.LessThan(startDistance - 3f), "it should go and look where the hostile was last seen");
+            Assert.That(closestToLastSeen, Is.LessThanOrEqualTo(reachedDistance), "it should go and look where the hostile was last seen");
         });
     }
 

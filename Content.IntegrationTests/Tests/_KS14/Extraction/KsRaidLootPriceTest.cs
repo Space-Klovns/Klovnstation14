@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 [TestFixture]
 public sealed class KsRaidLootPriceTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     private readonly EntProtoId _moduleRule = "KsExtractionRule";
 

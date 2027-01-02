@@ -69,13 +69,17 @@ public sealed class KsImpactSurfacePartialsTest : GameTest
 
     /// <summary>
     ///     Every material's debris bounces off walls, through the collision its abstract base gives them all; a child
-    ///         that restated another field must not have lost it.
+    ///         that restated another field must not have lost it. Smoke rolls off walls, and giblets stick to them, the
+    ///         dismemberment's inheriting it.
     /// </summary>
     [Test]
-    public async Task ImpactDebrisCollidesWithWalls()
+    public async Task ImpactParticlesCollideWithWalls()
     {
         await Server.WaitAssertion(() =>
         {
+            string ResponseOf(ProtoId<KsParticlesPrototype> id) =>
+                Server.ProtoMan.Index(id).Collision is { Enabled: true } collision ? collision.OnHit.ToString() : "none";
+
             var debrisPrototypes = Server.ProtoMan.EnumeratePrototypes<KsParticlesPrototype>()
                 .Where(prototype => prototype.Parents?.Contains("KsImpactDebrisBase") == true)
                 .ToList();
@@ -85,6 +89,11 @@ public sealed class KsImpactSurfacePartialsTest : GameTest
             {
                 foreach (var prototype in debrisPrototypes)
                     Assert.That(prototype.Collision is { Enabled: true }, $"{prototype.ID} flies through walls");
+
+                Assert.That(ResponseOf(ImpactSmoke), Is.EqualTo(nameof(KsParticleHitResponse.Bounce)), "impact smoke does not bounce off walls");
+                Assert.That(ResponseOf(FiringSmoke), Is.EqualTo(nameof(KsParticleHitResponse.Bounce)), "muzzle smoke does not bounce off walls");
+                Assert.That(ResponseOf(GibSplatter), Is.EqualTo(nameof(KsParticleHitResponse.Stick)), "giblets do not stick to walls");
+                Assert.That(ResponseOf(DismemberGibSplatter), Is.EqualTo(nameof(KsParticleHitResponse.Stick)), "a lost limb's giblets do not stick to walls");
             });
         });
     }
@@ -93,25 +102,4 @@ public sealed class KsImpactSurfacePartialsTest : GameTest
     private static readonly ProtoId<KsParticlesPrototype> FiringSmoke = "KsGunFiringSmoke";
     private static readonly ProtoId<KsParticlesPrototype> GibSplatter = "KsGibSplatter";
     private static readonly ProtoId<KsParticlesPrototype> DismemberGibSplatter = "KsDismemberGibSplatter";
-
-    /// <summary>
-    ///     Smoke rolls off walls, and giblets stick to them, the dismemberment's inheriting it.
-    /// </summary>
-    [Test]
-    public async Task SmokeBouncesAndGibletsStick()
-    {
-        await Server.WaitAssertion(() =>
-        {
-            string ResponseOf(ProtoId<KsParticlesPrototype> id) =>
-                Server.ProtoMan.Index(id).Collision is { Enabled: true } collision ? collision.OnHit.ToString() : "none";
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(ResponseOf(ImpactSmoke), Is.EqualTo(nameof(KsParticleHitResponse.Bounce)), "impact smoke does not bounce off walls");
-                Assert.That(ResponseOf(FiringSmoke), Is.EqualTo(nameof(KsParticleHitResponse.Bounce)), "muzzle smoke does not bounce off walls");
-                Assert.That(ResponseOf(GibSplatter), Is.EqualTo(nameof(KsParticleHitResponse.Stick)), "giblets do not stick to walls");
-                Assert.That(ResponseOf(DismemberGibSplatter), Is.EqualTo(nameof(KsParticleHitResponse.Stick)), "a lost limb's giblets do not stick to walls");
-            });
-        });
-    }
 }

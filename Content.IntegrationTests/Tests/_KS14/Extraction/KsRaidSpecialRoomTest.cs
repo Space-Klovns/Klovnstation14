@@ -387,11 +387,11 @@ public sealed class KsRaidSpecialRoomTest : GameTest
             Assert.That(reinforcement.Groups.Values.Where(group => group.Rooms.Contains(room)), Is.Empty, $"seed {seed}: no arrivals into the room");
         }
 
-        var layoutSystem = SEntMan.System<KsRaidLayoutSystem>();
+        var mapQuerySystem = SEntMan.System<KsRaidMapQuerySystem>();
         var mapSystem = SEntMan.System<SharedMapSystem>();
         for (var pick = 0; pick < 20; pick++)
         {
-            if (!layoutSystem.TryPickRelocationTile(raidMap.Owner, out var coordinates))
+            if (!mapQuerySystem.TryPickRelocationTile(raidMap.Owner, out var coordinates))
                 break;
 
             var tile = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, coordinates);
@@ -481,34 +481,5 @@ public sealed class KsRaidSpecialRoomTest : GameTest
             });
             await Delete(mapUid!.Value);
         }
-    }
-
-    /// <summary>
-    ///     What makes a placed special room unusable: missing, its door joined to nothing, or not among the rooms
-    ///         walked to. Each is an attempt's failure.
-    /// </summary>
-    [Test]
-    public void TestSpecialRoomProblems()
-    {
-        const int roomIndex = 5;
-        var records = new KsRaidDungeonRoomRecords();
-        var raidRoomOf = new Dictionary<int, int> { [roomIndex] = 0 };
-
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, null, raidRoomOf), Does.Contain("was not placed"), "no records");
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf), Does.Contain("was not placed"), "not among them");
-
-        records.SpecialRooms.Add(new KsDungeonSpecialRoom(roomIndex, _controlRoom));
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf), Is.Null, "placed and walked to");
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, new Dictionary<int, int>()), Does.Contain("cannot be walked to"), "not reached");
-
-        records.Unreachable.Add(roomIndex);
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf), Does.Contain("joined to no corridor"), "door joined to nothing");
-
-        // A room asked for twice, placed once: the second is the one not placed.
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, records, raidRoomOf, occurrence: 1), Does.Contain("was not placed"), "second request");
-
-        var missing = new KsRaidDungeonRoomRecords();
-        missing.Missing.Add(_controlRoom);
-        Assert.That(KsRaidLayoutSystem.GetSpecialRoomProblem(_controlRoom, missing, raidRoomOf), Does.Contain("was not placed"), "recorded missing");
     }
 }

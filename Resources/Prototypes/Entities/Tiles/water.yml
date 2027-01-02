@@ -62,3 +62,4 @@
   - type: TileEntityEffect
     effects:
     - !type:Extinguish
+      ksSmother: true # KS14: wading in is full cover, so it puts any fire out

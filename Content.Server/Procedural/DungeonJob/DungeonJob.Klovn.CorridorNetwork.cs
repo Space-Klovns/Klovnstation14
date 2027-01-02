@@ -81,8 +81,9 @@ public sealed partial class DungeonJob
     }
 
     /// <summary>
-    ///     Phase A. Lists both doors of every link in <see cref="KsCorridorNetworkState.LinkDoors"/> and joins the
-    ///         pieces each link joins in <see cref="KsCorridorNetworkState.PieceGroups"/>. No draws.
+    ///     Phase A. Lists both doors of every link in <see cref="KsCorridorNetworkState.LinkDoors"/> and its passage in
+    ///         <see cref="KsCorridorNetworkState.LinkOfPassage"/>, and joins the pieces each link joins in
+    ///         <see cref="KsCorridorNetworkState.PieceGroups"/>. No draws.
     /// </summary>
     private static void KsJoinLinkedPieces(KsCorridorNetworkState state)
     {
@@ -94,6 +95,13 @@ public sealed partial class DungeonJob
             state.LinkDoors.Add(connection.DoorA);
             state.LinkDoors.Add(connection.DoorB);
 
+            var run = connection.DoorB - connection.DoorA;
+            var step = new Vector2i(Math.Sign(run.X), Math.Sign(run.Y));
+            for (var tile = connection.DoorA + step; tile != connection.DoorB && step != Vector2i.Zero; tile += step)
+            {
+                state.LinkOfPassage[tile] = connection;
+            }
+
             if (state.Pieces.PieceOfDoor(connection.RoomA, connection.DoorA) is var pieceA and >= 0 &&
                 state.Pieces.PieceOfDoor(connection.RoomB, connection.DoorB) is var pieceB and >= 0)
             {
@@ -104,7 +112,8 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Phase A. Fills <see cref="KsCorridorNetworkState.PassageZone"/>: every tile within the widening plus one of
-    ///         a link passage, which corridors keep clear of, so neither A* nor widening opens a passage's side walls.
+    ///         a link passage, which corridors keep clear of, so neither A* nor widening opens a passage's side walls;
+    ///         only a door they shut in runs a corridor through it (<see cref="KsTryJoinDoorToPassage"/>).
     /// </summary>
     private static void KsBuildPassageZone(KsCorridorNetworkState state)
     {

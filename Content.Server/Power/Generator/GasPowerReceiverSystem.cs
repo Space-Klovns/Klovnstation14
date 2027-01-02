@@ -14,6 +14,7 @@ public sealed partial class GasPowerReceiverSystem : EntitySystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private NodeContainerSystem _nodeContainer = default!;
+    [Dependency] private Content.Server._KS14.Fluidmos.KsFluidmosTileSystem _ksFluidmosTileSystem = default!; // KS14
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -53,8 +54,13 @@ public sealed partial class GasPowerReceiverSystem : EntitySystem
                 {
                     // eject the gas into the atmosphere
                     var mix = _atmosphereSystem.GetContainingMixture(uid, args.Grid, args.Map, false, true);
+                    // KS14 start: this merged the room into the packet, and lost the packet; its fluid needs no air to land in
+                    /*
                     if (mix is not null)
                         _atmosphereSystem.Merge(res, mix);
+                    */
+                    _ksFluidmosTileSystem.MergeIntoAir(uid, mix, res);
+                    // KS14 end
                 }
 
                 SetPowered(uid, component, true);

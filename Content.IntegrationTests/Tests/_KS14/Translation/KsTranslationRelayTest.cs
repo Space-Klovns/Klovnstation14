@@ -213,6 +213,46 @@ public sealed class KsTranslationRelayTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A highlight puts tags into the middle of a visible line's text too, and those are the lines about the reader.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HighlightedLineIsTranslatedInTheLogInEitherArrivalOrder(bool swapFirst)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var controller = Client.Resolve<IUserInterfaceManager>().GetUIController<ChatUIController>();
+            var highlights = (List<string>) typeof(ChatUIController).GetField("_highlights", PrivateInstance)!.GetValue(controller)!;
+            highlights.Clear();
+            highlights.Add("friend");
+            typeof(ChatUIController).GetField("_highlightsColor", PrivateInstance)!.SetValue(controller, "#ff0000");
+            var message = new ChatMessage(ChatChannel.Radio, "hello friend of mine", "[color=#00ff00]Urist says, hello friend of mine[/color]",
+                NetEntity.Invalid, null) { MessageId = 300002 };
+            var swap = new MsgReplaceChatMessage { MessageId = 300002, Message = "перевод friend" };
+            try
+            {
+                if (swapFirst)
+                    controller.OnReplaceChatMessage(swap);
+                controller.ProcessChatMessage(message, speechBubble: false);
+                if (!swapFirst)
+                {
+                    Assert.That(message.WrappedMessage, Does.Contain("[color=#ff0000]friend[/color]"), "precondition: the line is highlighted");
+                    controller.OnReplaceChatMessage(swap);
+                }
+
+                Assert.That(FormattedMessage.RemoveMarkupOrThrow(message.WrappedMessage), Does.EndWith("Urist says, перевод friend"), "the line is still the original");
+                Assert.That(message.WrappedMessage, Does.Contain("[color=#ff0000]friend[/color]"), "the translation is highlighted as well");
+                Assert.That(controller.TryGetTranslationOriginal(300002, out var original), Is.True);
+                Assert.That(original, Is.EqualTo("hello friend of mine"));
+            }
+            finally
+            {
+                highlights.Clear();
+            }
+        });
+    }
+
     [Test]
     public async Task AHelpUsesPrivateContextAndExistingCacheAndDedup()
     {

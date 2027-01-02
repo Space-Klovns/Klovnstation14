@@ -27,7 +27,7 @@ public sealed partial class NPCCombatSystem
     /// <summary>
     /// Cooldown on raycasting to check LOS.
     /// </summary>
-    public const float UnoccludedCooldown = 0.2f;
+    public const float UnoccludedCooldown = 0.1f; // KS14: 0.2f -> 0.1f, loses a target behind cover sooner
 
     private void InitializeRanged()
     {
@@ -160,6 +160,10 @@ public sealed partial class NPCCombatSystem
                             predicate: _npcLineOfFireSystem.IsLyingMob)
                         : _npcLineOfFireSystem.HasLineOfFire(uid, comp.Target, distance + 0.1f);
                 }
+
+                // Only when looked at anew: until then, the answer may be the last target's
+                if (comp.TargetInLOS)
+                    comp.KsLastTargetInLos = comp.Target;
                 // KS14 end
             }
 

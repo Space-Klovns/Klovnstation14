@@ -53,7 +53,7 @@ public sealed partial class KsRaidGenerationJob
                 if (FindRoomExitPoint(grid, tiles[index]) is { } roomPoint)
                     raidMapComponent.ExtractionPoints.Add(roomPoint);
                 else
-                    _sawmill.Error($"Raid map for theme {_themeId} (seed {_seed}): no extraction point stands on exit room tile {tiles[index]}");
+                    _sawmill.Error($"Raid map for theme {_themeId} (seed {raidMapComponent.Seed}): no extraction point stands on exit room tile {tiles[index]}");
 
                 continue;
             }
@@ -64,7 +64,38 @@ public sealed partial class KsRaidGenerationJob
             raidMapComponent.ExtractionPoints.Add(_entityManager.SpawnAtPosition(prototype, coordinates));
         }
 
+        GroupExitRooms(raidMapComponent, grid);
         SpendRetiredExitRooms(raidMapComponent, grid);
+    }
+
+    /// <summary>
+    ///     All the extraction points of an exit room, whatever its map has in it, are one exit, which goes by the point on
+    ///         the room's middle tile. So are those of a room that turned out no exit.
+    /// </summary>
+    private void GroupExitRooms(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid)
+    {
+        var exitTiles = raidMapComponent.ExtractionTiles.GetRange(0, raidMapComponent.RoomExitCount);
+        for (var roomIndex = 0; roomIndex < raidMapComponent.Rooms.Count; roomIndex++)
+        {
+            var room = raidMapComponent.Rooms[roomIndex];
+            if (!raidMapComponent.RetiredExitRooms.Contains(roomIndex) && !exitTiles.Exists(room.Tiles.Contains))
+                continue;
+
+            var pointUids = new List<EntityUid>();
+            var query = _entityManager.AllEntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
+            while (query.MoveNext(out var pointUid, out _, out var transformComponent))
+            {
+                if (transformComponent.ParentUid == grid.Owner
+                    && room.Tiles.Contains(_mapSystem.CoordinatesToTile(grid.Owner, grid.Comp, transformComponent.Coordinates)))
+                    pointUids.Add(pointUid);
+            }
+
+            if (pointUids.Count < 2)
+                continue;
+
+            var mainUid = FindRoomExitPoint(grid, KsRaidLayoutSystem.GetMiddleTile(room)) ?? pointUids[0];
+            _entityManager.System<KsRaidExitGroupSystem>().Group(mainUid, pointUids);
+        }
     }
 
     private static readonly Vector2i[] NeighbourOffsets = { new(0, 1), new(1, 0), new(0, -1), new(-1, 0) };

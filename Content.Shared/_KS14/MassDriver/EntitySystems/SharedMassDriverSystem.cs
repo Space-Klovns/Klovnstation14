@@ -1,32 +1,12 @@
 using Content.Shared._KS14.MassDriver.Components;
-using Content.Shared.Throwing;
-using Content.Shared.Power;
-using Content.Shared.Power.EntitySystems;
-using Content.Shared.Audio;
-using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.MassDriver.EntitySystems;
 
+/// <summary>
+///     The drivers' settings, which the console predicts. Running them is the server's alone.
+/// </summary>
 public abstract partial class SharedMassDriverSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private ThrowingSystem _throwing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private SharedAppearanceSystem _appearance = default!;
-    [Dependency] private SharedAmbientSoundSystem _audioSystem = default!;
-
-    private readonly HashSet<EntityUid> _targets = new();
-
-    // Cached: a lambda written at the call site captures this and allocates a delegate for every active driver.
-    private Predicate<EntityUid> _isAnchored = default!;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        _isAnchored = target => Transform(target).Anchored;
-    }
-
     /// <summary>
     /// Sets whether the driver is hacked, and sends it to clients: nothing else syncs it.
     /// </summary>
@@ -39,102 +19,67 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
         Dirty(entity);
     }
 
-    #region Logic
+    #region Console
 
-    /// <summary>
-    /// Handle power changing to disable or enable mass driver, so it can't work without power
-    /// </summary>
-    /// <param name="uid">Mass Driver</param>
-    /// <param name="component">Mass Driver Component</param>
-    /// <param name="args">Event arguments</param>
     [SubscribeLocalEvent]
-    private void OnPowerChanged(EntityUid uid, MassDriverComponent component, ref PowerChangedEvent args)
+    private void OnModeChosen(Entity<MassDriverConsoleComponent> console, ref MassDriverModeMessage args)
     {
-        if (component.Mode != MassDriverMode.Auto)
-            return;
-
-        var hasComp = HasComp<ActiveMassDriverComponent>(uid);
-        if (hasComp && !args.Powered)
-            RemComp<ActiveMassDriverComponent>(uid);
-        else if (!hasComp && args.Powered)
-            EnsureComp<ActiveMassDriverComponent>(uid);
-    }
-
-    /// <summary>
-    /// Update only active mass drivers, so we have it more optimized than conveyors
-    /// </summary>
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        var query = EntityQueryEnumerator<ActiveMassDriverComponent, MassDriverComponent>();
-
-        while (query.MoveNext(out var uid, out var activeMassDriver, out var massDriver))
+        foreach (var driverUid in console.Comp.MassDrivers)
         {
-            if (_timing.CurTime < activeMassDriver.NextUpdateTime
-                || (activeMassDriver.NextThrowTime != TimeSpan.Zero && _timing.CurTime < activeMassDriver.NextThrowTime))
+            if (!TryComp<MassDriverComponent>(driverUid, out var driverComponent))
                 continue;
 
-            activeMassDriver.NextUpdateTime = _timing.CurTime + activeMassDriver.UpdateDelay;
-
-            _targets.Clear();
-            _lookup.GetEntitiesIntersecting(uid, _targets);
-
-            // Remove anchored entities since we can't throw them
-            _targets.RemoveWhere(_isAnchored);
-            if (_targets.Count == 0)
-            {
-                // Disable mass driver if we throw all entities
-                if (activeMassDriver.NextThrowTime != TimeSpan.Zero)
-                {
-                    if (TryComp<AmbientSoundComponent>(uid, out var ambient))
-                        _audioSystem.SetAmbience(uid, false, ambient);
-                    activeMassDriver.NextThrowTime = TimeSpan.Zero;
-                    _appearance.SetData(uid, MassDriverVisuals.Launching, false);
-                    ChangePowerLoad(uid, massDriver, massDriver.MassDriverPowerLoad);
-                }
-                if (massDriver.Mode == MassDriverMode.Manual)
-                    RemComp<ActiveMassDriverComponent>(uid);
-                continue;
-            }
-
-            // If we find first entity, charge mass driver(wait n seconds setuped in ThrowDelay)
-            if (activeMassDriver.NextThrowTime == TimeSpan.Zero)
-            {
-                activeMassDriver.NextThrowTime = _timing.CurTime + massDriver.ThrowDelay;
-                continue;
-            }
-
-            // Time to throw entities
-            ChangePowerLoad(uid, massDriver, massDriver.LaunchPowerLoad);
-            _appearance.SetData(uid, MassDriverVisuals.Launching, true);
-
-            ThrowEntities(uid, massDriver, _targets);
-
-            if (TryComp<AmbientSoundComponent>(uid, out var ambientSound))
-                _audioSystem.SetAmbience(uid, true, ambientSound);
+            driverComponent.Mode = args.Mode;
+            Dirty(driverUid, driverComponent);
+            OnDriverModeChanged((driverUid, driverComponent));
         }
+
+        UpdateUi(console);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnThrowSpeedChosen(Entity<MassDriverConsoleComponent> console, ref MassDriverThrowSpeedMessage args)
+    {
+        foreach (var driverUid in console.Comp.MassDrivers)
+        {
+            if (!TryComp<MassDriverComponent>(driverUid, out var driverComponent))
+                continue;
+
+            driverComponent.CurrentThrowSpeed = Math.Clamp(args.Speed, driverComponent.MinThrowSpeed, driverComponent.MaxThrowSpeed);
+            Dirty(driverUid, driverComponent);
+        }
+
+        UpdateUi(console);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnThrowDistanceChosen(Entity<MassDriverConsoleComponent> console, ref MassDriverThrowDistanceMessage args)
+    {
+        foreach (var driverUid in console.Comp.MassDrivers)
+        {
+            if (!TryComp<MassDriverComponent>(driverUid, out var driverComponent))
+                continue;
+
+            driverComponent.CurrentThrowDistance = Math.Clamp(args.Distance, driverComponent.MinThrowDistance, driverComponent.MaxThrowDistance);
+            Dirty(driverUid, driverComponent);
+        }
+
+        UpdateUi(console);
     }
 
     /// <summary>
-    /// Throws All entities in list.
+    ///     Starts or stops a driver whose mode was just chosen. Only the server runs drivers.
     /// </summary>
-    /// <param name="massDriver">Mass Driver</param>
-    /// <param name="massDriverComponent">Mass Driver Component</param>
-    /// <param name="targets">Targets List</param>
-    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets)
+    protected virtual void OnDriverModeChanged(Entity<MassDriverComponent> driver)
     {
-        var xform = Transform(massDriver);
-        var throwing = xform.LocalRotation.ToWorldVec() * (massDriverComponent.CurrentThrowDistance - (massDriverComponent.ThrowCountDelta * (targets.Count - 1)));
-        var direction = xform.Coordinates.Offset(throwing);
-        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targets.Count - 1));
-
-        foreach (var entity in targets)
-            _throwing.TryThrow(entity, direction, speed);
     }
 
-    public abstract void ChangePowerLoad(EntityUid uid, MassDriverComponent component, float powerLoad); // Server side implementation only
+    /// <summary>
+    ///     Refreshes the console's window, if it is open here.
+    /// </summary>
+    protected virtual void UpdateUi(Entity<MassDriverConsoleComponent> console)
+    {
+    }
 
     #endregion
-
 }

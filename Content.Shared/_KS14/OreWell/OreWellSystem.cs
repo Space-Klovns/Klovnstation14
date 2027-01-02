@@ -46,7 +46,8 @@ public sealed partial class OreWellSystem : EntitySystem
     {
         // Let it throw
         var setting = ProtoMan.Index(entity.Comp.SettingId);
-        var typeCount = _robustRandom.Next(setting.ResourceCountRange.X, setting.ResourceCountRange.Y);
+        // Next's upper bound is exclusive; the setting's is not.
+        var typeCount = _robustRandom.Next(setting.ResourceCountRange.X, setting.ResourceCountRange.Y + 1);
 
         var possibleTypes = setting.PossibleResourceTypes.ToList();
         var pickedTypes = new ValueList<ProtoId<StackPrototype>>();

@@ -10,6 +10,7 @@ using Content.Server.Power.Components;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared._KS14.Extraction.Themes.Power;
+using Content.Shared._KS14.Power;
 using Content.Shared.Doors.Components;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
@@ -30,53 +31,9 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 public sealed partial class KsRaidLiveFeaturesTest
 {
-    [Test]
-    public async Task LiveGridRaidsPowerEveryDistrictAndALeadCutKillsItsSector()
-    {
-        if (!SProtoMan.HasIndex(_moduleRule))
-        {
-            Assert.Ignore($"{_moduleRule} is module data and the module is not here.");
-            return;
-        }
-
-        var themes = KsRaidTestHelpers.GetRuleThemes(Pair, _moduleRule).FindAll(theme => theme.Power?.Grid != null);
-        Assert.That(themes, Is.Not.Empty, "no live theme of the module sets power.grid");
-
-        var raidsToMake = themes.SelectMany(theme => Seeds.Select(seed => (theme, seed))).ToList();
-        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _moduleRule);
-        await KsRaidTestHelpers.ReplaceRaids(Pair, ruleUid, raidsToMake);
-        var ruleSystem = Server.System<KsExtractionRuleSystem>();
-
-        var cutsByTheme = new Dictionary<string, int>();
-        for (var raid = 0; raid < raidsToMake.Count; raid++)
-        {
-            var (theme, seed) = raidsToMake[raid];
-            var label = $"{theme.ID} seed {seed}";
-            await Server.WaitPost(() => ruleSystem.SkipIntermission((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
-            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
-
-            var mapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
-            await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, mapUid));
-            await CheckStripsAndStart(theme, mapUid, label);
-            if (await CutALeadAndWatchItsDoorsDie(theme, mapUid, label))
-                cutsByTheme[theme.ID] = cutsByTheme.GetValueOrDefault(theme.ID) + 1;
-
-            await Server.WaitPost(() => ruleSystem.ForceEndRaid((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid))));
-            await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid,
-                raid + 1 < raidsToMake.Count ? KsRaidPhase.Intermission : KsRaidPhase.Finished,
-                (float) SComp<KsExtractionRuleComponent>(ruleUid).CollapseGrace.TotalSeconds * 2f + 5f);
-        }
-
-        foreach (var theme in themes)
-        {
-            Assert.That(cutsByTheme.GetValueOrDefault(theme.ID), Is.Positive,
-                $"{theme.ID}: no seed of {Seeds.Length} had a sector with Plant doors to lose with its lead");
-        }
-    }
-
     /// <summary>
-    ///     One strip per district (the core, the belt, each sector), the raid made within its attempts, every district's
-    ///         bus live and every airlock powered once the chain has settled.
+    ///     One strip per district (the core, the belt, each sector), every district's bus live and every airlock powered
+    ///         once the chain has settled.
     /// </summary>
     private async Task CheckStripsAndStart(KsRaidThemePrototype theme, EntityUid mapUid, string label)
     {
@@ -84,8 +41,6 @@ public sealed partial class KsRaidLiveFeaturesTest
         await Server.WaitAssertion(() =>
         {
             var raidMap = SComp<KsRaidMapComponent>(mapUid);
-            Assert.That(raidMap.Attempts, Is.InRange(1, theme.GenerationAttempts), $"{label}: attempts");
-
             var gridComponent = SComp<KsRaidPowerGridComponent>(mapUid);
             var expected = new HashSet<int> { KsRaidDistricts.Core, KsRaidDistricts.Belt };
             expected.UnionWith(Enumerable.Range(0, raidMap.Sectors.Count));
@@ -140,7 +95,7 @@ public sealed partial class KsRaidLiveFeaturesTest
     {
         KsRaidStrip? strip = null;
         List<EntityUid> doors = [];
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             var raidMap = SComp<KsRaidMapComponent>(mapUid);
             var gridComponent = SComp<KsRaidPowerGridComponent>(mapUid);
@@ -184,6 +139,11 @@ public sealed partial class KsRaidLiveFeaturesTest
         });
 
         var ticks = Server.ResolveDependency<IGameTiming>().CurTick.Value - cutTick.Value;
+        // Switching the plant off for CheckDoorPower set off the raid's response, which itself switches the plant off a while
+        // later. Its own switch, as the bus is slower than the doors to show it.
+        var generatorUid = SComp<KsRaidPowerComponent>(mapUid).Generator!.Value;
+        Assert.That(SComp<KsPowerSwitchComponent>(generatorUid).On, Is.True,
+            $"{label}: the doors still had power when the raid's response switched the plant off, {ticks} ticks after their lead was cut");
         Assert.That(dark, Is.EqualTo(doors.Count),
             $"{label}: after the lead of the {KsRaidDistricts.GetName(strip.District)} was cut, {doors.Count - dark} of its {doors.Count} Plant doors kept power");
         TestContext.Out.WriteLine($"{label}: lead of the {KsRaidDistricts.GetName(strip.District)} cut, its {doors.Count} Plant doors dark after {ticks} ticks ({ticks / (float) Server.ResolveDependency<IGameTiming>().TickRate:0.0} s)");

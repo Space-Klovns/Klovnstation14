@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Timing; // KS14
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Shared.Alert;
 using Content.Shared.Body.Components;
@@ -35,6 +36,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
 
     [Dependency] protected SharedSolutionContainerSystem SolutionContainer = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private Robust.Shared.Network.INetManager _ksNetManager = default!; // KS14
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedPuddleSystem _puddle = default!;
@@ -65,15 +67,13 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        var curTime = _timing.CurTime;
         var query = EntityQueryEnumerator<BloodstreamComponent>();
         while (query.MoveNext(out var uid, out var bloodstream))
         {
-            if (curTime < bloodstream.NextUpdate)
+            // KS14 start: not dirtied, the client works the schedule out for itself
+            if (!KsSchedule.TryAdvance(ref bloodstream.NextUpdate, bloodstream.AdjustedUpdateInterval, _timing, _ksNetManager.IsClient && !IsClientSide(uid)))
                 continue;
-
-            bloodstream.NextUpdate += bloodstream.AdjustedUpdateInterval;
-            DirtyField(uid, bloodstream, nameof(BloodstreamComponent.NextUpdate)); // needs to be dirtied on the client so it can be rerolled during prediction
+            // KS14 end
 
             if (!SolutionContainer.ResolveSolution(uid, bloodstream.BloodSolutionName, ref bloodstream.BloodSolution))
                 continue;
@@ -258,7 +258,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
 
         // Use both the receiver and the damage causing entity for the seed so that we have different results for multiple attacks in the same tick
         var prob = Math.Clamp(totalFloat / 25, 0, 1);
-        if (totalFloat > 0 && SharedRandomExtensions.PredictedProb(_timing, prob, GetNetEntity(ent), GetNetEntity(args.Origin)))
+        if (totalFloat > 0 && SharedRandomExtensions.PredictedProb(_timing, prob, GetNetEntity(ent), GetNetEntity(Exists(args.Origin) ? args.Origin : null /* KS14: may be deleted by now, as the thrower of what hit, which logs an error */)))
         {
             TryBleedOut(ent.AsNullable(), total / 5);
             _audio.PlayPredicted(ent.Comp.InstantBloodSound, ent, args.Origin);
@@ -328,6 +328,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
     {
         ent.Comp.UpdateIntervalMultiplier = args.Multiplier;
         DirtyField(ent, ent.Comp, nameof(BloodstreamComponent.UpdateIntervalMultiplier));
+        DirtyField(ent, ent.Comp, nameof(BloodstreamComponent.NextUpdate)); // KS14: the client needs the schedule's current point to apply the new interval to
     }
 
     private void OnRejuvenate(Entity<BloodstreamComponent> ent, ref RejuvenateEvent args)

@@ -21,6 +21,16 @@
   parent: [ BaseItem, KsBaseBodyEntityHidesContents ] # KS14: Klovnmed: Now parents off KsBaseBodyEntity
   components:
   - type: Organ
+  # KS14 start: organs take damage of their own, and recover from it
+  - type: Damageable
+  - type: Injurable
+    damageContainer: Biological
+  - type: KsSelfHealing
+    healPerSecond: 0.5
+  - type: DamageOnHighSpeedImpact # does nothing without Damageable, and items' clangs like metal
+    soundHit:
+      collection: KsHandlingOrgan
+  # KS14 end
 
 - type: entity
   parent: OrganBase
@@ -141,7 +151,7 @@
   - type: Sprite
     layers: # KS14: made singular state into layer, gave offset
     - state: l_hand
-      offset: 0.2,0
+      offset: -0.2,0 # the same as the arm's, or a hand still on a severed arm looks cut off from it
   - type: VisualOrgan
     layer: enum.HumanoidVisualLayers.LHand
     data:

@@ -92,13 +92,6 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     public const float MissReach = 32f;
 
     /// <summary>
-    ///     How far behind the shooter's middle, in tiles, a round reaches as it starts: it is spawned there, and is long. Measured
-    ///         (<c>KsNpcFriendlyFireTest.TestMapWhereAShotStarts</c>): a friend 0.6 tiles straight behind is hit, one 0.7 behind
-    ///         is not, nor one 0.5 to the side.
-    /// </summary>
-    public const float ShotBackReach = 0.2f;
-
-    /// <summary>
     ///     A little to spare, in tiles, on how near a friend's edge a round may pass: one that grazes it hits it.
     /// </summary>
     public const float ShotClearance = 0.03f;
@@ -234,6 +227,8 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             if (memberMap.MapId != candidate.MapId)
                 continue;
 
+            // Everything as it lies nearest, across an edge of a wrapping planet if need be
+            memberMap = _planetWrapSystem.NearestImage(candidate, memberMap);
             _scratchPositions.Add(memberMap.Position);
 
             MapCoordinates? memberAim = null;
@@ -244,10 +239,12 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
                 memberAim = threatMap;
 
             if (memberAim is { } memberAimMap && memberAimMap.MapId == candidate.MapId)
-                _scratchLanes.Add(new NpcFireLane(memberMap.Position, memberAimMap.Position));
+                _scratchLanes.Add(new NpcFireLane(memberMap.Position, _planetWrapSystem.NearestImage(memberMap, memberAimMap).Position));
         }
 
-        Vector2? aimPosition = aim is { } aimMap && aimMap.MapId == candidate.MapId ? aimMap.Position : null;
+        Vector2? aimPosition = aim is { } aimMap && aimMap.MapId == candidate.MapId
+            ? _planetWrapSystem.NearestImage(candidate, aimMap).Position
+            : null;
         return GetPenalty(candidate.Position, aimPosition, _scratchPositions, _scratchLanes);
     }
 
@@ -547,7 +544,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     ///             it is now and where it will be when a round gets to it, or when the last of a burst does, as the shooter
     ///             sees it: a projectile carries the shooter's own velocity, so a friend moves by it as the shooter does; and
     ///             as far again as it may go off that way meanwhile (<see cref="FriendManeuverSpeed"/>). As the round
-    ///             starts, which reaches <see cref="ShotBackReach"/> behind the shooter, a friend just behind is hit too, by a
+    ///             starts, which reaches <see cref="NpcShotCone.BackReach"/> behind the shooter, a friend just behind is hit too, by a
     ///             round going near enough straight away from it.
     ///     </para>
     /// </summary>
@@ -566,7 +563,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
 
         var cone = _gunSystem.TryGetGun(shooterUid, out var gunEntity)
             ? _npcLineOfFireSystem.GetShotCone(gunEntity)
-            : new NpcShotCone(Angle.Zero, 1, float.PositiveInfinity, 0f, 1, 0f);
+            : new NpcShotCone(Angle.Zero, 1, float.PositiveInfinity, 0f, 0f, 1, 0f);
         _friendsShotMask = _npcLineOfFireSystem.GetShotMask(shooterUid);
         var hitscan = float.IsPositiveInfinity(cone.Speed);
 
@@ -630,7 +627,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             var bearing = MathF.Atan2(offset.Y, offset.X);
             var halfWidth = MathF.Asin(MathF.Min(1f, wayReach / distance));
             var rearBearing = WrapAngle(bearing + MathF.PI);
-            var rearHalfWidth = GetRearHalfWidth(distance, nearReach);
+            var rearHalfWidth = GetRearHalfWidth(distance, nearReach, cone);
 
             // Where it will be by the time a round gets to it, or the last of the burst does, as the shooter sees it; and,
             //      for one just behind, by the physics step after the round is spawned, which is when it is hit.
@@ -658,7 +655,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
                     return;
                 }
 
-                var steppedRearHalfWidth = GetRearHalfWidth(steppedDistance, nearReach);
+                var steppedRearHalfWidth = GetRearHalfWidth(steppedDistance, nearReach, cone);
                 if (steppedRearHalfWidth > 0f)
                 {
                     var steppedRearBearing = WrapAngle(MathF.Atan2(stepped.Y, stepped.X) + MathF.PI);
@@ -684,22 +681,26 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
 
     /// <summary>
     ///     How far either side of straight away from a friend <paramref name="distance"/> tiles from the shooter's middle a round
-    ///         starts inside it, in radians: 0 for none. The round reaches <see cref="ShotBackReach"/> behind the shooter's
-    ///         middle, so its back end, and the stretch from there to the middle, is near a friend just behind.
+    ///         starts on it, in radians: 0 for none. The round starts <see cref="NpcShotCone.BackReach"/> behind the shooter's
+    ///         middle and is square at the end, so one just behind and off to a side is hit by its corner. Measured:
+    ///         <c>KsNpcFriendlyFireTest.TestMapWhereAShotStarts</c>.
     /// </summary>
-    private static float GetRearHalfWidth(float distance, float reach)
+    /// <param name="reach">How near the round's middle line hits the friend from the side. Less than the distance.</param>
+    private static float GetRearHalfWidth(float distance, float reach, in NpcShotCone cone)
     {
-        // The back end, ShotBackReach behind along the round's way, is within reach of the friend where the round's way is
-        //      more than this far off the friend's direction (law of cosines).
-        var cosine = (reach * reach - distance * distance - ShotBackReach * ShotBackReach) / (2f * ShotBackReach * distance);
-        var rear = cosine <= -1f ? MathF.PI : MathF.Acos(MathF.Min(cosine, 1f));
+        if (cone.BackReach <= 0f)
+            return 0f;
 
-        // The stretch between the back end and the middle, side on to the friend.
-        var side = MathF.PI - MathF.Asin(reach / distance);
-        if (side < MathF.Acos(-ShotBackReach / distance))
-            rear = MathF.Min(rear, side);
+        // Beside the round, short of its back end: its side is what hits.
+        if (distance * distance - reach * reach <= cone.BackReach * cone.BackReach)
+            return MathF.Asin(reach / distance);
 
-        return MathF.PI - rear;
+        // Past its back end: the furthest round the friend can be is where the corner still gets to it (law of cosines).
+        var friendReach = reach - cone.HalfWidth;
+        var cornerDistance = MathF.Sqrt(cone.BackReach * cone.BackReach + cone.HalfWidth * cone.HalfWidth);
+        var cosine = (distance * distance + cornerDistance * cornerDistance - friendReach * friendReach) / (2f * distance * cornerDistance);
+
+        return cosine >= 1f ? 0f : MathF.Atan2(cone.HalfWidth, cone.BackReach) + MathF.Acos(cosine);
     }
 
     /// <summary>
@@ -778,11 +779,18 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     /// </summary>
     public bool IsHoldingFire(EntityUid uid)
     {
-        if (!_holdingFireQuery.TryComp(uid, out var holdingFireComponent))
-            return false;
-
-        var now = _gameTiming.CurTime;
-        return now - holdingFireComponent.LastHeldAt <= HoldFireMemory &&
+        return _holdingFireQuery.TryComp(uid, out var holdingFireComponent) &&
+            HasJustHeldFire((uid, holdingFireComponent)) &&
             holdingFireComponent.LastHeldAt - holdingFireComponent.Since >= HoldFireTime;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="entity"/> has just held a shot for a friend, with no clear one since, for however long and
+    ///         wherever it has gone meanwhile: unlike <see cref="IsHoldingFire"/>, it stays so on the move.
+    /// </summary>
+    public bool HasJustHeldFire(Entity<NpcHoldingFireComponent?> entity)
+    {
+        return _holdingFireQuery.Resolve(ref entity, logMissing: false) &&
+            _gameTiming.CurTime - entity.Comp!.LastHeldAt <= HoldFireMemory;
     }
 }

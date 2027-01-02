@@ -176,14 +176,14 @@ namespace Content.Server.Chemistry.EntitySystems
             {
                 amount = FixedPoint2.Min(amount, containerSolution.AvailableVolume);
                 amount = bufferSolution.RemoveReagent(id, amount, preserveOrder: true);
-                _solutionContainerSystem.TryAddReagent(containerSoln.Value, id, amount, out var _);
+                _solutionContainerSystem.TryAddReagent(containerSoln.Value, id, amount, out var _, temperature: bufferSolution.Temperature /* KS14: added */);
             }
             else // Container to buffer
             {
                 // Starlight-Start: No longer force transfer as the buffer container no longer is infinitely big.
                 amount = FixedPoint2.Min(amount, containerSolution.GetReagentQuantity(id), bufferSolution.AvailableVolume);
                 _solutionContainerSystem.RemoveReagent(containerSoln.Value, id, amount);
-                _solutionContainerSystem.TryAddReagent(bufferSoln.Value, id, amount, out _);
+                _solutionContainerSystem.TryAddReagent(bufferSoln.Value, id, amount, out _, temperature: containerSolution.Temperature /* KS14: added */);
                 // Starlight-End
             }
 

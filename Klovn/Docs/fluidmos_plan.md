@@ -349,10 +349,10 @@ vapor at room temperature, and leaves pipes as smoke.
   - `HeatCapacityDirty`
 - `LiquidUnits` and `VaporMoles` can be recounted from the dictionary alone. `HeatCapacity` needs the property table,
   so it is refreshed in the phase step or in `GetHeatCapacity`, both of which have access to the system.
-- Quiescence state: `LastTemperature`, `LastPressure`, `CompositionChanged`.
+- Quiescence state: `LastTemperature`, `LastPressure`, `NeedsPhaseStep` (composition, or reloaded properties).
 - Linear operations, none of which need prototypes:
-  - `RemoveRatio(ratio)` returns a new mixture: a new dictionary sized to `Count`. Amounts below the minimums are
-    dropped on both sides, and the caches scale.
+  - `RemoveRatio(ratio)` returns a new mixture: a new dictionary sized to `Count`. A share below the
+    minimums stays behind, and a remainder below them goes along, so neither is lost.
   - `Add(other, fraction = 1)`: caches add.
   - `Multiply`, `Clear`, `CopyFrom`, `Clone`, `IsEmpty`, `Equals`.
 - Boundary operations, which take the property table:
@@ -452,7 +452,7 @@ the pipe, via the tile system below.
 
 `UpdatePhases(GasMixture mixture, IGasMixtureHolder? holder)` runs for every fluid mixture on every `React`:
 
-1. **Skip when quiescent**: if `!CompositionChanged`, `|T - LastT| < 0.05 K` and the relative pressure change is
+1. **Skip when quiescent**: if `!NeedsPhaseStep`, `|T - LastT| < 0.05 K` and the relative pressure change is
    below 0.1%, return. Pressure captures gas merged in from outside.
 2. Refresh the heat capacity if it is dirty. If the fluid is empty, set `mixture.Fluid = null`.
 3. For each volatile reagent above its `MinActiveTemperature`: the dictionary entries, plus each linked gas with
@@ -498,7 +498,7 @@ the pipe, via the tile system below.
    - Solids are excluded from Raoult's `x_i`.
    - **Sublimation**: a solid with no liquid of the same reagent evaporates from the same `Psat` curve, at `x = 1`. A
      CO2 or ice block in vacuum therefore sublimes.
-5. Store `LastT` and `LastP`, and clear `CompositionChanged`.
+5. Store `LastT` and `LastP`, and `MarkPhaseStepped`.
 
 `dt` is the time since this mixture's last `React`, using the atmos process interval the pipe net, canister or tank
 already runs at.
@@ -1037,7 +1037,7 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
     - `HeatCapacityBenchmark`: server 85.0 to 81.8 us, client 87.0 to 91.3 us (+5%).
   - Not done here: playtesting the pump-heat cvars, which needs a person in game.
 - **Phase 6 radiator changes** (found building the loop; `KsRadiatorFluidTests`):
-  - Radiators condense and boil the packet passing them at line pressure (`KsFluidmosPhaseSystem.ExchangeAtWall`), the
+  - Radiators condense and boil the packet passing them at line pressure (`KsWallCondensationSystem.ExchangeAtWall`), the
     latent heat going to their tile, bounded by `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded,
     a condenser condenses at ambient exactly and the chain's pressure drop re-boils its liquid before the valve.
   - Radiators take their packet by the gas share, sweeping the same share of liquid, instead of `Remove(n)` by
@@ -1071,9 +1071,12 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
 | `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs` | The `fluidmos:` block |
 | `Content.Shared/_KS14/TileEffects/Effects/FreezeTileEffect.cs` | Puddle → ice |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosPhaseSystem.cs` | Phase step |
+| `Content.Server/_KS14/Fluidmos/KsLiquidMixtureSystem.cs` | Activities, bubble point, melting point |
+| `Content.Server/_KS14/Fluidmos/KsWallCondensationSystem.cs` | Condensing and boiling at radiator walls |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosTileSystem.cs`, `KsFluidmosTileBufferComponent.cs` | Device ↔ tile |
+| `Content.Server/_KS14/Fluidmos/KsFluidmosDestructionSystem.cs` | What destroyed pipes and containers spill |
 | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs` | Tile → puddle |
-| `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs`, `KsIceSheetComponent.cs` | Ice |
+| `Content.Server/_KS14/Fluidmos/Ice/`: `KsIceSheetSystem.cs`, `KsIceSheetHeatSystem.cs`, `KsIceSheetPhaseSystem.cs`; `KsIceSheetComponent.cs` in Shared | Ice |
 | `Content.Server/_KS14/Fluidmos/Devices/` | Fluid port, phase separator, expansion valve: systems and components |
 | `Content.Shared/_KS14/Fluidmos/Devices/` | Their shared components and UI messages |
 | `Content.Client/_KS14/Fluidmos/` | Device windows, and the fluid lists for the canister and analyzer |

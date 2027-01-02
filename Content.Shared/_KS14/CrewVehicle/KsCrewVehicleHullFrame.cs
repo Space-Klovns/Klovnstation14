@@ -1,4 +1,5 @@
 using System.Numerics;
+using Robust.Shared.Physics;
 
 namespace Content.Shared._KS14.CrewVehicle;
 
@@ -96,6 +97,19 @@ public static class KsCrewVehicleHullFrame
     public static Vector2 WorldToHull(Vector2 hullWorldPosition, Angle hullWorldRotation, Vector2 world)
     {
         return (-hullWorldRotation).RotateVec(world - hullWorldPosition);
+    }
+
+    /// <summary>
+    ///     The bounds of a hull's fixture <paramref name="fixtureId"/>, in the hull's own frame: its footprint, or its deck.
+    /// </summary>
+    public static bool TryGetFixtureBounds(FixturesComponent? fixturesComponent, string fixtureId, out Box2 localBounds)
+    {
+        localBounds = default;
+        if (fixturesComponent == null || !fixturesComponent.Fixtures.TryGetValue(fixtureId, out var fixture))
+            return false;
+
+        localBounds = fixture.Shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
+        return true;
     }
 
     /// <summary>

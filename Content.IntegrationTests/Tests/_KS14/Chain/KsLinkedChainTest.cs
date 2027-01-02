@@ -26,7 +26,7 @@ public sealed class KsLinkedChainTest : GameTest
 {
     // Connected, for the client's side of stringing a chain between two pre-existing entities: it used to log "joint
     //      already existed" (#237) when the joints to them came in the same tick as the new links. Any error log fails the
-    //      test, so these do not pass with that back. See ChainSystem._pendingLinkJoints.
+    //      test, so these do not pass with that back. See KsChainJointSystem.ConnectNextTick.
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId WireStart = "KsWireStart";
@@ -138,27 +138,7 @@ public sealed class KsLinkedChainTest : GameTest
     }
 
     [Test]
-    public async Task ATriggerOnTheStartReachesTheEndWhileTheChainIsIntact()
-    {
-        var testMap = await Pair.CreateTestMap();
-        var (start, end, user, coordinates) = await SetUpAsync(testMap.Grid);
-        await LinkAsync(start, end, user, coordinates);
-
-        await Server.WaitPost(() =>
-        {
-            Probe.Clear();
-            SEntMan.System<TriggerSystem>().Trigger(start, user, "trigger");
-        });
-        await Pair.RunTicksSync(2);
-
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(Probe.EndTriggers, Is.EqualTo(new[] { (end, (string?)"trigger") }));
-        });
-    }
-
-    [Test]
-    public async Task OnlyTheStartsKeysAreCarriedToTheEnd()
+    public async Task OnlyTheStartsKeysAndNoKeyAreCarriedToTheEnd()
     {
         var testMap = await Pair.CreateTestMap();
         var (start, end, user, coordinates) = await SetUpAsync(testMap.Grid);
@@ -179,15 +159,8 @@ public sealed class KsLinkedChainTest : GameTest
         // Control: the same setup does carry the key it is listening for, so the above is the key's doing.
         await Server.WaitPost(() => SEntMan.System<TriggerSystem>().Trigger(start, user, "trigger"));
         await Pair.RunTicksSync(2);
-        await Server.WaitAssertion(() => Assert.That(Probe.EndTriggers, Has.Count.EqualTo(1)));
-    }
-
-    [Test]
-    public async Task ANullKeyTriggersTheEndToo()
-    {
-        var testMap = await Pair.CreateTestMap();
-        var (start, end, user, coordinates) = await SetUpAsync(testMap.Grid);
-        await LinkAsync(start, end, user, coordinates);
+        await Server.WaitAssertion(() => Assert.That(Probe.EndTriggers, Is.EqualTo(new[] { (end, (string?)"trigger") }),
+            "the start's own key did not reach the end, once, as it was"));
 
         await Server.WaitPost(() =>
         {
@@ -195,8 +168,8 @@ public sealed class KsLinkedChainTest : GameTest
             SEntMan.System<TriggerSystem>().Trigger(start, user, key: null);
         });
         await Pair.RunTicksSync(2);
-
-        await Server.WaitAssertion(() => Assert.That(Probe.EndTriggers.Select(trigger => trigger.End), Is.EqualTo(new[] { end })));
+        await Server.WaitAssertion(() => Assert.That(Probe.EndTriggers.Select(trigger => trigger.End), Is.EqualTo(new[] { end }),
+            "a trigger without a key did not reach the end"));
     }
 
     [Test]

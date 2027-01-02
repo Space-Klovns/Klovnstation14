@@ -1,10 +1,10 @@
 using Content.Shared._KS14.Weapons.Hitscan;
 using Content.Shared.Alert;
 using Content.Shared._KS14.Weapons.Ranged;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Movement.Systems;
-using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -20,11 +20,11 @@ namespace Content.Shared._KS14.Perks.Support;
 /// </summary>
 public sealed partial class KsRallyBuffSystem : EntitySystem
 {
+    [Dependency] private KsShotDamageSystem _shotDamageSystem = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeedModifierSystem = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private EntityQuery<GunComponent> _gunQuery = default!;
-    [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
 
     /// <summary>
     ///     Rallies <paramref name="uid"/> until <paramref name="endTime"/>, at these multiples. Rallied again, it takes the
@@ -117,14 +117,8 @@ public sealed partial class KsRallyBuffSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnFired(Entity<KsRallyBuffComponent> entity, ref KsShooterFiredGunEvent args)
     {
-        if (entity.Comp.DamageMultiplier == 1f)
-            return;
-
         foreach (var projectileUid in args.ProjectileUids)
-        {
-            if (_projectileQuery.TryComp(projectileUid, out var projectileComponent))
-                projectileComponent.Damage *= entity.Comp.DamageMultiplier;
-        }
+            _shotDamageSystem.Multiply(projectileUid, entity.Comp.DamageMultiplier);
     }
 
     [SubscribeLocalEvent]

@@ -35,7 +35,8 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.portal.far_update_interval", 1, CVar.CLIENTONLY | CVar.ARCHIVE);
 
     /// <summary>
-    ///     Whether portal views are lit. Off renders them fullbright, which skips the light pipeline.
+    ///     Whether portal views are lit for a viewer without FOV (a ghost). Off renders them fullbright, which skips
+    ///         the light pipeline. FOV is part of that pipeline, so a viewer with FOV always has it.
     ///         Read by the client renderer only.
     /// </summary>
     public static readonly CVarDef<bool> PortalLighting =

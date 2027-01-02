@@ -4,7 +4,7 @@ using Robust.Shared.Serialization;
 namespace Content.Shared.Atmos.Monitor;
 
 [Serializable, NetSerializable]
-public sealed class AtmosSensorData : IAtmosDeviceData
+public sealed partial /* KS14: made partial, AtmosSensorData.Klovn.Vapor.cs */ class AtmosSensorData : IAtmosDeviceData
 {
     public AtmosSensorData(float pressure, float temperature, float totalMoles, AtmosAlarmType alarmState, Dictionary<Gas, float> gases, AtmosAlarmThreshold pressureThreshold, AtmosAlarmThreshold temperatureThreshold, Dictionary<Gas, AtmosAlarmThreshold> gasThresholds)
     {

@@ -191,7 +191,7 @@ broadphase lookup of the tile.
 | `Content.Shared/_KS14/Atmos/ChemicalFire/SharedChemicalFireSystem.cs` | Lifetime, the `SpawnChemicalFire` ensure-semantics API, the grid cache, and the heat tick. |
 | `Content.Shared/_KS14/Atmos/ChemicalFire/SharedChemicalFireSystem.Networking.cs` | Hand-written grid component state - the wire carries `NetEntity`, both sides hold `Entity<ChemicalFireComponent>`. |
 | `Content.Server/_KS14/Atmos/ChemicalFire/ChemicalFireSystem.cs` | Server half: hotspot exposure, air heating, the tile fire source answers, dousing. |
-| `Content.Server/_KS14/Atmos/ChemicalFire/ChemicalFireGasConsumerSystem.cs` | Eats (and optionally replaces) gas on the tile, off the same heat tick. |
+| `Content.Shared/_KS14/Atmos/ChemicalFire/ChemicalFireGasConsumerSystem.cs` | Eats (and optionally replaces) gas on the tile, off the same heat tick. |
 | `Content.Server/_KS14/Atmos/ChemicalFire/EnsureChemicalFireCommand.cs` | `ensurechemfire <prototype> [seconds]`, the only hand-driven way in. |
 | `Content.Server/_KS14/Atmos/TileFire/KsTileFireSystem.cs` | The arbiter: the only place `TileFireEvent`/`TileExtinguishEvent` are raised. |
 | `Content.Server/_KS14/Atmos/TileFire/KsTileFireEvents.cs` | `KsGetTileFireSourcesEvent` and `KsExtinguishTileFireSourcesEvent`. |

@@ -40,6 +40,7 @@ public sealed class KsGunHitPredictionTest : InteractionTest
 
     private const string TestGun = "KsGunHitPredictionTestGun";
     private const string TestSpreadGun = "KsGunHitPredictionTestSpreadGun";
+    private const string TestOneHandedGun = "KsGunHitPredictionTestOneHandedGun";
     private const string TestTarget = "KsGunHitPredictionTestTarget";
     private const string TestArmouredTarget = "KsGunHitPredictionTestArmouredTarget";
     private const string TestModifierSet = "KsGunHitPredictionTestModifierSet";
@@ -103,6 +104,15 @@ public sealed class KsGunHitPredictionTest : InteractionTest
     proto: CartridgePistol
     capacity: 10
     count: 10
+
+- type: entity
+  parent: {TestSpreadGun}
+  id: {TestOneHandedGun}
+  components:
+  - type: Wieldable
+  - type: GunWieldBonus
+    minAngle: 0
+    maxAngle: -75
 
 - type: entity
   id: {TestTarget}
@@ -462,12 +472,12 @@ public sealed class KsGunHitPredictionTest : InteractionTest
     ///         its predicted shots flew a narrower line than the server's.
     /// </summary>
     [Test]
-    public async Task SpreadBuildsTheSameOnClientAndServer()
+    public async Task SpreadBuildsTheSameOnClientAndServer([Values(TestSpreadGun, TestOneHandedGun)] string gun)
     {
         var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
         await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
 
-        var gunNetEntity = await PlaceInHands(TestSpreadGun);
+        var gunNetEntity = await PlaceInHands(gun);
         await SetCombatMode(true);
         await RunSeconds(2f); // the pickup cooldown
 
@@ -554,13 +564,19 @@ public sealed class KsGunHitPredictionTest : InteractionTest
     ///     <see cref="DamageableSystem.PreviewDamage"/> says what <see cref="DamageableSystem.ChangeDamage"/> then deals,
     ///         resistances included, and deals none of it.
     /// </summary>
+    /// <remarks>
+    ///     A shield takes a share of what it blocks, from the handler that works out what is left
+    ///         (<c>BlockingSystem.OnUserDamageModified</c>). Asked what the damage would be, it blocks the same share and
+    ///         takes none: a preview that damaged the shield would be the flicker moved from its holder onto it.
+    /// </remarks>
     [Test]
     public async Task PreviewedDamageIsWhatIsDealtAndDealsNone()
     {
         await Server.WaitAssertion(() =>
         {
             var shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
-            var targetUid = SEntMan.SpawnEntity(_testArmouredTarget, new MapCoordinates(shooterPosition + new Vector2(5f, 0f), MapData.MapId));
+            var coordinates = new MapCoordinates(shooterPosition + new Vector2(5f, 0f), MapData.MapId);
+            var targetUid = SEntMan.SpawnEntity(_testArmouredTarget, coordinates);
             var damageableSystem = SEntMan.System<DamageableSystem>();
             var damageableComponent = SEntMan.GetComponent<DamageableComponent>(targetUid);
 
@@ -572,35 +588,18 @@ public sealed class KsGunHitPredictionTest : InteractionTest
 
             var dealt = damageableSystem.ChangeDamage((targetUid, damageableComponent), raw);
             Assert.That(previewed.GetTotal(), Is.EqualTo(dealt.GetTotal()), "the preview is not what was dealt");
-            Assert.That(damageableSystem.GetTotalDamage(targetUid), Is.EqualTo(dealt.GetTotal()));
-        });
-    }
+            Assert.That(damageableSystem.GetTotalDamage(targetUid), Is.EqualTo(dealt.GetTotal()), "the target took other than what was dealt");
 
-    /// <summary>
-    ///     A shield takes a share of what it blocks, from the handler that works out what is left
-    ///         (<c>BlockingSystem.OnUserDamageModified</c>). Asked what the damage would be, it blocks the same share and
-    ///         takes none: a preview that damaged the shield would be the flicker moved from its holder onto it.
-    /// </summary>
-    [Test]
-    public async Task PreviewedDamageTakesNothingFromABlockingShield()
-    {
-        await Server.WaitAssertion(() =>
-        {
-            var shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
-            var coordinates = new MapCoordinates(shooterPosition + new Vector2(5f, 0f), MapData.MapId);
             var holderUid = SEntMan.SpawnEntity(_testTarget, coordinates);
             var shieldUid = SEntMan.SpawnEntity(_testShield, coordinates);
             SEntMan.EnsureComponent<Content.Shared.Blocking.BlockingUserComponent>(holderUid).BlockingItem = shieldUid;
 
-            var damageableSystem = SEntMan.System<DamageableSystem>();
-            var raw = new DamageSpecifier(ProtoMan.Index(PiercingDamage), FixedPoint2.New(20));
-
-            var previewed = damageableSystem.PreviewDamage(holderUid, raw);
+            previewed = damageableSystem.PreviewDamage(holderUid, raw);
             Assert.That(previewed.GetTotal(), Is.LessThan(raw.GetTotal()), "the shield blocks nothing, so this proves nothing");
             Assert.That(damageableSystem.GetTotalDamage(shieldUid), Is.EqualTo(FixedPoint2.Zero), "previewing damage damaged the shield that would block it");
 
-            var dealt = damageableSystem.ChangeDamage(holderUid, raw);
-            Assert.That(previewed.GetTotal(), Is.EqualTo(dealt.GetTotal()), "the preview is not what was dealt");
+            dealt = damageableSystem.ChangeDamage(holderUid, raw);
+            Assert.That(previewed.GetTotal(), Is.EqualTo(dealt.GetTotal()), "behind a shield, the preview is not what was dealt");
             Assert.That(damageableSystem.GetTotalDamage(shieldUid), Is.GreaterThan(FixedPoint2.Zero), "the shield takes nothing of a real hit either, so this proves nothing");
         });
     }

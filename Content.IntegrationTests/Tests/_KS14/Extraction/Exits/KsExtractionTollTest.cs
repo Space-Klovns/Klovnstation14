@@ -130,7 +130,7 @@ public sealed class KsExtractionTollTest : GameTest
 
     private async Task Activate()
     {
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             Assert.That(Server.System<SharedInteractionSystem>().InteractionActivate(_mobUid, _gateUid), Is.True, "the gate should handle the use");
         });
@@ -147,11 +147,23 @@ public sealed class KsExtractionTollTest : GameTest
         return SEntMan.GetComponent<TransformComponent>(_mobUid).MapUid;
     }
 
+    /// <summary>
+    ///     A gate says what it costs, and takes no one who is a point short of it, asked directly or used.
+    /// </summary>
     [Test]
     public async Task ShortOfScripRefuses()
     {
         await SetUpGate();
+        var priceLine = Server.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-toll-examine", ("price", Price()));
+        await Server.WaitAssertion(() =>
+            Assert.That(Server.System<ExamineSystemShared>().GetExamineText(_gateUid, _mobUid).ToMarkup(), Does.Contain(priceLine), "a gate should say what it costs"));
+
         await SetScrip(Price() - 1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(_mobUid, _gateUid), Is.False, "the server's own check should refuse a contractor short of scrip");
+            Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a gate asked directly should take no one who can't pay");
+        });
 
         await Activate();
         await RunExtractionDelay();
@@ -161,36 +173,22 @@ public sealed class KsExtractionTollTest : GameTest
             Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a gate should take no one who can't pay");
             Assert.That(GetLedgerScrip(), Is.EqualTo(Price() - 1), "a refused contractor should not be charged");
             Assert.That(GetMirroredScrip(), Is.EqualTo(Price() - 1), "a refused contractor's balance should stay");
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).Extractions, Is.Zero);
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).Extractions, Is.Zero, "a refused run should not count");
         });
     }
 
+    /// <summary>
+    ///     A ride cancelled while the gate locks on costs nothing; the one that goes through is charged once.
+    /// </summary>
     [Test]
-    public async Task PaidRideChargesOnce()
+    public async Task CancelledRideIsFreeAndPaidRideChargesOnce()
     {
         await SetUpGate();
         var before = GetLedgerScrip();
         Assert.That(before, Is.GreaterThanOrEqualTo(Price()), "precondition: the contractor can pay");
 
         await Activate();
-        await RunExtractionDelay();
         await Server.WaitAssertion(() =>
-        {
-            Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "a gate should take a contractor who can pay");
-            Assert.That(GetLedgerScrip(), Is.EqualTo(before - Price()), "the ride should be charged once to the ledger");
-            Assert.That(GetMirroredScrip(), Is.EqualTo(before - Price()), "the charge should reach the body's balance");
-            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).Extractions, Is.EqualTo(1));
-        });
-    }
-
-    [Test]
-    public async Task InterruptedRideChargesNothing()
-    {
-        await SetUpGate();
-        var before = GetLedgerScrip();
-
-        await Activate();
-        await Server.WaitPost(() =>
         {
             var doAfterComponent = SEntMan.GetComponent<DoAfterComponent>(_mobUid);
             Assert.That(doAfterComponent.DoAfters, Is.Not.Empty, "precondition: the gate locked on");
@@ -205,7 +203,17 @@ public sealed class KsExtractionTollTest : GameTest
         {
             Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a cancelled ride should take no one");
             Assert.That(GetLedgerScrip(), Is.EqualTo(before), "a ride that did not happen should cost nothing");
-            Assert.That(GetMirroredScrip(), Is.EqualTo(before));
+            Assert.That(GetMirroredScrip(), Is.EqualTo(before), "a ride that did not happen should leave the body's balance");
+        });
+
+        await Activate();
+        await RunExtractionDelay();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(MapOfMob(), Is.EqualTo(_homeMapUid), "a gate should take a contractor who can pay");
+            Assert.That(GetLedgerScrip(), Is.EqualTo(before - Price()), "the ride should be charged once to the ledger");
+            Assert.That(GetMirroredScrip(), Is.EqualTo(before - Price()), "the charge should reach the body's balance");
+            Assert.That(SEntMan.GetComponent<KsExtractionRuleComponent>(_ruleUid).Extractions, Is.EqualTo(1), "the paid run should count once");
         });
     }
 
@@ -222,32 +230,6 @@ public sealed class KsExtractionTollTest : GameTest
             Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid), "a gate should take no one who is not a contractor");
             Assert.That(Server.System<KsExtractionPointSystem>().CanExtract(_gateUid, _mobUid, out var answer), Is.False);
             Assert.That(answer.Refusal!.Value.Id, Is.EqualTo(SEntMan.GetComponent<KsExtractionTollComponent>(_gateUid).NotContractorMessage.Id));
-        });
-    }
-
-    [Test]
-    public async Task ServerRefusesAContractorShortOfScripEvenWhenAskedDirectly()
-    {
-        await SetUpGate();
-        await SetScrip(0);
-
-        await Server.WaitPost(() =>
-        {
-            Assert.That(Server.System<KsExtractionPointSystem>().TryExtract(_mobUid, _gateUid), Is.False, "the server's own check should refuse");
-        });
-        await Server.WaitAssertion(() => Assert.That(MapOfMob(), Is.EqualTo(_raidMapUid)));
-    }
-
-    [Test]
-    public async Task ExamineSaysThePrice()
-    {
-        await SetUpGate();
-        var line = Server.ResolveDependency<ILocalizationManager>().GetString("ks-extraction-toll-examine", ("price", Price()));
-
-        await Server.WaitAssertion(() =>
-        {
-            var text = Server.System<ExamineSystemShared>().GetExamineText(_gateUid, _mobUid).ToMarkup();
-            Assert.That(text, Does.Contain(line), "a gate should say what it costs");
         });
     }
 

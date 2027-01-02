@@ -55,7 +55,7 @@ public sealed partial class SpeczoneSystem : SharedSpeczoneSystem
     {
         base.Initialize();
 
-        _configurationManager.OnValueChanged(KsCCVars.SpeczonesEnabled, x => _loadSpeczones = x, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.SpeczonesEnabled, x => _loadSpeczones = x, invokeImmediately: true);
 
         SetupRelocation();
     }

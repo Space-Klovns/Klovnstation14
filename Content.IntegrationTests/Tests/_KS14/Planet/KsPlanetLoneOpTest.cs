@@ -57,6 +57,35 @@ public sealed class KsPlanetLoneOpTest : GameTest
   components:
   - type: Transform
     anchored: true
+
+- type: ksPlanet
+  id: KsTestLoneOpOpenPlanet
+  size: 128,128
+  baseTile: FloorSnow
+
+- type: entity
+  id: KsTestLoneOpWall
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: ""-0.5,-0.5,0.5,0.5""
+        hard: true
+        layer:
+        - Impassable
+        - MidImpassable
+
+- type: entity
+  parent: KsTestLoneOpWall
+  id: KsTestLoneOpDoor
+  components:
+  - type: Door
 ";
 
     private const string Rule = "LoneOpsSpawn";
@@ -264,6 +293,126 @@ public sealed class KsPlanetLoneOpTest : GameTest
         {
             Assert.That(server.EntMan.GetComponent<KsPlanetRuleOverrideComponent>(rule).Spot, Is.Null);
             Assert.That(server.EntMan.Count<MapComponent>(), Is.GreaterThan(mapsBefore), "the shuttle's map was loaded");
+        });
+    }
+
+    /// <summary>
+    ///     The box spots are looked for around, and how far from it, on the open test planet.
+    /// </summary>
+    private static readonly Box2 OpenAround = new(-10f, -10f, 10f, 10f);
+
+    private const float OpenMinDistance = 5f;
+    private const float OpenMaxDistance = 10f;
+
+    private static float DistanceTo(Vector2i tile)
+    {
+        var x = MathF.Max(MathF.Abs(tile.X + 0.5f) - OpenAround.Right, 0f);
+        var y = MathF.Max(MathF.Abs(tile.Y + 0.5f) - OpenAround.Top, 0f);
+        return MathF.Sqrt(x * x + y * y);
+    }
+
+    /// <summary>
+    ///     Every tile from one distance to another from the box.
+    /// </summary>
+    private static List<Vector2i> Ring(float nearest, float furthest)
+    {
+        var reach = (int) (OpenAround.Right + furthest) + 1;
+
+        return (from x in Enumerable.Range(-reach, reach * 2)
+            from y in Enumerable.Range(-reach, reach * 2)
+            let tile = new Vector2i(x, y)
+            where DistanceTo(tile) >= nearest && DistanceTo(tile) <= furthest
+            select tile).ToList();
+    }
+
+    private void Build(Entity<MapGridComponent> planet, string proto, IEnumerable<Vector2i> tiles)
+    {
+        var mapSystem = Pair.Server.System<SharedMapSystem>();
+
+        foreach (var tile in tiles)
+        {
+            mapSystem.SetTile(planet, planet.Comp, tile, new Tile(1));
+            Pair.Server.EntMan.SpawnEntity(proto, mapSystem.GridTileToLocal(planet, planet.Comp, tile));
+        }
+    }
+
+    private Entity<MapGridComponent> MakeOpenPlanet()
+    {
+        var planet = Pair.Server.System<KsPlanetSystem>().CreatePlanet("KsTestLoneOpOpenPlanet", seed: 1);
+        return (planet, Pair.Server.EntMan.GetComponent<MapGridComponent>(planet));
+    }
+
+    /// <summary>
+    ///     Every spot found over many seeds, which are the test's own and always the same.
+    /// </summary>
+    private HashSet<Vector2i> SpotsFound(EntityUid planet)
+    {
+        var spots = new HashSet<Vector2i>();
+
+        for (var seed = 0; seed < 100; seed++)
+        {
+            if (Pair.Server.System<KsPlanetSystem>().TryFindOpenTile(planet, OpenAround, OpenMinDistance, OpenMaxDistance,
+                    new System.Random(seed), out var spot))
+            {
+                spots.Add(spot);
+            }
+        }
+
+        return spots;
+    }
+
+    /// <summary>
+    ///     With all the ground a spot could be on built over but one tile, or under a landed grid, only that tile is found.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task NobodyIsPutDownInWhatStandsThere(bool underAGrid)
+    {
+        var server = Pair.Server;
+
+        await server.WaitAssertion(() =>
+        {
+            var planet = MakeOpenPlanet();
+            var open = new Vector2i((int) (OpenAround.Right + OpenMinDistance), 5);
+            var ring = Ring(OpenMinDistance, OpenMaxDistance);
+            Assert.That(ring, Does.Contain(open), "the open tile is one a spot could be on");
+            Assert.That(SpotsFound(planet), Has.Count.GreaterThan(10), "the control: with nothing there, spots are found all over");
+            ring.Remove(open);
+
+            if (underAGrid)
+            {
+                var mapSystem = server.System<SharedMapSystem>();
+                var landed = mapSystem.CreateGridEntity(server.EntMan.GetComponent<TransformComponent>(planet).MapID);
+                mapSystem.SetTiles(landed, ring.Select(tile => (tile, new Tile(1))).ToList());
+            }
+            else
+            {
+                Build(planet, "KsTestLoneOpWall", ring);
+            }
+
+            Assert.That(SpotsFound(planet), Is.EquivalentTo(new[] { open }), "only the tile left open is found");
+        });
+    }
+
+    /// <summary>
+    ///     Ground walled off from the station since is no spot to walk in from; with a door in the wall it is.
+    /// </summary>
+    [Test]
+    public async Task NobodyIsPutDownBehindAWall()
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var walled = MakeOpenPlanet();
+            var wall = Ring(2f, 4f);
+            Build(walled, "KsTestLoneOpWall", wall);
+            Assert.That(SpotsFound(walled), Is.Empty, "no spot outside a wall all the way around");
+
+            var gated = MakeOpenPlanet();
+            var gate = wall.Where(tile => tile.X > 0 && tile.Y == 0).ToList();
+            Assert.That(gate, Is.Not.Empty);
+            Build(gated, "KsTestLoneOpWall", wall.Except(gate));
+            Build(gated, "KsTestLoneOpDoor", gate);
+            Assert.That(SpotsFound(gated), Is.Not.Empty, "a door in it is a way through");
         });
     }
 }

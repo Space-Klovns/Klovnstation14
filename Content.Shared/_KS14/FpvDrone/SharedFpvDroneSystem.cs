@@ -20,7 +20,6 @@ using Robust.Shared.Containers;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.FpvDrone;
 
@@ -67,9 +66,10 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnFpvLinked(Entity<FpvDroneComponent> entity, ref RemoteDroneLinkedEvent args)
     {
-        var fpvControllerComponent = EntityManager.ComponentFactory.GetComponent<FpvDroneControllerComponent>();
+        // Maps saved before the component was left out of saves still have it.
+        var fpvControllerComponent = EnsureComp<FpvDroneControllerComponent>(args.ControllerEntity);
         fpvControllerComponent.HasSufficientCharge = _powerCellSystem.HasCharge(entity.Owner, ChargeThreshold);
-        AddComp(args.ControllerEntity, fpvControllerComponent);
+        Dirty(args.ControllerEntity.Owner, fpvControllerComponent);
     }
 
     [SubscribeLocalEvent]
@@ -99,10 +99,7 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             return;
 
         if (!TryComp<FpvDroneControllerComponent>(controllerEntity, out var fpvControllerComponent))
-        {
-            DebugTools.Assert($"FPV drone's controller didnt have FpvDroneControllerComponent.");
             return;
-        }
 
         fpvControllerComponent.HasSufficientCharge = hasSufficientCharge;
         Dirty(controllerEntity.Value.Owner, fpvControllerComponent);
@@ -134,7 +131,6 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     {
         if (!TryComp<FpvDroneControllerComponent>(args.ControllerEntity, out var fpvControllerComponent))
         {
-            DebugTools.Assert($"FPV drone's controller didnt have FpvDroneControllerComponent.");
             args.Cancelled = true;
             return;
         }
@@ -147,85 +143,96 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     {
         if (!TryComp<PhysicsComponent>(entity, out var physicsComponent))
         {
-            DebugTools.Assert($"Tried to handle RemoteDroneControlStartedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             Log.Error($"Tried to handle RemoteDroneControlStartedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             return;
         }
 
-        // if the drone is being held in any hand then try to drop it
-        if (_containerSystem.TryGetContainingContainer(entity.Owner, out var container) &&
-            TryComp<HandsComponent>(container.Owner, out var handsComponent))
-        {
-            foreach (var handId in _handsSystem.EnumerateHands((container.Owner, handsComponent)))
-            {
-                var heldItem = _handsSystem.GetHeldItem((container.Owner, handsComponent), handId);
-                if (heldItem != entity.Owner)
-                    continue;
+        DropFromHands(entity.Owner);
 
-                _handsSystem.TryDrop(container.Owner, handId, checkActionBlocker: false);
-            }
-        }
-
-        _physicsSystem.SetBodyStatus(entity.Owner, physicsComponent, BodyStatus.InAir);
         _moverController.SetRelay(args.ControllerEntity.Comp.UserUid!.Value, entity.Owner);
-
-        if (_netManager.IsServer)
-            entity.Comp.AudioUid ??= _audioSystem.PlayPvs(entity.Comp.AudioSpecifier, entity.Owner)?.Entity;
-
-        if (TryComp<FlyBySoundComponent>(entity.Owner, out var flyBySoundComponent))
-        {
-            flyBySoundComponent.Prob = entity.Comp.FlybySoundProbability;
-            Dirty(entity.Owner, flyBySoundComponent);
-        }
-
-        _powerCellSystem.SetDrawEnabled(entity.Owner, true);
-        if (TryComp<PowerCellSlotComponent>(entity.Owner, out var powerCellSlotComponent))
-            _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, true);
-
-        _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, true);
-        OnDroneDisabled(args.ControllerEntity.Owner);
+        SetFlying((entity.Owner, entity.Comp, physicsComponent), true);
+        DisconnectFeed(args.ControllerEntity.Owner);
         UpdateFpvSurveillance(entity);
     }
 
     // Does nothing on client
     protected virtual void UpdateFpvSurveillance(Entity<FpvDroneComponent> entity) { }
 
-    // Does nothing on client
-    protected virtual void OnDroneDisabled(EntityUid uid) { }
+    /// <summary>
+    ///     Takes whatever picture <paramref name="controllerUid"/>, the drone's controller, shows off it. Does nothing on
+    ///         the client.
+    /// </summary>
+    protected virtual void DisconnectFeed(EntityUid controllerUid) { }
 
     [SubscribeLocalEvent]
     private void OnFpvControlEnded(Entity<FpvDroneComponent> entity, ref RemoteDroneControlEndedEvent args)
     {
         if (!TryComp<PhysicsComponent>(entity, out var physicsComponent))
         {
-            DebugTools.Assert($"Tried to handle RemoteDroneControlEndedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             Log.Error($"Tried to handle RemoteDroneControlEndedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             return;
         }
 
-        _physicsSystem.SetBodyStatus(entity.Owner, physicsComponent, BodyStatus.OnGround);
-
         // Clean up relay components
         if (args.ControllerEntity.Comp.UserUid is { } userUid &&
             !Deleted(userUid))
-            RemCompDeferred<RelayInputMoverComponent>(args.ControllerEntity.Comp.UserUid!.Value);
+            RemCompDeferred<RelayInputMoverComponent>(userUid);
 
         RemCompDeferred<MovementRelayTargetComponent>(entity.Owner);
 
-        QueueDel(entity.Comp.AudioUid);
-        entity.Comp.AudioUid = null;
+        SetFlying((entity.Owner, entity.Comp, physicsComponent), false);
+        DisconnectFeed(args.ControllerEntity.Owner);
+    }
 
-        if (TryComp<FlyBySoundComponent>(entity.Owner, out var flyBySoundComponent))
+    /// <summary>
+    ///     Everything about the drone itself that flying switches on, and landing off again.
+    /// </summary>
+    private void SetFlying(Entity<FpvDroneComponent, PhysicsComponent> drone, bool flying)
+    {
+        _physicsSystem.SetBodyStatus(drone.Owner, drone.Comp2, flying ? BodyStatus.InAir : BodyStatus.OnGround);
+        SetFlightSound((drone.Owner, drone.Comp1), flying);
+
+        if (TryComp<FlyBySoundComponent>(drone.Owner, out var flyBySoundComponent))
         {
-            flyBySoundComponent.Prob = 0f;
-            Dirty(entity.Owner, flyBySoundComponent);
+            flyBySoundComponent.Prob = flying ? drone.Comp1.FlybySoundProbability : 0f;
+            Dirty(drone.Owner, flyBySoundComponent);
         }
 
-        _powerCellSystem.SetDrawEnabled(entity.Owner, false);
-        if (TryComp<PowerCellSlotComponent>(entity.Owner, out var powerCellSlotComponent))
-            _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, false);
+        _powerCellSystem.SetDrawEnabled(drone.Owner, flying);
+        if (TryComp<PowerCellSlotComponent>(drone.Owner, out var powerCellSlotComponent))
+            _itemSlotsSystem.SetLock(drone.Owner, powerCellSlotComponent.CellSlotId, flying);
 
-        _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, false);
-        OnDroneDisabled(entity);
+        _appearanceSystem.SetData(drone.Owner, FpvDroneVisuals.Active, flying);
+    }
+
+    private void SetFlightSound(Entity<FpvDroneComponent> drone, bool playing)
+    {
+        if (!playing)
+        {
+            QueueDel(drone.Comp.AudioUid);
+            drone.Comp.AudioUid = null;
+        }
+        else if (_netManager.IsServer)
+        {
+            drone.Comp.AudioUid ??= _audioSystem.PlayPvs(drone.Comp.AudioSpecifier, drone.Owner)?.Entity;
+        }
+    }
+
+    /// <summary>
+    ///     Drops the drone out of whichever hand holds it, if any does.
+    /// </summary>
+    private void DropFromHands(EntityUid droneUid)
+    {
+        if (!_containerSystem.TryGetContainingContainer(droneUid, out var container) ||
+            !TryComp<HandsComponent>(container.Owner, out var handsComponent))
+        {
+            return;
+        }
+
+        foreach (var handId in _handsSystem.EnumerateHands((container.Owner, handsComponent)))
+        {
+            if (_handsSystem.GetHeldItem((container.Owner, handsComponent), handId) == droneUid)
+                _handsSystem.TryDrop(container.Owner, handId, checkActionBlocker: false);
+        }
     }
 }

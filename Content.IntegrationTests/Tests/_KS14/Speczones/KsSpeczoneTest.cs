@@ -87,8 +87,9 @@ public sealed class KsSpeczoneTest : GameTest
         });
     }
 
-    private async Task StartRoundAsync()
+    private async Task StartRoundAsync(bool speczonesEnabled = true)
     {
+        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, speczonesEnabled); // off in tests otherwise
         await ClearExistingSpeczonesAsync();
 
         // Raising RoundStartingEvent for everyone would also run every other system's round start a second time, and
@@ -138,9 +139,8 @@ public sealed class KsSpeczoneTest : GameTest
     [Test]
     public async Task WithTheCvarOffNoSpeczoneIsLoaded()
     {
-        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, false);
         var outsider = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
+        await StartRoundAsync(speczonesEnabled: false);
 
         await Server.WaitAssertion(() =>
         {
@@ -154,7 +154,6 @@ public sealed class KsSpeczoneTest : GameTest
         });
 
         // The control: turn it back on, and the very next round start does load them.
-        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, true);
         await StartRoundAsync();
         await Server.WaitAssertion(() => GetTestSpeczone());
     }
@@ -241,100 +240,83 @@ public sealed class KsSpeczoneTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Inserting from code and with the command. All in one round, as starting one loads every speczone: what does
+    ///         nothing goes first, while the speczone is still paused, and each insert has an entity of its own.
+    /// </summary>
     [Test]
-    public async Task InsertingMovesTheEntityToTheEntryPointAndUnpausesTheMap()
+    public async Task InsertingMovesEntitiesToTheNamedSpeczoneAndNowhereForAnUnknownOne()
     {
         var wall = await SpawnOutsideEntityAsync(Wall);
+        var anywhereUid = await SpawnOutsideEntityAsync();
+        var refusedUid = await SpawnOutsideEntityAsync();
+        var commandUid = await SpawnOutsideEntityAsync();
         await StartRoundAsync();
 
         await Server.WaitAssertion(() =>
         {
-            var speczone = GetTestSpeczone();
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var transformSystem = SEntMan.System<SharedTransformSystem>();
-            Assert.That(SEntMan.GetComponent<TransformComponent>(wall).Anchored, Is.True, "precondition: anchored outside");
-
-            Assert.That(Speczones.TryInsertIntoSpeczone(wall, "KsTestSpeczone", out var entryCoordinates), Is.True);
-
-            var entryMarker = speczone.Comp.EntryMarkers.Single();
-            Assert.That(entryCoordinates, Is.EqualTo(entryMarker.Comp.Coordinates));
-
-            var transform = SEntMan.GetComponent<TransformComponent>(wall);
-            Assert.That(transform.MapUid, Is.EqualTo(speczone.Owner), "it is on the speczone's map");
-            Assert.That(transformSystem.GetWorldPosition(wall), Is.EqualTo(transformSystem.GetWorldPosition(entryMarker.Owner)).Using(new Vector2Comparer()));
-            Assert.That(transform.Anchored, Is.False, "an anchored thing is unanchored on the way in");
-            Assert.That(mapSystem.IsPaused(speczone.Owner), Is.False, "somebody is inside now, so the map runs");
+            var before = SEntMan.GetComponent<TransformComponent>(refusedUid).Coordinates;
+            Assert.That(Speczones.TryInsertIntoSpeczone(refusedUid, "KsTestSpeczoneThatDoesNotExist", out var coordinates), Is.False, "there is no such speczone");
+            Assert.That(coordinates, Is.Null, "an insert that failed has no entry point to give");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(refusedUid).Coordinates, Is.EqualTo(before), "there was no such speczone, so it stays put");
         });
-    }
 
-    [Test]
-    public async Task InsertingWithoutAnIdUsesTheFirstSpeczone()
-    {
-        var entity = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
+        await AssertCommandWithAnUnknownSpeczoneDoesNothingAsync(refusedUid);
 
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SEntMan.System<SharedMapSystem>().IsPaused(GetTestSpeczone().Owner), Is.True, "nobody went in, so the speczone stayed paused");
+            AssertInsertsAtTheEntryPoint(wall);
+
             // Any loaded speczone is fine: the real ones come along with the test one.
-            Assert.That(Speczones.TryInsertIntoSpeczone(entity, null, out _), Is.True);
-
-            var mapUid = SEntMan.GetComponent<TransformComponent>(entity).MapUid;
-            Assert.That(mapUid, Is.Not.Null);
-            Assert.That(SEntMan.HasComponent<SpeczoneComponent>(mapUid), Is.True, "it ended up on a speczone map");
+            Assert.That(Speczones.TryInsertIntoSpeczone(anywhereUid, null, out _), Is.True, "without an id, the first speczone will do");
+            var mapUid = SEntMan.GetComponent<TransformComponent>(anywhereUid).MapUid;
+            Assert.That(mapUid, Is.Not.Null, "inserted without an id, it ended up on no map");
+            Assert.That(SEntMan.HasComponent<SpeczoneComponent>(mapUid), Is.True, "inserted without an id, it ended up on a speczone map");
         });
-    }
-
-    [Test]
-    public async Task InsertingIntoAnUnknownSpeczoneDoesNothing()
-    {
-        var entity = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
-
-        await Server.WaitAssertion(() =>
-        {
-            var before = SEntMan.GetComponent<TransformComponent>(entity).Coordinates;
-
-            Assert.That(Speczones.TryInsertIntoSpeczone(entity, "KsTestSpeczoneThatDoesNotExist", out var coordinates), Is.False);
-            Assert.That(coordinates, Is.Null);
-            Assert.That(SEntMan.GetComponent<TransformComponent>(entity).Coordinates, Is.EqualTo(before));
-            Assert.That(SEntMan.System<SharedMapSystem>().IsPaused(GetTestSpeczone().Owner), Is.True, "and the speczone stayed paused");
-        });
-    }
-
-    [Test]
-    public async Task TheCommandInsertsTheEntityIntoTheNamedSpeczone()
-    {
-        var entity = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
 
         var consoleHost = Server.ResolveDependency<IConsoleHost>();
-        await Server.WaitPost(() => consoleHost.ExecuteCommand($"insertintospeczone {entity.Id} KsTestSpeczone"));
+        await Server.WaitPost(() => consoleHost.ExecuteCommand($"insertintospeczone {commandUid.Id} KsTestSpeczone"));
         await Pair.RunTicksSync(2);
-
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<TransformComponent>(entity).MapUid, Is.EqualTo(GetTestSpeczone().Owner)));
+            Assert.That(SEntMan.GetComponent<TransformComponent>(commandUid).MapUid, Is.EqualTo(GetTestSpeczone().Owner), "the command moves it to the speczone it names"));
     }
 
-    [Test]
-    public async Task TheCommandWithAnUnknownSpeczoneLeavesTheEntityWhereItIs()
+    private async Task AssertCommandWithAnUnknownSpeczoneDoesNothingAsync(EntityUid uid)
     {
-        var entity = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
-
         var consoleHost = Server.ResolveDependency<IConsoleHost>();
         EntityCoordinates before = default;
         await Server.WaitPost(() =>
         {
-            before = SEntMan.GetComponent<TransformComponent>(entity).Coordinates;
+            before = SEntMan.GetComponent<TransformComponent>(uid).Coordinates;
 
             // Not an error, it just has nowhere to put the entity. (The commands that do print an error, such as a
             //      missing entity, cannot be run here: the test console turns error output into a failing log.)
-            consoleHost.ExecuteCommand($"insertintospeczone {entity.Id} KsTestSpeczoneThatDoesNotExist");
+            consoleHost.ExecuteCommand($"insertintospeczone {uid.Id} KsTestSpeczoneThatDoesNotExist");
         });
         await Pair.RunTicksSync(2);
 
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<TransformComponent>(entity).Coordinates, Is.EqualTo(before), "there was no such speczone, so it stays put"));
+            Assert.That(SEntMan.GetComponent<TransformComponent>(uid).Coordinates, Is.EqualTo(before), "the command names no such speczone, so it stays put"));
+    }
+
+    private void AssertInsertsAtTheEntryPoint(EntityUid wall)
+    {
+        var speczone = GetTestSpeczone();
+        var transformSystem = SEntMan.System<SharedTransformSystem>();
+        Assert.That(SEntMan.GetComponent<TransformComponent>(wall).Anchored, Is.True, "precondition: anchored outside");
+
+        Assert.That(Speczones.TryInsertIntoSpeczone(wall, "KsTestSpeczone", out var entryCoordinates), Is.True, "the test speczone takes the wall");
+
+        var entryMarker = speczone.Comp.EntryMarkers.Single();
+        Assert.That(entryCoordinates, Is.EqualTo(entryMarker.Comp.Coordinates), "the entry point given is the marker's");
+
+        var transform = SEntMan.GetComponent<TransformComponent>(wall);
+        Assert.That(transform.MapUid, Is.EqualTo(speczone.Owner), "it is on the speczone's map");
+        Assert.That(transformSystem.GetWorldPosition(wall), Is.EqualTo(transformSystem.GetWorldPosition(entryMarker.Owner)).Using(new Vector2Comparer()),
+            "and at its entry point");
+        Assert.That(transform.Anchored, Is.False, "an anchored thing is unanchored on the way in");
+        Assert.That(SEntMan.System<SharedMapSystem>().IsPaused(speczone.Owner), Is.False, "somebody is inside now, so the map runs");
     }
 
     [Test]

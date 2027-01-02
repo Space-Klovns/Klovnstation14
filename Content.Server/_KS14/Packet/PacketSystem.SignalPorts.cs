@@ -1,5 +1,6 @@
 using Content.Server._KS14.Packet.Components;
 using Content.Shared.DeviceLinking;
+using Jint.Native;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Packet;
@@ -19,7 +20,7 @@ public sealed partial class PacketSystem
 
         for (var i = 0; i < ent.Comp.PortCount; i++)
         {
-            if (!_prototypeManager.TryIndex<SinkPortPrototype>(ent.Comp.SignalPortNaming + i, out var port))
+            if (!ProtoMan.TryIndex<SinkPortPrototype>(ent.Comp.SignalPortNaming + i, out var port))
                 continue;
 
             ports.Add(port);
@@ -29,17 +30,21 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Links function to sink port.
+    /// Links function to sink port, replacing the one it had.
     /// </summary>
     /// <param name="port"></param>
     /// <param name="funName"></param>
     /// <param name="ent"></param>
     public void RegisterSignalMethod(ProtoId<SinkPortPrototype> port, string funName, Entity<PacketExecutorComponent> ent)
     {
-        var engine = EnsureEngine(ent);
-        var value = engine.GetValue(funName);
+        // A script that kills its own executor still finishes what it is in the middle of. It must not make a new engine.
+        if (!_executorEntities.TryGetValue(ent, out var engine))
+            return;
 
-        ent.Comp.ListeningPorts.TryAdd(port, value);
+        var value = JsValue.Undefined;
+        engine.Thread.Run(() => { value = engine.Jint.GetValue(funName); }); // It can be a getter of the script.
+
+        ent.Comp.ListeningPorts[port] = value;
     }
 
     /// <summary>
@@ -49,15 +54,15 @@ public sealed partial class PacketSystem
     /// <param name="ent"></param>
     private void OnSignal(ProtoId<SinkPortPrototype> port, Entity<PacketExecutorComponent> ent)
     {
-        if (!ent.Comp.ListeningPorts.TryGetValue(port, out var func))
+        if (!ent.Comp.ListeningPorts.TryGetValue(port, out var func) || !_executorEntities.TryGetValue(ent, out var engine))
             return;
 
-        var engine = EnsureEngine(ent);
-        engine.Invoke(func);
-    }
+        if (IsBusy(ent))
+        {
+            AddLog(ent, Loc.GetString("executor-log-busy"), once: true);
+            return;
+        }
 
-    private void InvokeAction(string func, Entity<PacketExecutorComponent> ent)
-    {
-        ExecuteCommand(func + "();", ent);
+        RunScript(ent, engine, running => running.Jint.Invoke(func), byPlayer: false);
     }
 }

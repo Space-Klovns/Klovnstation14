@@ -6,23 +6,7 @@ namespace Content.Server.Atmos.EntitySystems;
 
 public sealed partial class HeatExchangerSystem
 {
-    [Dependency] private KsFluidmosPhaseSystem _ksFluidmosPhaseSystem = default!;
-
-    /// <summary>
-    ///     Takes <paramref name="moles"/> of gas from <paramref name="source"/>, and the same share of its liquid, as
-    ///         vapor flowing along a pipe sweeps its liquid with it.
-    /// </summary>
-    /// <remarks>
-    ///     The radiator works out its flow from the gas's pressure difference alone. Taking it by
-    ///         <see cref="GasMixture.TransferMoles"/>, which counts liquid too, would move only a sliver of that gas out of
-    ///         a net holding much liquid, and a condenser or evaporator full of refrigerant would choke on its own liquid,
-    ///         with its pressure falling steeply from one radiator to the next.
-    /// </remarks>
-    private static GasMixture KsRemoveGasShare(GasMixture source, float moles)
-    {
-        var gasMoles = source.TotalMoles;
-        return gasMoles > 0f ? source.RemoveRatio(MathF.Min(moles / gasMoles, 1f)) : source.Remove(moles);
-    }
+    [Dependency] private KsWallCondensationSystem _ksWallCondensationSystem = default!;
 
     /// <summary>
     ///     Lets the packet passing the radiator condense or boil, with its walls carrying the latent heat to or from its
@@ -48,7 +32,7 @@ public sealed partial class HeatExchangerSystem
             RadiativeCoefficient: component.alpha * radiationScale * scale,
             RadiationTemperature: radiationTemperature);
 
-        var heat = _ksFluidmosPhaseSystem.ExchangeAtWall(packet, linePressure, wall, deltaTime);
+        var heat = _ksWallCondensationSystem.ExchangeAtWall(packet, linePressure, wall, deltaTime);
         if (heat == 0f || environment == null || environment.Immutable)
             return;
 

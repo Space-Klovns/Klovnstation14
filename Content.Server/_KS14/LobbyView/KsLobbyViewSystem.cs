@@ -24,7 +24,7 @@ public sealed partial class KsLobbyViewSystem : KsSharedLobbyViewSystem
     {
         base.Initialize();
 
-        _configurationManager.OnValueChanged(KsCCVars.LobbyViewEnabled, (enabled) => _lobbyViewEnabled = enabled, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.LobbyViewEnabled, (enabled) => _lobbyViewEnabled = enabled, invokeImmediately: true);
 
         SubscribeLocalEvent<PlayerJoinedLobbyEvent>((args) => OnPlayerEnteredLobby(args.PlayerSession));
         SubscribeLocalEvent<KsPlayerLeftLobbyEvent>((args) => OnPlayerExitedLobby(args.PlayerSession));

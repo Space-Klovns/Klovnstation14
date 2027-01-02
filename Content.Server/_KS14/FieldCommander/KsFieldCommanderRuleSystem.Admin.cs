@@ -100,7 +100,7 @@ public sealed partial class KsFieldCommanderRuleSystem
         return builder.ToString().TrimEnd();
     }
 
-    private static string FormatSeconds(TimeSpan time)
+    public static string FormatSeconds(TimeSpan time)
     {
         return ((int)Math.Ceiling(time.TotalSeconds)).ToString();
     }

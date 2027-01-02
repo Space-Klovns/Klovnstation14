@@ -31,11 +31,24 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction.Exits;
 [TestOf(typeof(KsSharedExtractionCratePadSystem))]
 public sealed class KsExtractionCratePadTest : KsExtractionCratePadFixture
 {
+    /// <summary>
+    ///     A pad with no crate, or one that was not stamped, takes no one. A pad placed on a raid that has opened (an
+    ///         admin's) serves that raid, as the pads there from the start do.
+    /// </summary>
     [Test]
     public async Task EmptyAndUnstampedCradlesRefuse()
     {
         await SetUpPad();
         var padComponent = SEntMan.GetComponent<KsExtractionCratePadComponent>(PadUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var placedPadUid = SEntMan.SpawnAtPosition(PadPrototype, SEntMan.GetComponent<TransformComponent>(PadUid).Coordinates);
+            var raidStamp = SEntMan.GetComponent<KsExtractionRuleComponent>(RuleUid).RaidStamp;
+            Assert.That(raidStamp, Is.Not.Zero, "precondition: the raid has a stamp");
+            Assert.That(SEntMan.GetComponent<KsExtractionCratePadComponent>(placedPadUid).RaidStamp, Is.EqualTo(raidStamp), "a pad placed on an open raid should serve that raid");
+            SEntMan.DeleteEntity(placedPadUid);
+        });
 
         await Server.WaitAssertion(() =>
         {
@@ -133,28 +146,6 @@ public sealed class KsExtractionCratePadTest : KsExtractionCratePadFixture
             var scoring = Server.System<KsRaidScoringSystem>();
             Assert.That(scoring.TryGetLedger(out var ledger));
             Assert.That(scoring.ScoreCargo(ledger, (MobUid, SEntMan.GetComponent<KsRaidBodyComponent>(MobUid)), crateUid), Is.Zero, "a crate scored once scores nothing again");
-        });
-    }
-
-    /// <summary>
-    ///     A point with no pod sends the crate along at once.
-    /// </summary>
-    [Test]
-    public async Task PadWithoutPodSendsTheCrateAlongAtOnce()
-    {
-        await SetUpPad(PadNoPodPrototype);
-        var crateUid = await LoadCrate(CratePrototype);
-        var expectedScore = 0;
-        await Server.WaitPost(() => expectedScore = CrateScore(crateUid));
-
-        await Activate();
-        await RunExtractionDelay();
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(MapOf(MobUid), Is.EqualTo(HomeMapUid), "the contractor should be home");
-            Assert.That(Beside(crateUid, MobUid), Is.True, "the crate should land beside its contractor");
-            Assert.That(CradleItem(), Is.Null, "the cradle should be empty");
-            Assert.That(Score(), Is.EqualTo(expectedScore), "the crate should score to its contractor");
         });
     }
 

@@ -24,77 +24,47 @@ public sealed class PlumbingPipeOverlapTest : GameTest
     private const string PlumbingDuctProto = "PlumbingDuctStraight";
 
     /// <summary>
-    ///     A fluid duct and a gas pipe must be able to share a tile.
+    ///     A fluid duct and a gas pipe must be able to share a tile. Two gas pipes, or two fluid ducts, must still conflict.
     /// </summary>
     [Test]
-    public async Task TestPlumbingDuctDoesNotOverlapGasPipe()
+    public async Task TestOnlyPipesOfTheSameKindOverlap()
     {
-        var pair = Pair;
-        var server = pair.Server;
-
+        var server = Pair.Server;
         var entityMan = server.EntMan;
 
-        var (grid, gasPipe) = await SpawnOnTestGrid(GasPipeProto);
+        var (gasGrid, gasPipe) = await SpawnOnTestGrid(GasPipeProto);
+        var (crowdedGasGrid, firstGasPipe) = await SpawnOnTestGrid(GasPipeProto);
+        var (crowdedDuctGrid, firstDuct) = await SpawnOnTestGrid(PlumbingDuctProto);
 
         EntityUid duct = default;
+        EntityUid secondGasPipe = default;
+        EntityUid secondDuct = default;
 
-        await server.WaitAssertion(() => duct = entityMan.SpawnEntity(PlumbingDuctProto, new EntityCoordinates(grid, 0.5f, 0.5f)));
+        await server.WaitAssertion(() =>
+        {
+            duct = entityMan.SpawnEntity(PlumbingDuctProto, new EntityCoordinates(gasGrid, 0.5f, 0.5f));
+            secondGasPipe = entityMan.SpawnEntity(GasPipeProto, new EntityCoordinates(crowdedGasGrid, 0.5f, 0.5f));
+            secondDuct = entityMan.SpawnEntity(PlumbingDuctProto, new EntityCoordinates(crowdedDuctGrid, 0.5f, 0.5f));
+        });
         await server.WaitRunTicks(5);
 
         await server.WaitAssertion(() =>
         {
             var overlapSystem = entityMan.System<PipeRestrictOverlapSystem>();
+            bool Anchored(EntityUid uid) => entityMan.GetComponent<TransformComponent>(uid).Anchored;
 
             Assert.Multiple(() =>
             {
-                Assert.That(overlapSystem.CheckOverlap(duct), Is.False,
-                    "A fluid duct counted as overlapping a gas pipe");
-                Assert.That(overlapSystem.CheckOverlap(gasPipe), Is.False,
-                    "A gas pipe counted as overlapping a fluid duct");
+                Assert.That(overlapSystem.CheckOverlap(duct), Is.False, "A fluid duct counted as overlapping a gas pipe");
+                Assert.That(overlapSystem.CheckOverlap(gasPipe), Is.False, "A gas pipe counted as overlapping a fluid duct");
+                Assert.That(Anchored(duct), "The fluid duct got unanchored by the gas pipe on its tile");
+                Assert.That(Anchored(gasPipe), "The gas pipe got unanchored by the fluid duct on its tile");
 
-                Assert.That(entityMan.GetComponent<TransformComponent>(duct).Anchored,
-                    "The fluid duct got unanchored by the gas pipe on its tile");
-                Assert.That(entityMan.GetComponent<TransformComponent>(gasPipe).Anchored,
-                    "The gas pipe got unanchored by the fluid duct on its tile");
-            });
-        });
-    }
-
-    /// <summary>
-    ///     Two gas pipes on one tile must still conflict.
-    /// </summary>
-    [Test]
-    public Task TestGasPipesStillOverlap() => TestSameKindStillOverlaps(GasPipeProto);
-
-    /// <summary>
-    ///     Two fluid ducts on one tile must still conflict.
-    /// </summary>
-    [Test]
-    public Task TestPlumbingDuctsStillOverlap() => TestSameKindStillOverlaps(PlumbingDuctProto);
-
-    private async Task TestSameKindStillOverlaps(string proto)
-    {
-        var pair = Pair;
-        var server = pair.Server;
-
-        var entityMan = server.EntMan;
-
-        var (grid, first) = await SpawnOnTestGrid(proto);
-
-        EntityUid second = default;
-
-        await server.WaitAssertion(() => second = entityMan.SpawnEntity(proto, new EntityCoordinates(grid, 0.5f, 0.5f)));
-        await server.WaitRunTicks(5);
-
-        await server.WaitAssertion(() =>
-        {
-            Assert.Multiple(() =>
-            {
                 // The newcomer gets kicked back off the tile, which is what makes CheckOverlap read false afterwards.
-                Assert.That(entityMan.GetComponent<TransformComponent>(second).Anchored, Is.False,
-                    $"A second {proto} was allowed to anchor on an occupied tile");
-                Assert.That(entityMan.GetComponent<TransformComponent>(first).Anchored,
-                    $"The first {proto} got unanchored instead of the second one");
+                Assert.That(Anchored(secondGasPipe), Is.False, "A second gas pipe was allowed to anchor on an occupied tile");
+                Assert.That(Anchored(firstGasPipe), "The first gas pipe got unanchored instead of the second one");
+                Assert.That(Anchored(secondDuct), Is.False, "A second fluid duct was allowed to anchor on an occupied tile");
+                Assert.That(Anchored(firstDuct), "The first fluid duct got unanchored instead of the second one");
             });
         });
     }

@@ -5,11 +5,11 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Systems;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Item;
-using Content.Shared.Maps;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
@@ -33,14 +33,13 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
-    [Dependency] private KsRaidSightSystem _raidSightSystem = default!;
+    [Dependency] private KsRaidResponseSiteSystem _raidResponseSiteSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private KsRaidContractorSystem _contractorSystem = default!;
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private EntityWhitelistSystem _entityWhitelistSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
+    [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private KsRaidPowerSystem _raidPowerSystem = default!;
     [Dependency] private KsRaidPopulationSystem _raidPopulationSystem = default!;
@@ -188,7 +187,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
         var announcement = stateComponent.PowerCut == KsRaidResponsePowerCut.Cut ? IsolationMessage : LockMessage;
         _raidAnnouncementSystem.Announce(raid.Owner, KsPopupMessage.Create(announcement));
 
-        stateComponent.Sites = PickSites(raid, responseComponent);
+        stateComponent.Sites = _raidResponseSiteSystem.PickSites(raid, responseComponent);
         if (stateComponent.Sites.Count < responseComponent.SquadCount)
             Log.Warning($"Raid response on {ToPrettyString(raid.Owner)} found {stateComponent.Sites.Count} of {responseComponent.SquadCount} insertion sites.");
 

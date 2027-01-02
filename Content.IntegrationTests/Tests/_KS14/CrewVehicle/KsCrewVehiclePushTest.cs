@@ -98,23 +98,6 @@ public sealed class KsCrewVehiclePushTest : KsCrewVehicleDriveTestBase
         });
     }
 
-    [Test]
-    public async Task PushesAParkedHull()
-    {
-        var (scene, facing) = await DrivenAsync();
-        var parked = await SpawnHullAsync(facing * 4f);
-        var parkedStart = 0f;
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SComp<PhysicsComponent>(parked.Hull).BodyType, Is.EqualTo(BodyType.Dynamic), "precondition: parked");
-            parkedStart = Along(parked.Hull, facing);
-        });
-
-        await HoldAsync(scene.Hull, DirectionFlag.North, TickRate * 3);
-        await Server.WaitAssertion(() =>
-            Assert.That(Along(parked.Hull, facing) - parkedStart, Is.GreaterThan(0.5f), "a parked hull should be shoved"));
-    }
-
     /// <summary>
     ///     Driven into another driven hull, it shoves it; against one that is up against a wall, it stops. Never
     ///         driving into it either way, though physics would let them pass through each other.

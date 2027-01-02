@@ -124,4 +124,5 @@ public static class KsTguiIcons
     public const string ArrowsUpDown = "\uf07d";
     public const string MountainSun = "\ue52f";
     public const string LocationDot = "\uf3c5";
+    public const string RightFromBracket = "\uf2f5";
 }

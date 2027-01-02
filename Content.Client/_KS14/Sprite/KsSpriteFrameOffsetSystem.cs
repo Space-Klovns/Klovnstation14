@@ -1,16 +1,18 @@
 using System.Numerics;
 using Content.Client.Jittering;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Shared.Collections;
 
 namespace Content.Client._KS14.Sprite;
 
 /// <summary>
-///     Displaces sprites for the frame only (<see cref="KsSpriteFrameOffsetComponent"/>): a mob raised on a table, a
-///         faller drawn where the z-level above would draw it. The first half takes every displacement off the sprite's
-///         offset before each tick (<see cref="TakeOffAll"/>, from <c>KsEntryPoint</c>) and before the animation player
-///         writes the offset, so everything else only ever sees the offset without it.
-///         <see cref="KsSpriteFrameOffsetApplySystem"/> adds it again just before the frame is drawn.
+///     Displaces or scales sprites for the frame only (<see cref="KsSpriteFrameOffsetComponent"/>): a mob raised on
+///         a table, a faller drawn where the z-level above would draw it, a climber shrinking into a hatch. The first
+///         half takes every displacement off the sprite's offset before each tick (<see cref="TakeOffAll"/>, from
+///         <c>KsEntryPoint</c>) and before the animation player writes the offset, so everything else only ever sees
+///         the offset without it. <see cref="KsSpriteFrameOffsetApplySystem"/> adds it again just before the frame is
+///         drawn.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -25,6 +27,7 @@ namespace Content.Client._KS14.Sprite;
 /// </remarks>
 public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
 {
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
 
     [Dependency] private EntityQuery<KsSpriteFrameOffsetComponent> _frameOffsetQuery = default!;
@@ -64,6 +67,58 @@ public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
     }
 
     /// <summary>
+    ///     What <paramref name="source"/> displaces <paramref name="uid"/>'s sprite by, in the sprite's own frame; zero for
+    ///         nothing.
+    /// </summary>
+    public Vector2 GetContribution(EntityUid uid, KsSpriteFrameOffset source)
+    {
+        return _frameOffsetQuery.TryComp(uid, out var frameOffsetComponent) &&
+               frameOffsetComponent.Contributions.TryGetValue(source, out var offset)
+            ? offset
+            : Vector2.Zero;
+    }
+
+    /// <summary>
+    ///     The offset, in the sprite's own frame, that draws <paramref name="entity"/>'s sprite <paramref name="pixels"/> up
+    ///         the screen however the sprite and the eye are turned.
+    /// </summary>
+    public Vector2 GetScreenUpOffset(Entity<SpriteComponent, TransformComponent> entity, float pixels, Angle eyeRotation)
+    {
+        var (_, spriteComponent, transformComponent) = entity;
+        var offset = new Vector2(0f, pixels / EyeManager.PixelsPerMeter);
+        if (spriteComponent.NoRotation)
+            return offset;
+
+        // As SpriteSystem.RenderSprite turns the sprite: by its world rotation, less the cardinal it snaps to, then by
+        //     the eye.
+        var screenRotation = _transformSystem.GetWorldRotation(transformComponent) + eyeRotation;
+        if (spriteComponent.SnapCardinals)
+            screenRotation -= screenRotation.Reduced().FlipPositive().RoundToCardinalAngle();
+
+        return (-screenRotation).RotateVec(offset);
+    }
+
+    /// <summary>
+    ///     Sets what <paramref name="source"/> multiplies <paramref name="uid"/>'s sprite scale by from the next frame on;
+    ///         one for nothing.
+    /// </summary>
+    public void SetScaleContribution(EntityUid uid, KsSpriteFrameOffset source, Vector2 multiplier)
+    {
+        if (multiplier == Vector2.One)
+        {
+            if (_frameOffsetQuery.TryComp(uid, out var frameOffsetComponent))
+                frameOffsetComponent.ScaleContributions.Remove(source);
+
+            return;
+        }
+
+        if (!_spriteQuery.HasComp(uid))
+            return;
+
+        EnsureComp<KsSpriteFrameOffsetComponent>(uid).ScaleContributions[source] = multiplier;
+    }
+
+    /// <summary>
     ///     Takes every displacement off its sprite's offset. Run before each tick, and before each frame's animations.
     /// </summary>
     public void TakeOffAll()
@@ -85,6 +140,15 @@ public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
     private void TakeOff(Entity<KsSpriteFrameOffsetComponent, SpriteComponent> entity)
     {
         var (uid, frameOffsetComponent, spriteComponent) = entity;
+        if (frameOffsetComponent.UnscaledScale is { } unscaledScale)
+        {
+            // As below: a scale something else set since is kept.
+            if (spriteComponent.Scale == frameOffsetComponent.AppliedSpriteScale)
+                _spriteSystem.SetScale((uid, spriteComponent), unscaledScale);
+
+            frameOffsetComponent.UnscaledScale = null;
+        }
+
         if (frameOffsetComponent.Applied == Vector2.Zero)
             return;
 
@@ -120,25 +184,50 @@ public sealed partial class KsSpriteFrameOffsetApplySystem : EntitySystem
         var query = AllEntityQuery<KsSpriteFrameOffsetComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var frameOffsetComponent, out var spriteComponent))
         {
-            if (frameOffsetComponent.Contributions.Count == 0)
+            if (frameOffsetComponent.Contributions.Count == 0 && frameOffsetComponent.ScaleContributions.Count == 0)
             {
                 // Taken off before the animations; nothing left to add.
-                if (frameOffsetComponent.Applied == Vector2.Zero)
+                if (frameOffsetComponent.Applied == Vector2.Zero && frameOffsetComponent.UnscaledScale == null)
                     unused.Add(uid);
 
                 continue;
             }
 
-            var offset = Vector2.Zero;
-            foreach (var contribution in frameOffsetComponent.Contributions.Values)
-                offset += contribution;
-
-            _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset + offset);
-            frameOffsetComponent.Applied = offset;
-            frameOffsetComponent.AppliedSpriteOffset = spriteComponent.Offset;
+            ApplyOffset((uid, frameOffsetComponent, spriteComponent));
+            ApplyScale((uid, frameOffsetComponent, spriteComponent));
         }
 
         foreach (var uid in unused)
             RemComp<KsSpriteFrameOffsetComponent>(uid);
+    }
+
+    private void ApplyOffset(Entity<KsSpriteFrameOffsetComponent, SpriteComponent> entity)
+    {
+        var (uid, frameOffsetComponent, spriteComponent) = entity;
+        if (frameOffsetComponent.Contributions.Count == 0)
+            return;
+
+        var offset = Vector2.Zero;
+        foreach (var contribution in frameOffsetComponent.Contributions.Values)
+            offset += contribution;
+
+        _spriteSystem.SetOffset((uid, spriteComponent), spriteComponent.Offset + offset);
+        frameOffsetComponent.Applied = offset;
+        frameOffsetComponent.AppliedSpriteOffset = spriteComponent.Offset;
+    }
+
+    private void ApplyScale(Entity<KsSpriteFrameOffsetComponent, SpriteComponent> entity)
+    {
+        var (uid, frameOffsetComponent, spriteComponent) = entity;
+        if (frameOffsetComponent.ScaleContributions.Count == 0)
+            return;
+
+        var multiplier = Vector2.One;
+        foreach (var contribution in frameOffsetComponent.ScaleContributions.Values)
+            multiplier *= contribution;
+
+        frameOffsetComponent.UnscaledScale = spriteComponent.Scale;
+        _spriteSystem.SetScale((uid, spriteComponent), spriteComponent.Scale * multiplier);
+        frameOffsetComponent.AppliedSpriteScale = spriteComponent.Scale;
     }
 }

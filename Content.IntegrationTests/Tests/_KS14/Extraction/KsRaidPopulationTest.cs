@@ -55,129 +55,81 @@ public sealed class KsRaidPopulationTest : GameTest
     /// </summary>
     private sealed record Placed(EntityUid Uid, string Prototype, Vector2i Tile);
 
+    /// <summary>
+    ///     The same raids, checked for everything that holds of what was placed on them: outside the safe radius, in the
+    ///         zone whose table holds it, on a free tile that can be walked to, awake, and with no ghost role on offer.
+    /// </summary>
     [Test]
-    public async Task SafeRadiusIsEmpty()
+    public async Task PopulationIsWhereAndWhatItShouldBe()
     {
         var theme = SProtoMan.Index(_theme);
-        var seen = 0;
+        var zones = new Dictionary<string, int>
+        {
+            [_npcA.Id] = ZoneHolding(theme, _npcA),
+            [_npcB.Id] = ZoneHolding(theme, _npcB),
+            [_loot.Id] = ZoneWithLoot(theme),
+        };
+        var seen = new Dictionary<string, int> { [_npcA.Id] = 0, [_npcB.Id] = 0, [_loot.Id] = 0 };
 
         await ForEachRaid(_rule, raidMap =>
         {
             var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
-
-            foreach (var placed in GetPlaced(raidMap.Owner))
-            {
-                seen++;
-                Assert.That(walked.TryGetValue(placed.Tile, out var steps), Is.True, $"{placed.Prototype} at {placed.Tile} cannot be walked to");
-                Assert.That(steps, Is.GreaterThan(theme.NpcSafeDistance),
-                    $"{placed.Prototype} at {placed.Tile} is {steps} steps from the nearest insertion, inside the safe radius of {theme.NpcSafeDistance}");
-            }
-        });
-
-        Assert.That(seen, Is.Positive, "nothing was placed on any raid map, so nothing was checked");
-    }
-
-    [Test]
-    public async Task ZonesDrawFromTheirTables()
-    {
-        var theme = SProtoMan.Index(_theme);
-        var zoneOfA = ZoneHolding(theme, _npcA);
-        var zoneOfB = ZoneHolding(theme, _npcB);
-        var zoneOfLoot = ZoneWithLoot(theme);
-
-        var seenA = 0;
-        var seenB = 0;
-        var seenLoot = 0;
-
-        await ForEachRaid(_rule, raidMap =>
-        {
-            foreach (var placed in GetPlaced(raidMap.Owner))
-            {
-                var room = raidMap.Comp.Rooms.Find(candidate => candidate.Tiles.Contains(placed.Tile));
-                Assert.That(room, Is.Not.Null, $"{placed.Prototype} at {placed.Tile} is not in any room");
-
-                if (placed.Prototype == _npcA.Id)
-                {
-                    seenA++;
-                    Assert.That(room!.Zone, Is.EqualTo(zoneOfA), $"{placed.Prototype} at {placed.Tile} is in a room of zone {room.Zone}");
-                }
-                else if (placed.Prototype == _npcB.Id)
-                {
-                    seenB++;
-                    Assert.That(room!.Zone, Is.EqualTo(zoneOfB), $"{placed.Prototype} at {placed.Tile} is in a room of zone {room.Zone}");
-                }
-                else if (placed.Prototype == _loot.Id)
-                {
-                    seenLoot++;
-                    Assert.That(room!.Zone, Is.EqualTo(zoneOfLoot), $"{placed.Prototype} at {placed.Tile} is in a room of zone {room.Zone}");
-                }
-            }
-        });
-
-        if (seenA == 0 || seenB == 0 || seenLoot == 0)
-            Assert.Inconclusive($"the raids had no room in some zone (A {seenA}, B {seenB}, loot {seenLoot}), so the zones were not compared");
-    }
-
-    [Test]
-    public async Task SpawnsAreReachableFreeAndRoleless()
-    {
-        var turfSystem = Server.System<TurfSystem>();
-        var seen = 0;
-
-        await ForEachRaid(_rule, raidMap =>
-        {
-            var walked = WalkFrom(raidMap.Owner, raidMap.Comp.InsertionTiles);
-            var gridUid = raidMap.Comp.GridUid;
-            var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
             var npcTiles = new HashSet<Vector2i>();
 
             foreach (var placed in GetPlaced(raidMap.Owner))
             {
-                seen++;
-                Assert.That(walked.ContainsKey(placed.Tile), Is.True, $"{placed.Prototype} at {placed.Tile} cannot be walked to from an insertion");
-                Assert.That(raidMap.Comp.InsertionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an insertion");
-                Assert.That(raidMap.Comp.ExtractionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an extraction tile");
-                Assert.That(turfSystem.IsTileBlocked(gridUid, placed.Tile, CollisionGroup.MobMask, grid: gridComponent), Is.False,
-                    $"{placed.Prototype} was put on {placed.Tile}, which something blocks");
+                seen[placed.Prototype]++;
+                var what = $"{placed.Prototype} at {placed.Tile}";
 
-                if (placed.Prototype != _loot.Id)
-                    Assert.That(npcTiles.Add(placed.Tile), Is.True, $"two NPCs were put on {placed.Tile}");
-            }
+                Assert.That(walked.TryGetValue(placed.Tile, out var steps), Is.True, $"{what} cannot be walked to from an insertion");
+                Assert.That(steps, Is.GreaterThan(theme.NpcSafeDistance),
+                    $"{what} is {steps} steps from the nearest insertion, inside the safe radius of {theme.NpcSafeDistance}");
 
-            var ghostRoles = SEntMan.AllEntityQueryEnumerator<GhostRoleComponent, TransformComponent>();
-            while (ghostRoles.MoveNext(out var uid, out _, out var transformComponent))
-            {
-                Assert.That(transformComponent.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost role");
-            }
+                var room = raidMap.Comp.Rooms.Find(candidate => candidate.Tiles.Contains(placed.Tile));
+                Assert.That(room, Is.Not.Null, $"{what} is not in any room");
+                Assert.That(room!.Zone, Is.EqualTo(zones[placed.Prototype]), $"{what} is in a room of zone {room.Zone}");
 
-            var takeovers = SEntMan.AllEntityQueryEnumerator<GhostTakeoverAvailableComponent, TransformComponent>();
-            while (takeovers.MoveNext(out var uid, out _, out var transformComponent))
-            {
-                Assert.That(transformComponent.MapUid, Is.Not.EqualTo(raidMap.Owner), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost takeover");
-            }
-        });
+                AssertFreeOfPointsAndBlockers(raidMap, placed);
 
-        Assert.That(seen, Is.Positive, "nothing was placed on any raid map, so nothing was checked");
-    }
-
-    [Test]
-    public async Task NpcsAreAwakeWhenTheRaidOpens()
-    {
-        var seen = 0;
-
-        await ForEachRaid(_rule, raidMap =>
-        {
-            foreach (var placed in GetPlaced(raidMap.Owner))
-            {
                 if (placed.Prototype == _loot.Id)
                     continue;
 
-                seen++;
-                Assert.That(SEntMan.HasComponent<ActiveNPCComponent>(placed.Uid), Is.True, $"{placed.Prototype} at {placed.Tile} is asleep");
+                Assert.That(npcTiles.Add(placed.Tile), Is.True, $"two NPCs were put on {placed.Tile}");
+                Assert.That(SEntMan.HasComponent<ActiveNPCComponent>(placed.Uid), Is.True, $"{what} is asleep");
             }
+
+            AssertNoGhostRoles(raidMap.Owner);
         });
 
-        Assert.That(seen, Is.Positive, "no NPC was placed on any raid map, so none was checked");
+        Assert.That(seen[_npcA.Id] + seen[_npcB.Id], Is.Positive, "no NPC was placed on any raid map, so none was checked");
+        if (seen.ContainsValue(0))
+            Assert.Inconclusive($"the raids had no room in some zone ({string.Join(", ", seen)}), so the zones were not compared");
+    }
+
+    private void AssertFreeOfPointsAndBlockers(Entity<KsRaidMapComponent> raidMap, Placed placed)
+    {
+        var gridUid = raidMap.Comp.GridUid;
+        var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
+
+        Assert.That(raidMap.Comp.InsertionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an insertion");
+        Assert.That(raidMap.Comp.ExtractionTiles, Does.Not.Contain(placed.Tile), $"{placed.Prototype} stands on an extraction tile");
+        Assert.That(Server.System<TurfSystem>().IsTileBlocked(gridUid, placed.Tile, CollisionGroup.MobMask, grid: gridComponent), Is.False,
+            $"{placed.Prototype} was put on {placed.Tile}, which something blocks");
+    }
+
+    private void AssertNoGhostRoles(EntityUid mapUid)
+    {
+        var ghostRoles = SEntMan.AllEntityQueryEnumerator<GhostRoleComponent, TransformComponent>();
+        while (ghostRoles.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            Assert.That(transformComponent.MapUid, Is.Not.EqualTo(mapUid), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost role");
+        }
+
+        var takeovers = SEntMan.AllEntityQueryEnumerator<GhostTakeoverAvailableComponent, TransformComponent>();
+        while (takeovers.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            Assert.That(transformComponent.MapUid, Is.Not.EqualTo(mapUid), $"{SEntMan.ToPrettyString(uid)} on the raid map still offers a ghost takeover");
+        }
     }
 
     [Test]

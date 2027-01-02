@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Atmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
@@ -20,7 +21,7 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
 /// <summary>
-///     A tile's fluid is its puddle: puddles boil at the boiling point for the tile's pressure, boil into smoke when they
+///     A tile's fluid is its puddle: puddles boil at the boiling point for the tile's pressure, boil into vapor when they
 ///         have no gas, and evaporate into the tile as humidity at the calibrated Hertz–Knudsen rate.
 /// </summary>
 [TestOf(typeof(BoilTileEffect))]
@@ -30,24 +31,7 @@ public sealed class KsPuddlePhaseTests : GameTest
     private static readonly ProtoId<ReagentPrototype> EthanolReagent = "Ethanol";
     private static readonly ProtoId<ReagentPrototype> AmmoniaReagent = "Ammonia";
 
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
+    private Task<TestMapData> CreateBreathableTestMap() => KsAtmosTestHelpers.CreateBreathableTestMap(Pair);
 
     private Entity<SolutionComponent> SpillPuddle(TestMapData testMap, ProtoId<ReagentPrototype> reagent, float volume, float temperature, out EntityUid puddleUid)
     {
@@ -103,7 +87,7 @@ public sealed class KsPuddlePhaseTests : GameTest
     }
 
     [Test]
-    public async Task BoilingUnlinkedReagentMakesSmoke()
+    public async Task BoilingUnlinkedReagentFillsTheAirWithItsVapor()
     {
         var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
@@ -112,24 +96,26 @@ public sealed class KsPuddlePhaseTests : GameTest
         {
             var ethanol = server.ProtoMan.Index(EthanolReagent);
             var solutionEntity = SpillPuddle(testMap, EthanolReagent, 30f, ethanol.BoilingPoint!.Value + 30f, out var puddleUid);
+            var energyBefore = Energy();
             server.System<KsTileEffectSystem>().TryUpdateTileEffects(puddleUid, testMap.Tile, solutionEntity.Comp.Solution, scale: 1f);
-            Assert.That(solutionEntity.Comp.Solution.Volume, Is.LessThan(FixedPoint2.New(30)), "Hot ethanol did not boil.");
-        });
+            var boiled = 30f - (float)solutionEntity.Comp.Solution.Volume;
+            Assert.That(boiled, Is.GreaterThan(0f), "Hot ethanol did not boil.");
 
-        await server.WaitRunTicks(2);
+            Assert.That(server.System<KsFluidmosPropertiesSystem>().TryGetProperties(EthanolReagent, out var properties));
+            Assert.That(energyBefore - Energy(), Is.EqualTo(boiled * properties!.LatentHeat).Within(1).Percent,
+                "Boiling spent something else than the latent heat: the vapor isn't as hot as the puddle was.");
 
-        await server.WaitAssertion(() =>
-        {
-            var solutionContainerSystem = server.System<SharedSolutionContainerSystem>();
-            var found = false;
-            var query = server.EntMan.AllEntityQueryEnumerator<SmokeComponent>();
-            while (query.MoveNext(out var smokeUid, out _))
+            var vapor = default(KsFluidAmount);
+            TileAir(testMap).Fluid?.TryGetAmount(new KsFluidReagentKey(EthanolReagent, null), out vapor);
+            Assert.That(vapor.Vapor, Is.EqualTo(boiled * server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(EthanolReagent)).Within(0.0001f),
+                "What boiled off the puddle isn't what the air holds as vapor.");
+
+            double Energy()
             {
-                found |= solutionContainerSystem.TryGetSolution(smokeUid, SmokeComponent.SolutionName, out _, out var smoke) &&
-                         smoke.GetTotalPrototypeQuantity(EthanolReagent) > FixedPoint2.Zero;
+                var air = TileAir(testMap);
+                return solutionEntity.Comp.Solution.GetThermalEnergy(server.ProtoMan) +
+                       (double)server.System<AtmosphereSystem>().GetHeatCapacity(air, applyScaling: false) * air.Temperature;
             }
-
-            Assert.That(found, "Boiled ethanol made no smoke.");
         });
     }
 

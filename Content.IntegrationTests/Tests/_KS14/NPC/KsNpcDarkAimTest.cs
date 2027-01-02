@@ -21,7 +21,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcDarkAimTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { ServerLightTree = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     [TestPrototypes]
     private const string Prototypes = @"

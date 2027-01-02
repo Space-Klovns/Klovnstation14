@@ -1,8 +1,9 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad;
-using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.Weapons.Ranged.Systems;
@@ -71,7 +72,8 @@ public sealed partial class NpcLightShooterSystem : EntitySystem
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
+    [Dependency] private NpcHuntSystem _npcHuntSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -348,10 +350,10 @@ public sealed partial class NpcLightShooterSystem : EntitySystem
     {
         lightUid = default;
 
-        if (!_npcSquadTacticsSystem.TryGetOrder(entity.Owner, out var order) || order.Kind != NpcOrderKind.Stage)
+        if (!_npcSquadOrderSystem.TryGetOrder(entity.Owner, out var order) || order.Kind != NpcOrderKind.Stage)
             return false;
 
-        if (_npcSquadTacticsSystem.GetHunt(order.IssuerUid) is not { GridUid: { } gridUid } hunt || hunt.RoomTiles.Count == 0)
+        if (_npcHuntSystem.GetHunt(order.IssuerUid) is not { GridUid: { } gridUid } hunt || hunt.RoomTiles.Count == 0)
             return false;
 
         return TryPickInRoom(entity, from, gridUid, hunt.RoomTiles, out lightUid);

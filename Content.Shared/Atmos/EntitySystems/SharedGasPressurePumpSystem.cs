@@ -71,23 +71,18 @@ public abstract partial class SharedGasPressurePumpSystem : EntitySystem
 
     private void OnToggleStatusMessage(Entity<GasPressurePumpComponent> ent, ref GasPressurePumpToggleStatusMessage args)
     {
-        ent.Comp.Enabled = args.Enabled;
+        KsSetEnabled(ent, args.Enabled); // KS14: assignment and updates moved to the setter
         _adminLogger.Add(LogType.AtmosPowerChanged,
             LogImpact.Medium,
             $"{ToPrettyString(args.Actor):player} set the power on {ToPrettyString(ent):device} to {args.Enabled}");
-        Dirty(ent);
-        UpdateAppearance(ent);
-        UpdateUi(ent);
     }
 
     private void OnOutputPressureChangeMessage(Entity<GasPressurePumpComponent> ent, ref GasPressurePumpChangeOutputPressureMessage args)
     {
-        ent.Comp.TargetPressure = Math.Clamp(args.Pressure, 0f, Atmospherics.MaxOutputPressure);
+        KsSetTargetPressure(ent, args.Pressure); // KS14: clamp and updates moved to the setter
         _adminLogger.Add(LogType.AtmosPressureChanged,
             LogImpact.Medium,
             $"{ToPrettyString(args.Actor):player} set the pressure on {ToPrettyString(ent):device} to {args.Pressure}kPa");
-        Dirty(ent);
-        UpdateUi(ent);
     }
 
     private void OnPumpLeaveAtmosphere(Entity<GasPressurePumpComponent> ent, ref AtmosDeviceDisabledEvent args)

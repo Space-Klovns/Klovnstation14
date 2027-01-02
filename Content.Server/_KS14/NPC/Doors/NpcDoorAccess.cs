@@ -33,8 +33,8 @@ public enum NpcBreachMethod : byte
     None,
 
     /// <summary>
-    ///     A charge. Only a squad's plan has it (<see cref="Squad.Tactics.NpcHunt.AllowCharges"/>), and nothing forces a door
-    ///         with it: see <c>NpcSquadTacticsSystem.RunCharge</c>.
+    ///     A charge. Only a squad's plan has it (<see cref="Squad.Tactics.Hunt.NpcHunt.AllowCharges"/>), and nothing forces a door
+    ///         with it: see <c>NpcSquadPlanSystem.RunCharge</c>.
     /// </summary>
     Charge,
 

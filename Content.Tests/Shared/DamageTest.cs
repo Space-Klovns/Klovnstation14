@@ -1,4 +1,4 @@
-using Content.Shared._Trauma.Projectiles;
+using Content.Shared._KS14.Projectiles.Penetration; // KS14
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using NUnit.Framework;
@@ -153,17 +153,15 @@ namespace Content.Tests.Shared
     [Test]
     public void QuantizeMultiplier_RoundsUpToAvoidUndershootingWindowTargets()
     {
-      var system = new PredictedProjectileSystem();
-
       var reinforcedWindowDamage = new DamageSpecifier();
       reinforcedWindowDamage.DamageDict["Structural"] = FixedPoint2.New(120);
       var reinforcedWindowModifierSet = new DamageModifierSet
       {
         FlatReductions = { ["Structural"] = 10f },
       };
-      var reinforcedWindowMultiplier = system.CalculateMultiplier(reinforcedWindowDamage, reinforcedWindowModifierSet, 37.5f);
+      var reinforcedWindowMultiplier = KsPenetrationMath.CalculateMultiplier(reinforcedWindowDamage, reinforcedWindowModifierSet, 37.5f);
       var roundedDown = FixedPoint2.New(reinforcedWindowMultiplier);
-      var roundedUp = PredictedProjectileSystem.QuantizeMultiplier(reinforcedWindowMultiplier);
+      var roundedUp = KsPenetrationMath.QuantizeMultiplier(reinforcedWindowMultiplier);
 
       var roundedDownAdjusted = DamageSpecifier.ApplyModifierSet(reinforcedWindowDamage * roundedDown, reinforcedWindowModifierSet);
       var roundedUpAdjusted = DamageSpecifier.ApplyModifierSet(reinforcedWindowDamage * roundedUp, reinforcedWindowModifierSet);

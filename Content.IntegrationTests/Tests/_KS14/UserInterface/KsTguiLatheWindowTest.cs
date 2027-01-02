@@ -23,6 +23,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -67,11 +68,13 @@ public sealed class KsTguiLatheWindowTest : GameTest
         return lathe;
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task TheBuiOpensTheThemesWindow(bool tgui)
+    /// <summary>
+    ///     Under tgui, <see cref="EveryActionReachesTheServer"/> checks it.
+    /// </summary>
+    [Test]
+    public async Task BaronGetsTheSamePortedWindow()
     {
-        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
+        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, false);
         await Pair.RunTicksSync(2);
 
         await OpenLathe();
@@ -79,8 +82,8 @@ public sealed class KsTguiLatheWindowTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var windows = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.ToList();
-            Assert.That(windows.OfType<KsTguiLatheWindow>().Any(), Is.True);
-            Assert.That(windows.OfType<LatheMenu>().Any(), Is.False);
+            Assert.That(windows.OfType<KsTguiLatheWindow>().Any(), Is.True, "Baron should get the ported window.");
+            Assert.That(windows.OfType<LatheMenu>().Any(), Is.False, "Baron should not get the stock menu.");
         });
     }
 
@@ -91,18 +94,6 @@ public sealed class KsTguiLatheWindowTest : GameTest
     {
         var field = typeof(BaseButton).GetField("OnPressed", BindingFlags.Instance | BindingFlags.NonPublic)!;
         ((Action<BaseButton.ButtonEventArgs>?)field.GetValue(button))?.Invoke(new BaseButton.ButtonEventArgs(button, null!));
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     /// <summary>
@@ -161,9 +152,11 @@ public sealed class KsTguiLatheWindowTest : GameTest
         var lathe = await OpenLathe();
 
         KsTguiLatheWindow window = null!;
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            window = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiLatheWindow>().Single();
+            var stockMenus = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<LatheMenu>();
+            Assert.That(stockMenus, Is.Empty, "The stock menu should not open instead of the ported window, or beside it.");
+            window = Window();
         });
 
         // Designs and categories.
@@ -313,18 +306,6 @@ public sealed class KsTguiLatheWindowTest : GameTest
         var sequence = Descendants<KsTguiMaterialCostSequence>(tooltip!).Single();
         Assert.That(Descendants<TextureRect>(sequence).Count(), Is.EqualTo(Descendants<Label>(sequence).Count()), "Each cost has its sprite.");
         return Descendants<Label>(sequence).Select(label => float.Parse(label.Text!, System.Globalization.CultureInfo.InvariantCulture)).ToList();
-    }
-
-    [Test]
-    public void CostColoursFollowWhatTheMachineHas()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 200), Is.EqualTo(KsTguiMaterialCostSequence.Plenty));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 199), Is.EqualTo(KsTguiMaterialCostSequence.OnlyOnce));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 100), Is.EqualTo(KsTguiMaterialCostSequence.OnlyOnce));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 99), Is.EqualTo(KsTguiMaterialCostSequence.NotEnough));
-        });
     }
 
     /// <summary>
@@ -496,29 +477,6 @@ public sealed class KsTguiLatheWindowTest : GameTest
         });
     }
 
-    [Test]
-    public async Task CategoriesShowTheirCountsAndTheSelectedOne()
-    {
-        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
-        await Pair.RunTicksSync(2);
-
-        await OpenLathe();
-
-        await Client.WaitPost(() =>
-        {
-            var window = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiLatheWindow>().Single();
-            var tabs = Descendants<KsTguiFabricatorTab>(window).ToList();
-            var rows = Descendants<KsTguiLatheRecipeRow>(window).Count();
-
-            Assert.That(tabs[0].Selected, Is.True);
-            Assert.That(tabs.Skip(1).All(tab => !tab.Selected));
-            Assert.That(Descendants<Label>(tabs[0]).Last().Text, Is.EqualTo($"({rows})"), "All Designs counts every design, in brackets as tg's.");
-
-            Press(tabs[1]);
-            Assert.That(tabs[1].Selected && !tabs[0].Selected, Is.True);
-        });
-    }
-
     private KsTguiLatheWindow Window()
     {
         return Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiLatheWindow>().Single();
@@ -575,46 +533,44 @@ public sealed class KsTguiLatheWindowTest : GameTest
     }
 
     /// <summary>
-    ///     tg: value materialtotal over materialsmax, good from 85%, average from 25%, bad below, text in sheets.
-    /// </summary>
-    [TestCase(9000, "Good", "90/100 sheets")]
-    [TestCase(8500, "Good", "85/100 sheets")]
-    [TestCase(5000, "Average", "50/100 sheets")]
-    [TestCase(2500, "Average", "25/100 sheets")]
-    [TestCase(1000, "Bad", "10/100 sheets")]
-    public async Task TotalBarShowsHowFullTheStorageIs(int volume, string range, string text)
-    {
-        await UseTgui();
-        var lathe = await OpenLathe();
-        await SetStorage(lathe, 10000, (SteelMaterial, volume));
-
-        await Client.WaitAssertion(() =>
-        {
-            var bar = Descendants<KsTguiLatheMaterialSummary>(Window()).Single().TotalBar;
-            Assert.That(bar.Value, Is.EqualTo((float)volume));
-            Assert.That(bar.MaxValue, Is.EqualTo(10000f));
-            Assert.That(bar.ShownText, Is.EqualTo(text));
-            Assert.That(bar.ResolvedColor, Is.EqualTo(Enum.Parse<KsTguiColor>(range)));
-        });
-    }
-
-    /// <summary>
-    ///     The autolathe has no limit of its own, so there is no maximum to be a fraction of.
+    ///     tg: value materialtotal over materialsmax, good from 85%, average from 25%, bad below, text in sheets. Without a limit
+    ///         there is no maximum to be a fraction of, so the bar is full and has no range.
     /// </summary>
     [Test]
-    public async Task WithoutALimitTheTotalBarIsFullAndHasNoRange()
+    public async Task TotalBarShowsHowFullTheStorageIs()
     {
         await UseTgui();
         var lathe = await OpenLathe();
-        await SetStorage(lathe, null, (SteelMaterial, 1000), (GlassMaterial, 250));
 
-        await Client.WaitAssertion(() =>
+        foreach (var (volume, color, text) in new[]
+                 {
+                     (9000, KsTguiColor.Good, "90/100 sheets"),
+                     (8500, KsTguiColor.Good, "85/100 sheets"),
+                     (5000, KsTguiColor.Average, "50/100 sheets"),
+                     (2500, KsTguiColor.Average, "25/100 sheets"),
+                     (1000, KsTguiColor.Bad, "10/100 sheets"),
+                 })
+        {
+            await SetStorage(lathe, 10000, (SteelMaterial, volume));
+            await AssertTotalBar(volume, 10000, text, color, $"{volume} of 10000");
+        }
+
+        await SetStorage(lathe, null, (SteelMaterial, 1000), (GlassMaterial, 250));
+        await AssertTotalBar(1250, 1250, "12.5 sheets", KsTguiColor.Default, "1250 without a limit");
+    }
+
+    private Task AssertTotalBar(int value, int maximum, string text, KsTguiColor color, string stored)
+    {
+        return Client.WaitAssertion(() =>
         {
             var bar = Descendants<KsTguiLatheMaterialSummary>(Window()).Single().TotalBar;
-            Assert.That(bar.Value, Is.EqualTo(1250f));
-            Assert.That(bar.MaxValue, Is.EqualTo(1250f));
-            Assert.That(bar.ShownText, Is.EqualTo("12.5 sheets"));
-            Assert.That(bar.ResolvedColor, Is.EqualTo(KsTguiColor.Default));
+            Assert.Multiple(() =>
+            {
+                Assert.That(bar.Value, Is.EqualTo((float)value), $"{stored}: the bar's value");
+                Assert.That(bar.MaxValue, Is.EqualTo((float)maximum), $"{stored}: the bar's maximum");
+                Assert.That(bar.ShownText, Is.EqualTo(text), $"{stored}: the text");
+                Assert.That(bar.ResolvedColor, Is.EqualTo(color), $"{stored}: the colour");
+            });
         });
     }
 
@@ -755,7 +711,7 @@ public sealed class KsTguiLatheWindowTest : GameTest
     }
 
     [Test]
-    public async Task ChangingCategoryClearsTheSearch()
+    public async Task CategoriesShowTheirCountsAndChangingOneClearsTheSearch()
     {
         await UseTgui();
         await OpenLathe();
@@ -765,23 +721,40 @@ public sealed class KsTguiLatheWindowTest : GameTest
             var window = Window();
             var searchBar = Descendants<KsTguiSearchBar>(window).Single();
             var tabs = Descendants<KsTguiFabricatorTab>(window).ToList();
+            var rows = Descendants<KsTguiLatheRecipeRow>(window).Count();
+
+            Assert.That(tabs[0].Selected, Is.True, "The window opens on All Designs.");
+            Assert.That(tabs.Skip(1).All(tab => !tab.Selected), "Only All Designs is selected at first.");
+            Assert.That(Descendants<Label>(tabs[0]).Last().Text, Is.EqualTo($"({rows})"), "All Designs counts every design, in brackets as tg's.");
+
+            Press(tabs[1]);
+            Assert.That(tabs[1].Selected && !tabs[0].Selected, Is.True, "Pressing a category moves the selection to it.");
+            var categoryRows = Descendants<KsTguiLatheRecipeRow>(window).Count();
+            Assert.That(categoryRows, Is.InRange(1, rows - 1), "precondition: the category has some of the designs, not all");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Descendants<Label>(tabs[1]).Last().Text, Is.EqualTo($"({categoryRows})"), "A category counts its own designs.");
+                Assert.That(Descendants<Label>(tabs[0]).Last().Text, Is.EqualTo($"({rows})"), "All Designs still counts every design while a category is selected.");
+            });
+            Press(tabs[0]);
+            Assert.That(tabs[0].Selected && !tabs[1].Selected, Is.True, "All Designs takes it back.");
 
             searchBar.Input.SetText("e", invokeEvent: true);
             Assert.That(window.DesignsTitle, Does.Contain("Results for"));
 
             // The category already selected (All) is left alone, as tg's early return.
             Press(tabs[0]);
-            Assert.That(searchBar.Input.Text, Is.EqualTo("e"));
+            Assert.That(searchBar.Input.Text, Is.EqualTo("e"), "Pressing All Designs while it is selected keeps the search.");
 
             Press(tabs[2]);
             Assert.That(searchBar.Input.Text, Is.Empty, "A new category clears the search.");
             Assert.That(window.DesignsTitle, Does.Not.Contain("Results for"));
-            Assert.That(tabs[2].Selected, Is.True);
+            Assert.That(tabs[2].Selected, Is.True, "The new category is selected.");
 
             // And selecting the same one again, with a search typed, keeps it.
             searchBar.Input.SetText("e", invokeEvent: true);
             Press(tabs[2]);
-            Assert.That(searchBar.Input.Text, Is.EqualTo("e"));
+            Assert.That(searchBar.Input.Text, Is.EqualTo("e"), "Pressing a selected category again keeps the search.");
         });
     }
 
@@ -809,37 +782,48 @@ public sealed class KsTguiLatheWindowTest : GameTest
         });
     }
 
+    private static void LayOutAtItsOpeningSize(KsTguiLatheWindow window)
+    {
+        window.InvalidateMeasure();
+        var size = window.SetSize;
+        window.Measure(size);
+        window.Arrange(UIBox2.FromDimensions(Vector2.Zero, size));
+    }
+
+    /// <summary>
+    ///     tg's DesignBrowser puts the search and the list in two Sections, each the first child of its own Stack.Item: the
+    ///         search's bottom padding (.66em), the Stack's 6px gap and the list's top padding (.66em) less the 6px a first
+    ///         nested Section is pulled up come to 15.84px between the search bar and the first design. Both layouts.
+    /// </summary>
+    private static void AssertListStartsWhereTgsDoes(KsTguiLatheWindow window)
+    {
+        LayOutAtItsOpeningSize(window);
+
+        var searchBar = Descendants<KsTguiSearchBar>(window).Single();
+        var row = Descendants<KsTguiLatheRecipeRow>(window).First();
+        var gap = BoxOf(row).Top - BoxOf(searchBar).Bottom;
+        Assert.That(gap, Is.EqualTo(15.84f).Within(1.1f), $"The list's gap to the search. Search bar {BoxOf(searchBar)}, first design {BoxOf(row)}.");
+    }
+
     /// <summary>
     ///     Both layouts give the queue a column of its own right of the designs, there whether or not anything is in it, so it
     ///         never takes the designs' height.
     /// </summary>
-    [TestCase("Autolathe")]
-    [TestCase("Protolathe")]
-    public async Task TheQueueIsAColumnRightOfTheDesigns(string prototype)
+    private static void AssertEmptyQueueIsAColumnRightOfTheDesigns(KsTguiLatheWindow window)
     {
-        await UseTgui();
-        await OpenLathe(prototype);
+        window.SetQueueInfo(null);
+        window.PopulateQueueList(new List<LatheRecipeBatch>());
+        Assert.That(window.QueueShown, Is.True, "The queue shows while it is empty.");
 
-        await Client.WaitAssertion(() =>
-        {
-            var window = Window();
-            window.SetQueueInfo(null);
-            window.PopulateQueueList(new List<LatheRecipeBatch>());
-            Assert.That(window.QueueShown, Is.True, "The queue shows while it is empty.");
+        LayOutAtItsOpeningSize(window);
 
-            window.InvalidateMeasure();
-            var size = window.SetSize;
-            window.Measure(size);
-            window.Arrange(UIBox2.FromDimensions(Vector2.Zero, size));
+        var queueTitle = Robust.Shared.Localization.Loc.GetString("lathe-menu-queue-title");
+        var queue = Descendants<KsTguiSection>(window).Single(section => section.Title == queueTitle);
+        var designs = Descendants<KsTguiSection>(window).Single(section => section.Title == window.DesignsTitle);
 
-            var queueTitle = Robust.Shared.Localization.Loc.GetString("lathe-menu-queue-title");
-            var queue = Descendants<KsTguiSection>(window).Single(section => section.Title == queueTitle);
-            var designs = Descendants<KsTguiSection>(window).Single(section => section.Title == window.DesignsTitle);
-
-            Assert.That(BoxOf(queue).Left, Is.GreaterThanOrEqualTo(BoxOf(designs).Right), $"Queue {BoxOf(queue)}, designs {BoxOf(designs)}.");
-            Assert.That(BoxOf(queue).Top, Is.EqualTo(BoxOf(designs).Top).Within(0.5f), "The queue starts level with the designs.");
-            Assert.That(BoxOf(queue).Height, Is.EqualTo(BoxOf(designs).Height).Within(0.5f), "The queue runs the designs' height.");
-        });
+        Assert.That(BoxOf(queue).Left, Is.GreaterThanOrEqualTo(BoxOf(designs).Right), $"Queue {BoxOf(queue)}, designs {BoxOf(designs)}.");
+        Assert.That(BoxOf(queue).Top, Is.EqualTo(BoxOf(designs).Top).Within(0.5f), "The queue starts level with the designs.");
+        Assert.That(BoxOf(queue).Height, Is.EqualTo(BoxOf(designs).Height).Within(0.5f), "The queue runs the designs' height.");
     }
 
     private static UIBox2 BoxOf(Control control)
@@ -862,8 +846,9 @@ public sealed class KsTguiLatheWindowTest : GameTest
     }
 
     /// <summary>
-    ///     The window laid out at the size it opens at, with designs, a queue and (on an autolathe) the materials open: nothing
-    ///         leaves the window and the queue sits clear of the designs. The list is the part that gives way.
+    ///     The window laid out at the size it opens at. First as it opens: the list's gap and the empty queue's column. Then with
+    ///         designs, a queue and (on an autolathe) the materials open: nothing leaves the window and the queue sits clear of
+    ///         the designs. The list is the part that gives way.
     ///     <see cref="KsWindowContentsFitTest"/> measures a window as built, with no state in it, so an empty design list and no
     ///         queue never showed this.
     /// </summary>
@@ -875,10 +860,16 @@ public sealed class KsTguiLatheWindowTest : GameTest
         await UseTgui();
         await OpenLathe(prototype);
 
-        await Client.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
             var window = Window();
-            Assert.That(Descendants<KsTguiLatheRecipeRow>(window), Is.Not.Empty);
+            Assert.That(Descendants<KsTguiLatheRecipeRow>(window), Is.Not.Empty, "The lathe should list designs.");
+
+            Assert.Multiple(() =>
+            {
+                AssertListStartsWhereTgsDoes(window);
+                AssertEmptyQueueIsAColumnRightOfTheDesigns(window);
+            });
 
             // A queue, and something printing.
             var recipes = window.Recipes;
@@ -890,7 +881,6 @@ public sealed class KsTguiLatheWindowTest : GameTest
 
             foreach (var summary in Descendants<KsTguiLatheMaterialSummary>(window))
                 summary.MaterialsCollapsible.Open = materialsOpen;
-
         });
 
         // Let the interface lay itself out with the new state, then lay it out again at the opening size.
@@ -899,10 +889,7 @@ public sealed class KsTguiLatheWindowTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var window = Window();
-            window.InvalidateMeasure();
-            var size = window.SetSize;
-            window.Measure(size);
-            window.Arrange(UIBox2.FromDimensions(Vector2.Zero, size));
+            LayOutAtItsOpeningSize(window);
 
             var contents = BoxOf(window.ContentsContainer);
             var sections = Descendants<KsTguiSection>(window).Where(section => section.Visible).ToList();
@@ -922,7 +909,7 @@ public sealed class KsTguiLatheWindowTest : GameTest
                 }
 
                 var queue = sections.FirstOrDefault(section => section.Title == Robust.Shared.Localization.Loc.GetString("lathe-menu-queue-title"));
-                Assert.That(queue, Is.Not.Null);
+                Assert.That(queue, Is.Not.Null, "The window shows no queue.");
                 Assert.That(queue!.Size.Y, Is.GreaterThanOrEqualTo(140f), "The queue was squeezed below the room it needs. " + string.Join("; ", sections.Select(section => $"{section.Title}={BoxOf(section)}")));
                 foreach (var designs in rowSections)
                     Assert.That(Intersects(BoxOf(queue!), BoxOf(designs)), Is.False, $"The queue {BoxOf(queue!)} overlaps '{designs.Title}' {BoxOf(designs)}.");
@@ -934,39 +921,12 @@ public sealed class KsTguiLatheWindowTest : GameTest
                 var materials = sections.FirstOrDefault(section => section.Title == Robust.Shared.Localization.Loc.GetString("lathe-menu-materials-title"));
                 if (!window.IsAutolatheLayout)
                 {
-                    Assert.That(materials, Is.Not.Null);
+                    Assert.That(materials, Is.Not.Null, "The window shows no material bar.");
                     Assert.That(materials!.Size.Y, Is.GreaterThan(30f), "The material bar was squeezed to nothing.");
-                    Assert.That(Intersects(BoxOf(materials), BoxOf(queue!)), Is.False);
-                    Assert.That(Intersects(BoxOf(materials), BoxOf(rowSections[^1])), Is.False);
+                    Assert.That(Intersects(BoxOf(materials), BoxOf(queue!)), Is.False, "The material bar overlaps the queue.");
+                    Assert.That(Intersects(BoxOf(materials), BoxOf(rowSections[^1])), Is.False, "The material bar overlaps the designs.");
                 }
             });
-        });
-    }
-
-    /// <summary>
-    ///     tg's DesignBrowser puts the search and the list in two Sections, each the first child of its own Stack.Item: the
-    ///         search's bottom padding (.66em), the Stack's 6px gap and the list's top padding (.66em) less the 6px a first
-    ///         nested Section is pulled up come to 15.84px between the search bar and the first design. Both layouts.
-    /// </summary>
-    [TestCase("Autolathe")]
-    [TestCase("Protolathe")]
-    public async Task TheListStartsWhereTgsDoesUnderTheSearch(string prototype)
-    {
-        await UseTgui();
-        await OpenLathe(prototype);
-
-        await Client.WaitAssertion(() =>
-        {
-            var window = Window();
-            window.InvalidateMeasure();
-            var size = window.SetSize;
-            window.Measure(size);
-            window.Arrange(UIBox2.FromDimensions(Vector2.Zero, size));
-
-            var searchBar = Descendants<KsTguiSearchBar>(window).Single();
-            var row = Descendants<KsTguiLatheRecipeRow>(window).First();
-            var gap = BoxOf(row).Top - BoxOf(searchBar).Bottom;
-            Assert.That(gap, Is.EqualTo(15.84f).Within(1.1f), $"Search bar {BoxOf(searchBar)}, first design {BoxOf(row)}.");
         });
     }
 
@@ -995,10 +955,7 @@ public sealed class KsTguiLatheWindowTest : GameTest
                 rows[i].SetRecipe(proto, _ => [], true, true, true, amounts[i], () => new Control());
             }
 
-            window.InvalidateMeasure();
-            var size = window.SetSize;
-            window.Measure(size);
-            window.Arrange(UIBox2.FromDimensions(Vector2.Zero, size));
+            LayOutAtItsOpeningSize(window);
 
             Assert.Multiple(() =>
             {

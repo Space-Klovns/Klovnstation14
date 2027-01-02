@@ -1,5 +1,3 @@
-#TODO - split up this file when it gets big enough, try to keep the "categories" sperate
-
 - type: Tag # Ganimed
   id: FireSensor
 

@@ -30,6 +30,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -52,18 +53,6 @@ public sealed class KsTguiAnimatedWindowsTest : GameTest
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
     private static readonly ProtoId<ReagentPrototype> OxygenReagent = "Oxygen";
 
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
-    }
-
     private async Task<EntityUid> SpawnUser(EntityCoordinates coordinates)
     {
         EntityUid user = default;
@@ -81,7 +70,7 @@ public sealed class KsTguiAnimatedWindowsTest : GameTest
     }
 
     [Test]
-    public async Task CanisterDialReadsToItsLimitInTgsBands()
+    public async Task CanisterWindowGaugesReadInTgsBands()
     {
         await Client.WaitPost(() =>
         {
@@ -89,45 +78,37 @@ public sealed class KsTguiAnimatedWindowsTest : GameTest
             window.SetCanisterLimit(1000f);
             var gauge = window.CanisterGauge;
 
-            Assert.That(gauge.MaxValue, Is.EqualTo(1000f));
-            Assert.That(gauge.AlertAfter, Is.EqualTo(700f).Within(0.01f));
+            Assert.That(gauge.MaxValue, Is.EqualTo(1000f), "The canister's dial reads to its limit.");
+            Assert.That(gauge.AlertAfter, Is.EqualTo(700f).Within(0.01f), "The canister's dial alerts at 70% of its limit.");
 
             window.SetCanisterPressure(600f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Good));
-            Assert.That(gauge.AlertActive, Is.False);
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Good), "The canister's dial at 600.");
+            Assert.That(gauge.AlertActive, Is.False, "The canister's alert at 600.");
 
             window.SetCanisterPressure(800f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Average));
-            Assert.That(gauge.AlertActive, Is.True);
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Average), "The canister's dial at 800.");
+            Assert.That(gauge.AlertActive, Is.True, "The canister's alert at 800.");
 
             window.SetCanisterPressure(900f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Bad));
-            window.Dispose();
-        });
-    }
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Bad), "The canister's dial at 90%.");
 
-    [Test]
-    public async Task TankDialTurnsAtItsLeakAndFragmentPressures()
-    {
-        await Client.WaitPost(() =>
-        {
-            var window = new KsTguiGasCanisterWindow();
+            // The tank's dial goes by the pressures that make it leak and burst.
             window.SetTankLimits(1000f, 2000f);
-            var gauge = window.TankGauge;
+            gauge = window.TankGauge;
 
             Assert.That(gauge.MaxValue, Is.EqualTo(2300f).Within(0.01f), "tg's dial runs 15% past the pressure that destroys the tank.");
-            Assert.That(gauge.AlertAfter, Is.EqualTo(1000f));
+            Assert.That(gauge.AlertAfter, Is.EqualTo(1000f), "The tank's dial alerts once it leaks.");
 
             window.SetTankPressure(900f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Good));
-            Assert.That(gauge.AlertActive, Is.False);
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Good), "The tank's dial at 900.");
+            Assert.That(gauge.AlertActive, Is.False, "The tank's alert at 900.");
 
             window.SetTankPressure(1500f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Average));
-            Assert.That(gauge.AlertActive, Is.True);
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Average), "The tank's dial at 1500.");
+            Assert.That(gauge.AlertActive, Is.True, "The tank's alert at 1500.");
 
             window.SetTankPressure(2100f);
-            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Bad));
+            Assert.That(gauge.MatchingRange(), Is.EqualTo(KsTguiColor.Bad), "The tank's dial at 2100.");
             window.Dispose();
         });
     }

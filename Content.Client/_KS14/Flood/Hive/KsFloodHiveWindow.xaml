@@ -1,0 +1,48 @@
+<controls:FancyWindow xmlns="https://spacestation14.io"
+    xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+    xmlns:tg="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    Title="{Loc 'ks-flood-name'}" Resizable="False">
+    <BoxContainer Orientation="Vertical" Margin="6" SeparationOverride="6" SetWidth="580">
+        <tg:KsTguiSection Name="RoleSection" Title="{Loc 'ks-flood-role'}" Visible="False">
+            <RichTextLabel Name="Role"/>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection Title="{Loc 'ks-flood-directive'}">
+            <BoxContainer Orientation="Vertical" SeparationOverride="6">
+                <RichTextLabel Name="Directive"/>
+                <BoxContainer Name="Editor" Orientation="Horizontal" SeparationOverride="6" Visible="False">
+                    <LineEdit Name="Input" HorizontalExpand="True"/>
+                    <tg:KsTguiButton Name="Submit" Text="{Loc 'ks-flood-submit'}"/>
+                </BoxContainer>
+            </BoxContainer>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection Title="{Loc 'ks-flood-infestation'}">
+            <BoxContainer Orientation="Vertical" SeparationOverride="6">
+                <tg:KsTguiLabeledList>
+                    <tg:KsTguiLabeledListItem Name="Stage" Label="{Loc 'ks-flood-stage'}"/>
+                    <tg:KsTguiLabeledListItem Label="{Loc 'ks-flood-infested-tiles'}">
+                        <tg:KsTguiProgressBar Name="CarpetBar" HorizontalExpand="True"/>
+                    </tg:KsTguiLabeledListItem>
+                    <tg:KsTguiLabeledListItem Label="{Loc 'ks-flood-infected-hosts'}">
+                        <tg:KsTguiProgressBar Name="HostsBar" HorizontalExpand="True"/>
+                    </tg:KsTguiLabeledListItem>
+                </tg:KsTguiLabeledList>
+                <RichTextLabel Name="NextStage"/>
+            </BoxContainer>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection Title="{Loc 'ks-flood-population'}">
+            <tg:KsTguiLabeledList>
+                <tg:KsTguiLabeledListItem Name="Living" Label="{Loc 'ks-flood-living'}"/>
+                <tg:KsTguiLabeledListItem Name="Growths" Label="{Loc 'ks-flood-growths'}"/>
+                <tg:KsTguiLabeledListItem Label="{Loc 'ks-flood-ai-forms'}">
+                    <tg:KsTguiProgressBar Name="UnitsBar" HorizontalExpand="True"/>
+                </tg:KsTguiLabeledListItem>
+                <tg:KsTguiLabeledListItem Label="{Loc 'ks-flood-ai-sacs'}">
+                    <tg:KsTguiProgressBar Name="InfectorsBar" HorizontalExpand="True"/>
+                </tg:KsTguiLabeledListItem>
+            </tg:KsTguiLabeledList>
+        </tg:KsTguiSection>
+        <tg:KsTguiSection Title="{Loc 'ks-flood-evolutions'}">
+            <tg:KsTguiTable Name="Evolutions"/>
+        </tg:KsTguiSection>
+    </BoxContainer>
+</controls:FancyWindow>

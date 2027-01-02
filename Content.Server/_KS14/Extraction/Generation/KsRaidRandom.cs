@@ -24,14 +24,22 @@ public static class KsRaidRandom
     /// <param name="totalWeight">The sum of every weight, as the caller summed it.</param>
     public static T PickWeighted<T>(IReadOnlyList<T> entries, Func<T, float> weightOf, float totalWeight, double roll)
     {
+        return entries[PickWeightedIndex(entries, weightOf, totalWeight, roll)];
+    }
+
+    /// <summary>
+    ///     <see cref="PickWeighted{T}"/>, for a caller that takes the entry out of its list.
+    /// </summary>
+    public static int PickWeightedIndex<T>(IReadOnlyList<T> entries, Func<T, float> weightOf, float totalWeight, double roll)
+    {
         var pick = (float) roll * totalWeight;
-        foreach (var entry in entries)
+        for (var index = 0; index < entries.Count; index++)
         {
-            pick -= weightOf(entry);
+            pick -= weightOf(entries[index]);
             if (pick < 0f)
-                return entry;
+                return index;
         }
 
-        return entries[^1];
+        return entries.Count - 1;
     }
 }

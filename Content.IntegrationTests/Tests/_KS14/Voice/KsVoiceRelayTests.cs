@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Numerics;
 using System.Text.Json;
@@ -24,6 +25,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Replays;
+using Robust.Shared.Serialization;
 
 using static Content.IntegrationTests.Tests._KS14.Voice.KsVoiceTestSockets;
 
@@ -43,9 +45,9 @@ public sealed class KsVoiceRelayTests : GameTest
     private EntityUid _speakerUid;
     private EntityUid _listenerUid;
 
-    private async Task Setup(bool enabled = true, float listenerDistance = 2f)
+    private async Task Setup(float listenerDistance = 2f)
     {
-        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, enabled);
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, true);
         await OverrideCVar(Side.Server, KsCCVars.VoiceAdminLogBursts, false);
 
         _map = await Pair.CreateTestMap();
@@ -275,44 +277,34 @@ public sealed class KsVoiceRelayTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Each thing that silences a talker holding the key, with their voice heard before and after, so the silence is
+    ///         that thing's.
+    /// </summary>
     [Test]
-    public async Task DisabledVoiceRelaysNothing()
-    {
-        await Setup(enabled: false);
-        await HoldPushToTalk(true);
-
-        Assert.That(await Talk(), Is.Zero);
-    }
-
-    [Test]
-    public async Task AdminMuteBlocksAndUnmuteRestores()
+    public async Task MutesTheCvarAndSpeechBlockersSilenceVoice()
     {
         await Setup();
         await HoldPushToTalk(true);
 
         await Server.WaitPost(() => Server.System<KsVoiceSystem>().Mute(_speaker.UserId, duration: null, "test", adminSession: null));
-        var muted = await Talk();
+        Assert.That(await Talk(), Is.Zero, "an admin mute must silence the talker");
 
         await Server.WaitPost(() => Server.System<KsVoiceSystem>().Unmute(_speaker.UserId, adminSession: null));
-        var unmuted = await Talk();
+        Assert.That(await Talk(), Is.EqualTo(1), "lifting an admin mute must give the talker their voice back");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(muted, Is.Zero);
-            Assert.That(unmuted, Is.EqualTo(1));
-        });
-    }
-
-    [Test]
-    public async Task SpeechBlockersSilenceVoice()
-    {
-        await Setup();
+        // The key is pressed again each time, as switching voice off may forget who holds it.
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, false);
         await HoldPushToTalk(true);
+        Assert.That(await Talk(), Is.Zero, "nothing may be relayed while voice is disabled");
+
+        await OverrideCVar(Side.Server, KsCCVars.VoiceEnabled, true);
+        await HoldPushToTalk(true);
+        Assert.That(await Talk(), Is.EqualTo(1), "enabling voice again must let the talker be heard");
 
         // The same freeze-and-mute admins use on speech must also silence voice, via SpeakAttemptEvent.
         await Server.WaitPost(() => Server.System<AdminFrozenSystem>().FreezeAndMute(_speakerUid));
-
-        Assert.That(await Talk(), Is.Zero);
+        Assert.That(await Talk(), Is.Zero, "a talker who can't speak must not be heard over voice");
     }
 
     [Test]
@@ -816,7 +808,76 @@ public sealed class KsVoiceRelayTests : GameTest
         {
             Assert.That(received, Is.EqualTo(1), "the replayed chunk reaches playback");
             Assert.That(buffered, Is.EqualTo(KsVoiceConstants.MaxChunkSamples), "decoded, whole, for its talker");
+            Assert.That(playbackSystem.TryGetHullPosition(speakerNetEntity, out _), Is.False, "a recording with no position plays from the talker");
         });
+    }
+
+    /// <summary>
+    ///     Voice heard through a crew vehicle's hull is played from a place, not from its talker, who the recording client
+    ///         may never have been sent.
+    /// </summary>
+    [Test]
+    public async Task VoiceThroughAHullPlaysInAClientReplay()
+    {
+        await Setup();
+
+        var playbackSystem = Client.System<KsVoicePlaybackSystem>();
+        var unknownSpeaker = new NetEntity(int.MaxValue - 1);
+        var elsewhereSpeaker = new NetEntity(int.MaxValue - 2);
+        var position = _map.MapCoords.Position + new Vector2(1f, 0f);
+        const float hullRange = 20f;
+
+        await Client.WaitPost(() =>
+        {
+            var recorded = playbackSystem.ToReplayEvent(new KsVoiceFrameMessage
+            {
+                Source = unknownSpeaker,
+                Sequence = 1,
+                StreamStart = true,
+                Payload = EncodedSpeech(),
+                HasPosition = true,
+                Position = position,
+                HullRange = hullRange,
+            });
+
+            // The same, recorded by somebody on a map the camera isn't on now.
+            var elsewhere = new KsVoiceReplayFrameEvent(elsewhereSpeaker, 1, KsVoiceCodec.Adpcm, true, EncodedSpeech(),
+                hullCoordinates: new MapCoordinates(position, new MapId(int.MaxValue)),
+                hullRange: hullRange);
+
+            var entityManager = Client.ResolveDependency<IClientEntityManager>();
+            entityManager.DispatchReceivedNetworkMsg(ThroughAReplay(recorded));
+            entityManager.DispatchReceivedNetworkMsg(ThroughAReplay(elsewhere));
+        });
+        await Pair.RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var placed = playbackSystem.TryGetHullPosition(unknownSpeaker, out var heardFrom);
+            playbackSystem.TryGetHullRange(unknownSpeaker, out var heardRange);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(placed, Is.True, "the recording keeps where the talker was heard from");
+                Assert.That(heardFrom, Is.EqualTo(position));
+                Assert.That(heardRange, Is.EqualTo(hullRange));
+                Assert.That(playbackSystem.IsHullSpeakerAudible(unknownSpeaker), Is.True, "so they are heard again");
+                Assert.That(playbackSystem.IsHullSpeakerAudible(elsewhereSpeaker), Is.False,
+                    "but not at the same spot of another map");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     The event as it comes back out of a replay file.
+    /// </summary>
+    private KsVoiceReplayFrameEvent ThroughAReplay(KsVoiceReplayFrameEvent recorded)
+    {
+        var serializer = Client.ResolveDependency<IRobustSerializer>();
+        using var stream = new MemoryStream();
+        serializer.Serialize(stream, recorded);
+        stream.Position = 0;
+        return serializer.Deserialize<KsVoiceReplayFrameEvent>(stream);
     }
 
     private async Task SetListenerVoiceActivation(bool enabled)

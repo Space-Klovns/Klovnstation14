@@ -13,6 +13,12 @@ public sealed partial class KsFieldCommanderRuleComponent
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     public List<KsFieldCommanderQueuedWave> QueuedWaves = [];
+
+    /// <summary>
+    ///     The <see cref="KsFieldCommanderQueuedWave.Id"/> of the next wave to be queued.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int NextQueuedWaveId;
 }
 
 /// <summary>
@@ -21,6 +27,13 @@ public sealed partial class KsFieldCommanderRuleComponent
 [DataDefinition]
 public sealed partial class KsFieldCommanderQueuedWave
 {
+    /// <summary>
+    ///     Which wave of its rule's this is, wherever in the queue it has got to. Given when it is queued, or for one from
+    ///         the rule's own YAML when the rule starts.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int Id;
+
     [DataField]
     public List<KsFieldCommanderQueuedPurchase> Purchases = [];
 

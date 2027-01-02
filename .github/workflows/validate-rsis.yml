@@ -8,6 +8,12 @@ on:
     paths:
       - '**.rsi/**'
 
+# KS14 start: git gives up on a connection silent for 2 minutes, so the checkout step tries again instead of hanging until the job times out
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1
+  GIT_HTTP_LOW_SPEED_TIME: 120
+# KS14 end
+
 jobs:
   validate_rsis:
     name: Validate RSIs
@@ -32,12 +38,12 @@ jobs:
             git config --global url."https://x-access-token:${{ secrets.SECREPO_PAT }}@github.com/".insteadOf "https://github.com/"
 
             git submodule sync --recursive
-            git submodule update --init --recursive
+            Tools/_KS14/ks-ci-update-submodules.sh --recursive # KS14: was git submodule update --init, which now and then hangs
           else
             echo "No token → only RobustToolbox"
 
             git submodule sync RobustToolbox
-            git submodule update --init RobustToolbox
+            Tools/_KS14/ks-ci-update-submodules.sh RobustToolbox # KS14: was git submodule update --init, which now and then hangs
           fi
       # KS14 End
 

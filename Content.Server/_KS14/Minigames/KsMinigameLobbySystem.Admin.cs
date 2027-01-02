@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Server.GameTicking;
@@ -88,15 +87,7 @@ public sealed partial class KsMinigameLobbySystem
     /// <summary>Clears a player's creation cooldowns; returns how many were running.</summary>
     public int ResetCreateCooldowns(NetUserId user)
     {
-        var now = _gameTiming.CurTime;
-        var cleared = 0;
-        foreach (var key in _createAllowedAt.Keys.Where(key => key.User == user).ToList())
-        {
-            if (_createAllowedAt[key] > now)
-                cleared++;
-            _createAllowedAt.Remove(key);
-        }
-
+        var cleared = _createCooldowns.Reset(user);
         Changed();
         return cleared;
     }

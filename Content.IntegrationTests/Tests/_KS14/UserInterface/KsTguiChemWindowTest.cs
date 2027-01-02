@@ -18,10 +18,12 @@ using Content.Shared.Storage;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -79,18 +81,6 @@ public sealed class KsTguiChemWindowTest : GameTest
     {
         var field = typeof(BaseButton).GetField("OnPressed", BindingFlags.Instance | BindingFlags.NonPublic)!;
         ((Action<BaseButton.ButtonEventArgs>?)field.GetValue(button))?.Invoke(null!);
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     [Test]
@@ -367,5 +357,121 @@ public sealed class KsTguiChemWindowTest : GameTest
 
             window.Close();
         });
+    }
+
+    /// <summary>
+    ///     An emptied buffer, or an ejected container, starts over: what comes next counts up from 0 and not down from the
+    ///         amount that left.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ChemMasterAmountsStartOverAfterBeingEmptied(bool buffer)
+    {
+        await Client.WaitPost(() =>
+        {
+            var window = new KsTguiChemMasterWindow();
+            window.UpdateState(MasterState(100f, buffer));
+            window.UpdateState(MasterState(null, buffer));
+            window.UpdateState(MasterState(60f, buffer));
+
+            var numbers = Descendants<KsTguiAnimatedNumber>(window).Where(number => number.Value == 60f).ToList();
+            Assert.That(numbers, Has.Count.EqualTo(2), "The total and the reagent's row should show.");
+            Assert.That(numbers.Select(number => number.Displayed), Is.All.EqualTo(0f));
+            window.Dispose();
+        });
+    }
+
+    /// <summary>
+    ///     The buffer's rows follow the machine's sorting. A container that can't be drawn from has no transfer amounts, and
+    ///         what a container holds is listed by name.
+    /// </summary>
+    [Test]
+    public async Task ChemMasterListsAreSortedAndOnlyOfferWhatCanMove()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var reagents = Client.ProtoMan.EnumeratePrototypes<ReagentPrototype>().OrderBy(reagent => reagent.LocalizedName).Take(3).ToList();
+            List<ReagentQuantity> buffer =
+            [
+                new(reagents[1].ID, FixedPoint2.New(3)),
+                new(reagents[2].ID, FixedPoint2.New(1)),
+                new(reagents[0].ID, FixedPoint2.New(2)),
+            ];
+            var output = new ContainerInfo("canister", FixedPoint2.New(2), FixedPoint2.New(10)) { Entities = [("a pill", FixedPoint2.New(2))] };
+
+            foreach (var (sorting, order) in new (ChemMasterSortingType, int[])[]
+                     {
+                         (ChemMasterSortingType.None, [1, 2, 0]),
+                         (ChemMasterSortingType.Alphabetical, [0, 1, 2]),
+                         (ChemMasterSortingType.Quantity, [1, 0, 2]),
+                         (ChemMasterSortingType.Latest, [0, 2, 1]),
+                     })
+            {
+                var window = new KsTguiChemMasterWindow();
+                window.UpdateState(new ChemMasterBoundUserInterfaceState(
+                    ChemMasterMode.Discard, sorting, null, output, buffer, FixedPoint2.New(6),
+                    selectedPillType: 0, pillDosageLimit: 50, updateLabel: false, ChemMasterDrawSource.Internal, valveOpen: false));
+
+                var labels = Descendants<Label>(window).Select(label => label.Text).ToList();
+                var names = labels.Where(text => reagents.Any(reagent => text == $"{reagent.LocalizedName}: ")).ToList();
+                Assert.That(names, Is.EqualTo(order.Select(index => $"{reagents[index].LocalizedName}: ")), sorting.ToString());
+                Assert.That(labels, Does.Contain("a pill: ").And.Contain("canister: "));
+                Assert.That(labels, Does.Contain(Loc.GetString("chem-master-window-no-container-loaded-text")), "Nothing is in the input slot.");
+                Assert.That(Descendants<KsTguiButton>(window).Count(button => button.Compact), Is.EqualTo(30), "Only the buffer's three rows can be moved.");
+                Assert.That(window.BufferDiscardButton.Color, Is.EqualTo(KsTguiColor.Red));
+                window.Dispose();
+            }
+        });
+    }
+
+    /// <summary>
+    ///     The packaging fields go by what the output container has room for: pills while it holds none of a liquid, a bottle
+    ///         once it is one.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ChemMasterPackagingFollowsTheOutputContainer(bool bottle)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var output = bottle
+                ? new ContainerInfo("bottle", FixedPoint2.New(10), FixedPoint2.New(30)) { Reagents = [] }
+                : new ContainerInfo("canister", FixedPoint2.New(3), FixedPoint2.New(10)) { Entities = [] };
+            var window = new KsTguiChemMasterWindow();
+            window.UpdateState(new ChemMasterBoundUserInterfaceState(
+                ChemMasterMode.Transfer, ChemMasterSortingType.None, null, output,
+                [new ReagentQuantity(WaterReagent.Id, FixedPoint2.New(40))], FixedPoint2.New(40),
+                selectedPillType: 4, pillDosageLimit: 15, updateLabel: false, ChemMasterDrawSource.Internal, valveOpen: false));
+
+            Assert.That(window.PillDosage.MaxValue, Is.EqualTo(15f));
+            Assert.That(window.PillDosage.Value, Is.EqualTo(15f), "All of the buffer, and at most what a pill holds.");
+            Assert.That(window.PillNumber.MaxValue, Is.EqualTo(bottle ? 0f : 7f));
+            Assert.That(window.PillNumber.Value, Is.EqualTo(bottle ? 0f : 2f));
+            Assert.That(window.BottleDosage.MaxValue, Is.EqualTo(bottle ? 20f : 0f));
+            Assert.That(window.BottleDosage.Value, Is.EqualTo(bottle ? 20f : 0f));
+            Assert.That(window.CreateBottleButton.Disabled, Is.EqualTo(!bottle));
+            Assert.That(window.PillTypeButtons.Select((button, index) => button.Selected == (index == 4)), Is.All.True);
+            window.Dispose();
+        });
+    }
+
+    /// <param name="units">Water in the buffer or in the input beaker; null for an empty buffer, or no beaker.</param>
+    private static ChemMasterBoundUserInterfaceState MasterState(float? units, bool buffer)
+    {
+        var volume = FixedPoint2.New(units ?? 0f);
+        List<ReagentQuantity> reagents = units == null ? [] : [new ReagentQuantity(WaterReagent.Id, volume)];
+        var beaker = buffer || units == null ? null : new ContainerInfo("beaker", volume, FixedPoint2.New(100)) { Reagents = reagents };
+        return new ChemMasterBoundUserInterfaceState(
+            ChemMasterMode.Transfer,
+            ChemMasterSortingType.Alphabetical,
+            beaker,
+            null,
+            buffer ? reagents : [],
+            buffer ? volume : FixedPoint2.Zero,
+            selectedPillType: 2,
+            pillDosageLimit: 50,
+            updateLabel: false,
+            ChemMasterDrawSource.Internal,
+            valveOpen: false);
     }
 }

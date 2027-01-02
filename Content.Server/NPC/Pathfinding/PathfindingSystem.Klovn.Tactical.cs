@@ -46,7 +46,12 @@ public sealed partial class PathfindingSystem
             (layer, mask) = _physics.GetHardCollision(entity, fixtures);
         }
 
-        var request = WithAvoidedDangers(new TacticalPathRequest(reference, maxRange, maxCandidates, flags, layer, mask, cancelToken), entity);
+        // Not past a door it cannot get through, as its path would not go: offered a spot there, it would find no way to
+        //      it, or a far longer one, and pick the same spot again.
+        var request = WithAvoidedDangers(new TacticalPathRequest(reference, maxRange, maxCandidates, flags, layer, mask, cancelToken)
+        {
+            AvoidedTiles = GetAvoidedTiles(entity),
+        }, entity);
         RentTacticalSearchState(request);
         _pathRequests.Add(request);
 
@@ -87,44 +92,14 @@ public sealed partial class PathfindingSystem
 
     private PathResult UpdateTacticalPath(TacticalPathRequest request)
     {
-        if (request.Task.IsCanceled)
+        if (request.KsIsCancelled)
         {
             return PathResult.NoPath;
         }
 
-        PathPoly? currentNode;
-
-        // Seeded once, on the first slice only. A flood too slow for one tick carries on where it left off on the
-        //      next; seeding it again would re-expand from the start, and the same flood would find different
-        //      candidates depending on how many ticks it happened to span.
-        if (!request.Started)
+        if (!TryStartTacticalSlice(request))
         {
-            request.Started = true;
-
-            var startNode = GetPoly(request.Start);
-
-            if (startNode == null)
-            {
-                return PathResult.NoPath;
-            }
-
-            request.TacticalFrontier.Add(0.0f, startNode);
-            request.CostSoFar[startNode] = 0.0f;
-            request.DistanceSoFar[startNode] = 0.0f;
-        }
-        else
-        {
-            if (request.TacticalFrontier.Count == 0)
-            {
-                return PathResult.NoPath;
-            }
-
-            currentNode = request.TacticalFrontier.Peek();
-
-            if (!currentNode.IsValid())
-            {
-                return PathResult.NoPath;
-            }
+            return PathResult.NoPath;
         }
 
         DebugTools.Assert(!request.Task.IsCompleted);
@@ -146,45 +121,7 @@ public sealed partial class PathfindingSystem
             sliceCount++;
             request.ExpandedCount++;
 
-            currentNode = request.TacticalFrontier.Take();
-
-            var currentCost = request.CostSoFar[currentNode];
-            var currentDistance = request.DistanceSoFar[currentNode];
-
-            foreach (var neighbor in currentNode.Neighbors)
-            {
-                var tileCost = GetTileCost(request, currentNode, neighbor);
-
-                if (tileCost.Equals(0f))
-                {
-                    continue;
-                }
-
-                // Raw spatial distance, independent of tileCost's door/smash/climb weighting - a door adds a
-                // large additive modifier to tileCost (see GetTileCost) so that costlier routes are deprioritized
-                // by the priority queue, but that same weighting must not be mistaken for physical distance, or
-                // any candidate past a door (even one the NPC can freely open) would get cut off as if it were
-                // far away.
-                var distance = currentDistance + OctileDistance(currentNode, neighbor);
-
-                if (distance > request.ExpansionRange)
-                {
-                    continue;
-                }
-
-                var gScore = currentCost + tileCost;
-
-                // One lookup, not a read and then a write.
-                ref var neighborCost = ref CollectionsMarshal.GetValueRefOrAddDefault(request.CostSoFar, neighbor, out var reached);
-                if (reached && gScore >= neighborCost)
-                {
-                    continue;
-                }
-
-                neighborCost = gScore;
-                request.DistanceSoFar[neighbor] = distance;
-                request.TacticalFrontier.Add(gScore, neighbor);
-            }
+            ExpandTacticalNode(request, request.TacticalFrontier.Take());
         }
 
         if (request.CostSoFar.Count == 0)
@@ -192,30 +129,96 @@ public sealed partial class PathfindingSystem
             return PathResult.NoPath;
         }
 
+        PickTacticalCandidates(request);
+        return PathResult.Path;
+    }
+
+    /// <summary>
+    /// Gets <paramref name="request"/> ready for a slice of its flood: seeds it on the first, and checks that there is
+    /// something valid to carry on from on every other. False if there is no path.
+    /// </summary>
+    private bool TryStartTacticalSlice(TacticalPathRequest request)
+    {
+        // Seeded once, on the first slice only. A flood too slow for one tick carries on where it left off on the
+        //      next; seeding it again would re-expand from the start, and the same flood would find different
+        //      candidates depending on how many ticks it happened to span.
+        if (!request.Started)
+        {
+            request.Started = true;
+
+            var startNode = GetPoly(request.Start);
+
+            if (startNode == null)
+            {
+                return false;
+            }
+
+            request.TacticalFrontier.Add(0.0f, startNode);
+            request.CostSoFar[startNode] = 0.0f;
+            request.DistanceSoFar[startNode] = 0.0f;
+            return true;
+        }
+
+        return request.TacticalFrontier.Count > 0 && request.TacticalFrontier.Peek().IsValid();
+    }
+
+    /// <summary>
+    /// Reaches every neighbour of <paramref name="currentNode"/> that is in range and cheaper to get to from it.
+    /// </summary>
+    private void ExpandTacticalNode(TacticalPathRequest request, PathPoly currentNode)
+    {
+        var currentCost = request.CostSoFar[currentNode];
+        var currentDistance = request.DistanceSoFar[currentNode];
+
+        foreach (var neighbor in currentNode.Neighbors)
+        {
+            var tileCost = GetTileCost(request, currentNode, neighbor);
+
+            if (tileCost.Equals(0f))
+            {
+                continue;
+            }
+
+            // Raw spatial distance, independent of tileCost's door/smash/climb weighting - a door adds a
+            // large additive modifier to tileCost (see GetTileCost) so that costlier routes are deprioritized
+            // by the priority queue, but that same weighting must not be mistaken for physical distance, or
+            // any candidate past a door (even one the NPC can freely open) would get cut off as if it were
+            // far away.
+            var distance = currentDistance + OctileDistance(currentNode, neighbor);
+
+            if (distance > request.ExpansionRange)
+            {
+                continue;
+            }
+
+            var gScore = currentCost + tileCost;
+
+            // One lookup, not a read and then a write.
+            ref var neighborCost = ref CollectionsMarshal.GetValueRefOrAddDefault(request.CostSoFar, neighbor, out var reached);
+            if (reached && gScore >= neighborCost)
+            {
+                continue;
+            }
+
+            neighborCost = gScore;
+            request.DistanceSoFar[neighbor] = distance;
+            request.TacticalFrontier.Add(gScore, neighbor);
+        }
+    }
+
+    /// <summary>
+    /// Fills in <paramref name="request"/>'s candidates, and how far the walk to each is, from its finished flood.
+    /// </summary>
+    private void PickTacticalCandidates(TacticalPathRequest request)
+    {
         request.Candidates.Clear();
         request.CandidateWalks.Clear();
 
-        // One candidate per tile: a tile's polys are near-duplicates as positions, and would crowd the list.
-        //      CostSoFar only ever has entries added or updated, never removed, so it enumerates in the order the
-        //      flood reached each poly - nearest first.
         var tilePolys = _tacticalTilePolyPool.Get();
         var nearDangerPolys = _tacticalTilePolyPool.Get();
         var seenTiles = _tacticalSeenTilePool.Get();
-        var avoids = request.AvoidedDangers != NpcTileDangerKind.None;
 
-        foreach (var (poly, _) in request.CostSoFar)
-        {
-            // Nowhere to stand, for one that avoids it, however much it may have to cross one getting somewhere.
-            if (!poly.IsValid() ||
-                (avoids && IsDangerous(poly, request.AvoidedDangers)) ||
-                !seenTiles.Add((poly.GraphUid, poly.ChunkOrigin, poly.TileIndex)))
-                continue;
-
-            if (avoids && IsNearDanger(poly, request.AvoidedDangers))
-                nearDangerPolys.Add(poly);
-            else
-                tilePolys.Add(poly);
-        }
+        CollectTacticalTiles(request, tilePolys, nearDangerPolys, seenTiles);
 
         // Right beside one only if there is nothing else: fires spread, and it may have to lie down to put itself out.
         if (tilePolys.Count == 0)
@@ -250,7 +253,33 @@ public sealed partial class PathfindingSystem
         _tacticalTilePolyPool.Return(tilePolys);
         _tacticalTilePolyPool.Return(nearDangerPolys);
         _tacticalSeenTilePool.Return(seenTiles);
+    }
 
-        return PathResult.Path;
+    /// <summary>
+    /// Sorts the polys the flood reached that can be stood on into those beside a danger and the rest, nearest first.
+    /// </summary>
+    private void CollectTacticalTiles(TacticalPathRequest request,
+        List<PathPoly> tilePolys,
+        List<PathPoly> nearDangerPolys,
+        HashSet<(EntityUid, Vector2i, byte)> seenTiles)
+    {
+        var avoids = request.AvoidedDangers != NpcTileDangerKind.None;
+
+        // One candidate per tile: a tile's polys are near-duplicates as positions, and would crowd the list.
+        //      CostSoFar only ever has entries added or updated, never removed, so it enumerates in the order the
+        //      flood reached each poly - nearest first.
+        foreach (var (poly, _) in request.CostSoFar)
+        {
+            // Nowhere to stand, for one that avoids it, however much it may have to cross one getting somewhere.
+            if (!poly.IsValid() ||
+                (avoids && IsDangerous(poly, request.AvoidedDangers)) ||
+                !seenTiles.Add((poly.GraphUid, poly.ChunkOrigin, poly.TileIndex)))
+                continue;
+
+            if (avoids && IsNearDanger(poly, request.AvoidedDangers))
+                nearDangerPolys.Add(poly);
+            else
+                tilePolys.Add(poly);
+        }
     }
 }

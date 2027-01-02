@@ -1,0 +1,9 @@
+- type: entity
+  parent: KsParticles
+  id: KsStalkerWallBreakEffect
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TimedDespawn
+    lifetime: 1.5
+  - type: KsParticles
+    prototype: KsStalkerWallBreakDebris

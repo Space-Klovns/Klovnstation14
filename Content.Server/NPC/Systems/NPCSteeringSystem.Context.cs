@@ -61,6 +61,7 @@ public sealed partial class NPCSteeringSystem
         }
         // Handle the case where the node is a climb, we can climb, and we are climbing.
         else if ((node.Data.Flags & PathfindingBreadcrumbFlag.Climb) != 0x0 &&
+            (node.Data.Flags & PathfindingBreadcrumbFlag.Door) == 0x0 && /* KS14: added, a door over it may still be shut: looked up below */
             (steering.Flags & PathFlags.Climbing) != 0x0 &&
             TryComp<ClimbingComponent>(uid, out var climbing) &&
             climbing.IsClimbing)
@@ -118,10 +119,8 @@ public sealed partial class NPCSteeringSystem
         if (!steering.ForceMove && steering.ArriveOnLineOfSight)
         {
             // TODO: use vision range
-            // KS14: or a clear shot
-            inLos = steering.KsArriveOnLineOfFire
-                ? _npcLineOfFireSystem.HasLineOfFire(uid, steering.Coordinates, 10f)
-                : _interaction.InRangeUnobstructed(uid, steering.Coordinates, 10f);
+            /* inLos = _interaction.InRangeUnobstructed(uid, steering.Coordinates, 10f); */
+            inLos = KsHasLineToGoal(uid, steering, 10f); // KS14: or a clear shot
 
             if (inLos)
             {
@@ -224,17 +223,20 @@ public sealed partial class NPCSteeringSystem
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
 
-        if (targetCoordinates.Equals(steering.Coordinates))
+        // KS14: added the second half. With something shut or solid on that tile, a door say, it is dealt with below, as on
+        //      any other: waiting to be in range of a spot in a shut doorway, it pressed against the door for good
+        if (targetCoordinates.Equals(steering.Coordinates) &&
+            (!steering.CurrentPath.TryPeek(out var lastNode) || IsFreeSpace(uid, steering, lastNode)))
         {
             // What's our tolerance for arrival.
             // If it's a pathfinding node it might be different to the destination.
-            arrived = direction.Length() <= steering.Range;
+            arrived = inLos /* KS14: added, or one waiting for a line to its target never counted as stuck */ && direction.Length() <= steering.Range;
         }
         // If next node is a free tile then get within its bounds.
         // This is to avoid popping it too early
         else if (steering.CurrentPath.TryPeek(out var node) && IsFreeSpace(uid, steering, node))
         {
-            arrived = node.Box.Contains(ourCoordinates.Position);
+            arrived = node.Box.Contains(ourCoordinates.Position) && !KsIsShortOfPathEnd(uid, steering, node, direction.Length(), targetDistance) /* KS14: added */;
         }
         // Try getting into blocked range I guess?
         // TODO: Consider melee range or the likes.
@@ -310,7 +312,18 @@ public sealed partial class NPCSteeringSystem
 
                 // Gonna resume now business as usual
                 direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position
-                ResetStuck(steering, ourCoordinates);
+                // KS14 start: a path that ends on the tile it began on gets it nowhere, and the check below never sees it, as it is
+                //      done with each one the moment it has it
+                if (KsHasLeftStuckTile(steering, ourCoordinates))
+                {
+                    ResetStuck(steering, ourCoordinates);
+                }
+                else if (KsIsStuckForGood(steering, moveSpeed))
+                {
+                    steering.Status = SteeringStatus.NoPath;
+                    return false;
+                }
+                // KS14 end
             }
             else
             {
@@ -381,6 +394,12 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
+        // KS14 start: keep out of portals it does not mean to use, by standing still if there is no way round
+        direction = KsRoundDoorways((uid, steering), ourMap.Position, direction);
+        if (direction == Vector2.Zero)
+            return true;
+        // KS14 end
+
         var input = direction.Normalized();
         input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var tickMovement = moveSpeed * frameTime;
@@ -425,7 +444,7 @@ public sealed partial class NPCSteeringSystem
             needsPath = steering.CurrentPath.Count > 0 && (steering.CurrentPath.Peek().Data.Flags & PathfindingBreadcrumbFlag.Invalid) != 0x0;
 
             // If the target has sufficiently moved.
-            var lastNode = GetCoordinates(steering.CurrentPath.Last());
+            var lastNode = steering.KsPlannedGoal ?? /* KS14: a planned path may end short of it on purpose; see KsSetPlannedPath */ GetCoordinates(steering.CurrentPath.Last());
 
             if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)
@@ -566,7 +585,7 @@ public sealed partial class NPCSteeringSystem
     /// Rules out the directions that would step onto a tile posing what <paramref name="uid"/> avoids. For a juke, which
     /// picks its own way, so that no path keeps it off one.
     /// </summary>
-    private void AvoidDangerousSteps(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, Span<float> danger)
+    private void AvoidDangerousSteps(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, Angle offsetRot, Span<float> danger)
     {
         var dangers = _pathfindingSystem.GetAvoidedDangers(uid);
         if (dangers == NpcTileDangerKind.None || xform.GridUid is not { } gridUid || xform.ParentUid != gridUid)
@@ -578,10 +597,10 @@ public sealed partial class NPCSteeringSystem
         if (dangers == NpcTileDangerKind.None)
             return;
 
-        // Steering's directions are relative to the grid, so on one they are in the same terms as its local position.
+        var gridRotation = KsGetSteeringRotationOnGrid(gridUid, offsetRot);
         for (var i = 0; i < InterestDirections; i++)
         {
-            var step = xform.LocalPosition + Directions[i] * DangerStepReach;
+            var step = xform.LocalPosition + gridRotation.RotateVec(Directions[i]) * DangerStepReach;
 
             // At full strength now, not blended in over a few ticks: a juke writes its interest straight in, and would lead
             //      the danger by long enough to get there.

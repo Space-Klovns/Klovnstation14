@@ -275,10 +275,10 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         KsRaidSpecialRoomPlan specialRoomPlan)
     {
         var dungeonConfig = _dungeonConfig(specialRoomPlan.Requests);
-        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed, timeSlice: _dungeonTimeSlice));
+        var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed, timeSlice: _dungeonTimeSlice, splitWhenDone: false));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
-        var core = KsRaidLayoutSystem.FlattenCore(dungeons);
-        var sectors = KsRaidLayoutSystem.FlattenSectors(dungeons);
+        var core = KsDungeonCore.Flatten(dungeons);
+        var sectors = KsDungeonSectors.Flatten(dungeons);
         var roomRecords = KsRaidLayoutSystem.FlattenRoomRecords(dungeons);
 
         if (!_layoutSystem.TryBuildLayout(
@@ -319,14 +319,13 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         int seed,
         List<EntProtoId> exits)
     {
-        // Carving a breach must never split the grid either, so this is no longer after the lock; own stream.
-        grid.Comp.CanSplit = false;
+        // Own stream. The grid never splits, see CreateRaidMap.
         _breachSystem.Carve((mapUid, raidMapComponent), grid, theme, StageRandom(seed, BreachSalt));
         await SuspendIfOutOfTime();
 
         // what the dungeon hung on the walls, whatever hung it, faces somewhere it can be used from; draws nothing
         var (turnedMounts, removedMounts) = _wallMountSystem.FaceOpenSides(grid);
-        _sawmill.Info($"Raid map for theme {_themeId} (seed {_seed}): {turnedMounts} wall mounts turned, {removedMounts} with no usable side removed");
+        _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}): {turnedMounts} wall mounts turned, {removedMounts} with no usable side removed");
 
         // the airlocks take the look of their area, before the power sees the final doors; draws nothing
         _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);
@@ -425,6 +424,10 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
 
         // Gravity on the facility only: off it, in the void, everything floats.
         var grid = _mapSystem.CreateGridEntity(mapUid);
+
+        // One piece from the start: a room the corridors never reached, or one a breach cuts off, would otherwise become
+        // a grid of its own, without anything set up here, and with the atlas's power still on.
+        grid.Comp.CanSplit = false;
         _metaDataSystem.SetEntityName(grid.Owner, _localizationManager.GetString(GridName));
 
         _entityManager.EnsureComponent<KsRaidFacilityComponent>(grid.Owner);

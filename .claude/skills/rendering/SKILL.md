@@ -141,8 +141,12 @@ viewport.Eye = null;                     // so nothing else renders it through a
 
 (The portal pre-pass in `ScalingViewport.Klovn.Portal.cs` is this, with capture reuse around it.)
 
-- **FOV is computed from the eye's own position.** A pass whose eye isn't the viewer's needs `DrawFov = false`,
-  or it shadows the scene from the wrong spot.
+- **FOV is computed from the eye's own `Position`, without its `Offset`; the picture is centred on both.** So for a pass
+  whose eye isn't the viewer's, set `Position` to where sight starts and `Offset` to the picture's centre minus that
+  (`KsPortalCaptureView.Aim`), or the scene is shadowed from the wrong spot. `DrawFov = false` lets the viewer see
+  through that pass's walls. FOV is part of the light pipeline: without `DrawLight` there is none. So in such a pass an
+  eye's `Position` is no centre: an overlay that follows the camera (parallax) asks
+  `KsPortalRenderSystem.GetBackdropCentre`, and one that needs the middle of the picture adds `Offset`.
 - **A pass costs about a whole frame**, lights included. Keep passes rare, small (`KsPortalRenderSystem.ResolutionScale`),
   or skipped when unseen.
 - **Viewports and render targets are GPU memory.** Pool and release them; `ScalingViewport.Klovn.Portal.cs` keeps
@@ -169,7 +173,7 @@ the whole area you test in (a `stencil_clear.swsl` shader with `ref: 0`, your bi
 then write the mask, then draw. Use a bit no one else writes (`writeMask`/`readMask`), so you neither depend on nor
 disturb the others.
 
-**Case study: a closing closet's contents spilled out of its doorway.** `KsClosetDoorOverlay` masked the doorway into
+**Case study: a closing closet's contents spilled out of its doorway.** `KsClosetDoorBackOverlay` masked the doorway into
 bit 2 and drew the contents with an `Equal` test on bit 2. The mask was in the right place, but the contents drew
 everywhere: the AO pass before it had left the stencil at `0xFF`, so bit 2 was already set across the screen and the
 test always passed. Clearing bit 2 over the view first (`KsStencilResetSecondBit`) fixed it. A headless test can't
@@ -255,7 +259,9 @@ The rendering half lives in `Content.Client/_KS14/Portal/`, `ScalingViewport.Klo
 `Content.Shared/_KS14/Portal/KsPortalTransform.cs`.
 
 1. The pre-pass renders each visible portal's destination through a mapped eye (`GetPortalEye`) into a pooled
-   viewport, at reduced resolution.
+   viewport, at reduced resolution. It has FOV when the viewer's eye does, with sight starting at the viewer's own spot
+   carried through, or nearer the doorway if a wall over there would hide the doorway from it (`KsPortalSight`). A
+   doorway inside a wall gives it nowhere to start, and is drawn without FOV.
 2. `KsPortalTransform.TryGetVisibleWindow` gives the window: the doorway plus its shadow from the viewer, closed
    at the far end by an arc of points around the viewer, as a triangle fan. A single straight far edge was the bug
    behind "the window gets cut short when I stand near the doorway's line": the wedge opens to nearly 180° there,

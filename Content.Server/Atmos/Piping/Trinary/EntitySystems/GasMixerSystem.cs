@@ -66,9 +66,19 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             var outputStartingPressure = outlet.Air.Pressure;
 
             if (outputStartingPressure >= mixer.TargetPressure)
+            // KS14 start: silenced, it kept humming
+            {
+                _ambientSoundSystem.SetAmbience(uid, false);
                 return; // Target reached, no need to mix.
+            }
+            // KS14 end
 
-            var generalTransfer = (mixer.TargetPressure - outputStartingPressure) * outlet.Air.Volume / Atmospherics.R;
+            // KS14 start: the pressure is made by gas and vapor alone, so those are what is counted, or liquid if there is no other
+            var ksInletOneMoles = inletOne.Air.KsDrawableMoles;
+            var ksInletTwoMoles = inletTwo.Air.KsDrawableMoles;
+            // KS14 end
+
+            var generalTransfer = (mixer.TargetPressure - outputStartingPressure) * outlet.Air.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / Atmospherics.R;
 
             var transferMolesOne = inletOne.Air.Temperature > 0 ? mixer.InletOneConcentration * generalTransfer / inletOne.Air.Temperature : 0f;
             var transferMolesTwo = inletTwo.Air.Temperature > 0 ? mixer.InletTwoConcentration * generalTransfer / inletTwo.Air.Temperature : 0f;
@@ -78,7 +88,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
                 if (inletOne.Air.Temperature <= 0f)
                     return;
 
-                transferMolesOne = MathF.Min(transferMolesOne, inletOne.Air.TotalMoles);
+                transferMolesOne = MathF.Min(transferMolesOne, ksInletOneMoles /* KS14: inletOne.Air.TotalMoles -> ksInletOneMoles */);
                 transferMolesTwo = 0f;
             }
 
@@ -88,7 +98,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
                     return;
 
                 transferMolesOne = 0f;
-                transferMolesTwo = MathF.Min(transferMolesTwo, inletTwo.Air.TotalMoles);
+                transferMolesTwo = MathF.Min(transferMolesTwo, ksInletTwoMoles /* KS14: inletTwo.Air.TotalMoles -> ksInletTwoMoles */);
             }
             else
             {
@@ -101,13 +111,19 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
                     return;
                 }
 
-                if (inletOne.Air.TotalMoles < transferMolesOne || inletTwo.Air.TotalMoles < transferMolesTwo)
+                if (ksInletOneMoles /* KS14: inletOne.Air.TotalMoles -> ksInletOneMoles */ < transferMolesOne || ksInletTwoMoles /* KS14: inletTwo.Air.TotalMoles -> ksInletTwoMoles */ < transferMolesTwo)
                 {
-                    var ratio = MathF.Min(inletOne.Air.TotalMoles / transferMolesOne, inletTwo.Air.TotalMoles / transferMolesTwo);
+                    var ratio = MathF.Min(ksInletOneMoles /* KS14: inletOne.Air.TotalMoles -> ksInletOneMoles */ / transferMolesOne, ksInletTwoMoles /* KS14: inletTwo.Air.TotalMoles -> ksInletTwoMoles */ / transferMolesTwo);
                     transferMolesOne *= ratio;
                     transferMolesTwo *= ratio;
                 }
             }
+
+            // KS14 start: the liquid coming along must not overfill the outlet
+            var ksFit = _atmosphereSystem.KsMixShareThatFits(inletOne.Air, transferMolesOne, inletTwo.Air, transferMolesTwo, outlet.Air, mixer.TargetPressure);
+            transferMolesOne *= ksFit;
+            transferMolesTwo *= ksFit;
+            // KS14 end
 
             // Actually transfer the gas now.
             var transferred = false;
@@ -116,7 +132,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             {
                 transferred = true;
                 var ksInletPressure = inletOne.Air.Pressure; // KS14
-                var removed = inletOne.Air.Remove(transferMolesOne);
+                var removed = inletOne.Air.KsRemoveGasShare/* KS14: Remove -> KsRemoveGasShare, sweeps liquid along */(transferMolesOne);
                 _ksTransferThermoSystem.Apply(removed, ksInletPressure, outlet.Air.Pressure, doesWork: true, deviceUid: uid); // KS14
                 _atmosphereSystem.Merge(outlet.Air, removed);
             }
@@ -125,7 +141,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             {
                 transferred = true;
                 var ksInletPressure = inletTwo.Air.Pressure; // KS14
-                var removed = inletTwo.Air.Remove(transferMolesTwo);
+                var removed = inletTwo.Air.KsRemoveGasShare/* KS14: Remove -> KsRemoveGasShare, sweeps liquid along */(transferMolesTwo);
                 _ksTransferThermoSystem.Apply(removed, ksInletPressure, outlet.Air.Pressure, doesWork: true, deviceUid: uid); // KS14
                 _atmosphereSystem.Merge(outlet.Air, removed);
             }

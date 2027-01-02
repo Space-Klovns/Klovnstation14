@@ -17,5 +17,5 @@ public sealed partial class KsVoicePlaybackComponent : Component
     /// <summary>
     ///     Jitter buffer and playing chunks while the talker is heard; null between utterances.
     /// </summary>
-    internal KsVoicePlaybackSystem.KsVoiceSpeaker? Speaker;
+    internal KsVoiceSpeaker? Speaker;
 }

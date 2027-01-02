@@ -257,7 +257,7 @@ public sealed partial class EmissiveOverlaySystem : EntitySystem
 
 ## 8. Sandbox
 
-Rendering code is client/shared content and is type-checked at assembly load against `Sandbox.yml`. Do not use `stackalloc`, `Span<T>` over stack memory, `CollectionsMarshal`, `Unsafe`, `MemoryMarshal`, `"..."u8` literals, or non-empty collection expressions targeting `List<T>` (compiles to `CollectionsMarshal.SetCount`). Plain `Dictionary`, `Span` over arrays, `MathF`, `System.Numerics` `Vector2`/`Matrix3x2` are fine. Ordinary integration tests do **not** run the sandbox checker; run `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"` whenever you use an API content has not used before (CONTRIBUTING section 6).
+Rendering code is client/shared content and is type-checked at assembly load against `Sandbox.yml`. Do not use `stackalloc`, `Span<T>` over stack memory, `CollectionsMarshal`, `Unsafe`, `MemoryMarshal`, `"..."u8` literals, or non-empty collection expressions targeting `List<T>` (compiles to `CollectionsMarshal.SetCount`). Plain `Dictionary`, `Span` over arrays, `MathF`, `System.Numerics` `Vector2`/`Matrix3x2` are fine. Ordinary integration tests do **not** run the sandbox checker; run `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'SandboxTest'"` whenever you use an API content has not used before (CONTRIBUTING section 6).
 
 ## 9. Existing examples
 

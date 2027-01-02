@@ -23,6 +23,7 @@ public sealed partial class KsPortalPvsSystem : EntitySystem
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ISharedPlayerManager _playerManager = default!;
+    [Dependency] private KsPortalTravelSystem _portalTravelSystem = default!;
     [Dependency] private LinkedEntitySystem _linkedEntitySystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
     [Dependency] private SharedEyeSystem _eyeSystem = default!;
@@ -51,6 +52,9 @@ public sealed partial class KsPortalPvsSystem : EntitySystem
     private void OnViewShutdown(Entity<KsPortalViewComponent> entity, ref ComponentShutdown args)
     {
         RemCompDeferred<KsPortalViewSubscriptionsComponent>(entity.Owner);
+
+        // Before this tick's states are made, which would otherwise name a deleted portal.
+        _portalTravelSystem.ForgetPortalEverywhere(entity.Owner);
     }
 
     [SubscribeLocalEvent]

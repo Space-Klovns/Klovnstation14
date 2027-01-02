@@ -6,6 +6,12 @@ on:
   pull_request:
     types: [ opened, reopened, synchronize, ready_for_review ]
 
+# KS14 start: git gives up on a connection silent for 2 minutes, so the checkout step tries again instead of hanging until the job times out
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1
+  GIT_HTTP_LOW_SPEED_TIME: 120
+# KS14 end
+
 jobs:
   yaml-schema-validation:
     name: YAML RGA schema validator
@@ -14,7 +20,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4.2.2
     - name: Setup Submodule
-      run: git submodule update --init RobustToolbox
+      run: Tools/_KS14/ks-ci-update-submodules.sh RobustToolbox # KS14: was git submodule update --init, which now and then hangs
     - name: Pull engine updates
       uses: space-wizards/submodule-dependency@v0.1.5
     - uses: PaulRitter/yaml-schema-validator@v1

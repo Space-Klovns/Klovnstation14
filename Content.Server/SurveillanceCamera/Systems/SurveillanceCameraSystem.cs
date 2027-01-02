@@ -233,8 +233,8 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
 
         var ev = new SurveillanceCameraDeactivateEvent(camera);
 
+        component.Active = false; // KS14: moved above, so that no monitor counts as still showing it
         RemoveActiveViewers(camera, new(component.ActivePvsViewers), null, component);
-        component.Active = false;
 
         // Send a targetted event to all monitors.
         foreach (var monitor in component.ActiveMonitors)
@@ -298,7 +298,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
     {
         if (!Resolve(camera, ref component)
             || !component.Active
-            || !Resolve(player, ref actor))
+            || !Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
         {
             return;
         }
@@ -328,7 +328,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         }
 
         // Add monitor without viewers
-        if (players.Count == 0 && monitor != null)
+        if (/* KS14: removed players.Count == 0 &&, a viewer who left their body adds no monitor */ monitor != null)
         {
             component.ActiveMonitors.Add(monitor.Value);
             UpdateVisuals(camera, component);
@@ -364,15 +364,23 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         if (!Resolve(camera, ref component))
             return;
 
-        if (Resolve(player, ref actor))
-            _viewSubscriberSystem.RemoveViewSubscriber(camera, actor.PlayerSession);
-
-        component.ActivePvsViewers.Remove(player);
-
+        // KS14 start: moved up from below, and another monitor may still show them this camera
         if (monitor != null)
         {
             component.ActiveMonitors.Remove(monitor.Value);
         }
+
+        if (IsWatchedThroughMonitor((camera, component), player))
+        {
+            UpdateVisuals(camera, component);
+            return;
+        }
+        // KS14 end
+
+        if (Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
+            _viewSubscriberSystem.RemoveViewSubscriber(camera, actor.PlayerSession);
+
+        component.ActivePvsViewers.Remove(player);
 
         UpdateVisuals(camera, component);
     }

@@ -10,6 +10,7 @@ using Content.Shared._KS14.CCVar;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -23,18 +24,6 @@ namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 public sealed class KsTguiButtonStackTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var nested in Descendants<T>(child))
-                yield return nested;
-        }
-    }
 
     private static float Gap(Control above, Control below)
     {
@@ -73,30 +62,22 @@ public sealed class KsTguiButtonStackTest : GameTest
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task CommunicationsConsoleButtonsAreSpacedUnderTgui(bool tgui)
+    public async Task WindowButtonsAreSpacedUnderTgui(bool tgui)
     {
-        var gap = await GapIn(tgui,
+        var communicationsGap = await GapIn(tgui,
             () => new CommunicationsConsoleMenu(),
             window => (((CommunicationsConsoleMenu)window).AnnounceButton, ((CommunicationsConsoleMenu)window).BroadcastButton));
-
-        if (tgui)
-            Assert.That(gap, Is.EqualTo(2f).Within(0.01f), "tg's 2px between stacked buttons.");
-        else
-            Assert.That(gap, Is.EqualTo(0f).Within(0.01f), "Baron keeps its layout.");
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task CameraMonitorButtonsAreSpacedUnderTgui(bool tgui)
-    {
-        var gap = await GapIn(tgui,
+        var cameraGap = await GapIn(tgui,
             () => new SurveillanceCameraMonitorWindow(),
             window => (Descendants<OptionButton>(window).First(), ButtonWithText(window, "surveillance-camera-monitor-ui-refresh-subnets")));
 
-        if (tgui)
-            Assert.That(gap, Is.EqualTo(2f).Within(0.01f), "tg's 2px between stacked buttons.");
-        else
-            Assert.That(gap, Is.EqualTo(0f).Within(0.01f), "Baron keeps its layout.");
+        // tg's 2px between stacked buttons; Baron keeps its layout.
+        var expected = tgui ? 2f : 0f;
+        Assert.Multiple(() =>
+        {
+            Assert.That(communicationsGap, Is.EqualTo(expected).Within(0.01f), "The communications console's gap.");
+            Assert.That(cameraGap, Is.EqualTo(expected).Within(0.01f), "The camera monitor's gap.");
+        });
     }
 
     private async Task SetTheme(bool tgui)

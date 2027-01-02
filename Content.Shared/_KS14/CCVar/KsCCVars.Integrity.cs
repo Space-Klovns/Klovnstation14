@@ -30,6 +30,14 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.integrity.response_timeout", 30f, CVar.SERVERONLY);
 
     /// <summary>
+    ///     After how many incomplete reports in a row admins are told; at least two. The player list shows it from the first.
+    ///         A machine that is still loading may well send one or two.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<int> IntegrityIncompleteLimit =
+        CVarDef.Create("klovn.integrity.incomplete_limit", 3, CVar.SERVERONLY);
+
+    /// <summary>
     ///     How many times slower a reflection getter may be deep in the stack than near its top before the client
     ///         reports it as suspicious. Zero means the timing probe only ever reports its measurements.
     /// </summary>
@@ -60,7 +68,8 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.integrity.alert_flagged_color", "#FF2D55", CVar.SERVERONLY);
 
     /// <summary>
-    ///     Hex colour of the admin alert for something merely suspicious, or for a client that stopped answering.
+    ///     Hex colour of the admin alert for something merely suspicious, or for a client that stopped answering or keeps
+    ///         leaving checks out.
     /// </summary>
     [CVarControl(AdminFlags.Host)]
     public static readonly CVarDef<string> IntegrityAlertSuspiciousColor =

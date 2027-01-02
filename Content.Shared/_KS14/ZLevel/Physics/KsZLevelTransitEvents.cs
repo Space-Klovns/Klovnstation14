@@ -4,7 +4,7 @@ namespace Content.Shared._KS14.ZLevel.Physics;
 
 /*
     KsZLevelTransitComponent's own ComponentStartup/ComponentShutdown are not usable for this: only one system
-        may subscribe to a given component and event pair, and KsZLevelPhysicsSystem already takes both to keep
+        may subscribe to a given component and event pair, and KsZLevelTransitRestrictionSystem already takes both to keep
         the self-movement block in sync. These re-broadcast them so anything else can hook a transit starting
         and ending - the client-side sprite lift being the reason they exist.
 */
@@ -83,7 +83,7 @@ public record struct KsZLevelCrushAttemptEvent(EntityUid CrusherUid, float Impac
     /// </summary>
     /// <remarks>
     ///     One instance is reused for every target of a single landing, so this is reset before each raise -
-    ///         see <see cref="KsZLevelPhysicsSystem"/>. Declaring the other two as readonly fields rather than
+    ///         see <see cref="KsZLevelLandingSystem"/>. Declaring the other two as readonly fields rather than
     ///         leaving them as the positional properties is what makes that reuse safe to rely on.
     /// </remarks>
     public bool Cancelled = false;

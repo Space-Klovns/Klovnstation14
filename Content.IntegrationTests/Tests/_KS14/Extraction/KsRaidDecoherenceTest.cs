@@ -70,7 +70,7 @@ public sealed class KsRaidDecoherenceTest : GameTest
 
     private EntityCoordinates Inside()
     {
-        Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(_mapUid, out var coordinates), Is.True, "precondition: the raid has an insertion tile");
+        Assert.That(Server.System<KsRaidMapQuerySystem>().TryPickInsertionTile(_mapUid, out var coordinates), Is.True, "precondition: the raid has an insertion tile");
         return coordinates;
     }
 
@@ -152,46 +152,30 @@ public sealed class KsRaidDecoherenceTest : GameTest
 
             Assert.That(SEntMan.HasComponent<StunnedComponent>(mobUid), Is.True, "it should be stunned");
             Assert.That(Level(mobUid), Is.Zero, "and its decoherence spent");
+
+            var (marksInside, marksOutside) = CountRelocationMarks();
+            Assert.That(marksOutside, Is.EqualTo(1), "the theme's own mark of leaving, out in the void");
+            Assert.That(marksInside, Is.EqualTo(1), "and its mark of arriving, in the facility");
         });
     }
 
-    [Test]
-    public async Task RelocationShowsTheThemesOwnEffects()
+    private (int Inside, int Outside) CountRelocationMarks()
     {
-        await OpenRaid();
-
-        EntityUid mobUid = default;
-        await Server.WaitPost(() => mobUid = SEntMan.SpawnEntity(Mob, Outside(5)));
-
-        var capTicks = TicksFor(1.0 / _settings.GainPerSecond * 2 + 2);
-        var moved = false;
-        for (var tick = 0; tick < capTicks && !moved; tick++)
+        var inside = 0;
+        var outside = 0;
+        var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        while (query.MoveNext(out _, out var metaDataComponent, out var transformComponent))
         {
-            await Pair.RunTicksSync(1);
-            await Server.WaitPost(() => moved = SEntMan.GetComponent<TransformComponent>(mobUid).ParentUid != _mapUid);
+            if (metaDataComponent.EntityPrototype?.ID != _relocationMark.Id)
+                continue;
+
+            if (transformComponent.GridUid == _gridUid)
+                inside++;
+            else
+                outside++;
         }
 
-        Assert.That(moved, Is.True, "precondition: the mob was relocated");
-
-        await Server.WaitAssertion(() =>
-        {
-            var grid = 0;
-            var voidCount = 0;
-            var query = SEntMan.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
-            while (query.MoveNext(out _, out var meta, out var xform))
-            {
-                if (meta.EntityPrototype?.ID != _relocationMark.Id)
-                    continue;
-
-                if (xform.GridUid == _gridUid)
-                    grid++;
-                else
-                    voidCount++;
-            }
-
-            Assert.That(voidCount, Is.EqualTo(1), "the mark of leaving, out in the void");
-            Assert.That(grid, Is.EqualTo(1), "and the mark of arriving, in the facility");
-        });
+        return (inside, outside);
     }
 
     [Test]

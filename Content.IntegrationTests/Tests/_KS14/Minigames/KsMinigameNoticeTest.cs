@@ -56,19 +56,7 @@ public sealed class KsMinigameNoticeTest : KsMinigameTestBase
     }
 
     [Test]
-    public async Task JoinRequestJoinsThroughTheWindowsChecks()
-    {
-        var sessions = await SettledGhostSessions(2);
-        var lobby = await OnServer(() => CreateLobby(sessions[1]));
-
-        await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new KsMinigameNoticeJoinRequestEvent(lobby.Comp.Id)));
-        await Pair.RunTicksSync(8);
-
-        await Server.WaitAssertion(() => Assert.That(Lobbies.TryGetLobbyOf(sessions[0].UserId, out _), Is.True, "the ghost joined"));
-    }
-
-    [Test]
-    public async Task JoinRequestIsRefusedForANonGhostAndForAMissingLobby()
+    public async Task JoinRequestIsRefusedForANonGhostAndAMissingLobbyAndJoinsOtherwise()
     {
         var sessions = await SettledGhostSessions(2);
         var lobby = await OnServer(() => CreateLobby(sessions[1]));

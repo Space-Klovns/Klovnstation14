@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable RA0002 // the test sets component state by hand
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
@@ -117,7 +118,7 @@ public sealed class KsGridSpawnerBiomeTest : GameTest
         Vector2i? edgeTile = null;
         await server.WaitAssertion(() =>
         {
-            var spawned = entMan.AllEntities<MapGridComponent>().Where(g => g.Owner != planetUid).ToList();
+            var spawned = entMan.AllEntities<MapGridComponent>().Where(g => g.Owner != planetUid && entMan.GetComponent<TransformComponent>(g.Owner).MapUid == planetUid).ToList();
             Assert.That(spawned, Has.Count.EqualTo(1), "the spawner did not load exactly one grid");
             var gridUid = spawned[0].Owner;
             var matrix = transformSystem.GetWorldMatrix(gridUid);
@@ -176,7 +177,7 @@ public sealed class KsGridSpawnerBiomeTest : GameTest
 
         await server.WaitAssertion(() =>
         {
-            var spawned = entMan.AllEntities<MapGridComponent>().Where(g => g.Owner != planetUid).ToList();
+            var spawned = entMan.AllEntities<MapGridComponent>().Where(g => g.Owner != planetUid && entMan.GetComponent<TransformComponent>(g.Owner).MapUid == planetUid).ToList();
             var gridUid = spawned[0].Owner;
             var bounds = transformSystem.GetWorldMatrix(gridUid).TransformBox(spawned[0].Comp.LocalAABB);
             var planetGrid = entMan.GetComponent<MapGridComponent>(planetUid);

@@ -34,6 +34,7 @@ public abstract partial class SharedGunSystem
             return;
 
         _damageExamine.AddDamageExamine(args.Message, Damageable.ApplyUniversalAllModifiers(damageSpec), Loc.GetString("damage-projectile"));
+        _ksBonusDamageSystem.AddRoundDamageExamine(args.Message, ent.Comp.Prototype); // KS14: added
     }
 
     private DamageSpecifier? GetProjectileDamage(EntProtoId proto)

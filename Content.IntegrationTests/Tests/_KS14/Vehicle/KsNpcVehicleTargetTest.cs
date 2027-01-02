@@ -89,8 +89,12 @@ public sealed class KsNpcVehicleTargetTest : GameTest
             "precondition: the driver gets in or out");
     }
 
+    /// <summary>
+    ///     An empty vehicle is nothing to an NPC until a hostile drives it. Lost from sight, it is remembered, as any
+    ///         hostile is; emptied while out of sight, it is forgotten, as there is nobody in it left to hunt.
+    /// </summary>
     [Test]
-    public async Task TestEmptyVehicleIsNotAContact()
+    public async Task TestVehicleIsAContactOnlyWhileAHostileDrivesIt()
     {
         var scene = await SetUpScene(DriverNanoTrasen);
         var perceptionSystem = SEntMan.System<NpcPerceptionSystem>();
@@ -101,20 +105,20 @@ public sealed class KsNpcVehicleTargetTest : GameTest
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out _), Is.False, "nobody drives it");
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.DriverUid, out _), Is.False,
                 "and the driver is out of sight, or the test proves nothing");
-        });
-    }
 
-    [Test]
-    public async Task TestHostileDrivenVehicleIsSeen()
-    {
-        var scene = await SetUpScene(DriverNanoTrasen);
-        var perceptionSystem = SEntMan.System<NpcPerceptionSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
             SetDriving(scene, true);
             perceptionSystem.UpdateNow(scene.ObserverUid);
             Assert.That(perceptionSystem.IsVisible(scene.ObserverUid, scene.VehicleUid), "a hostile drives it, in plain sight");
+
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(scene.VehicleUid, new EntityCoordinates(scene.GridUid, -FarAway));
+            perceptionSystem.UpdateNow(scene.ObserverUid);
+            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out var contact), "a hostile vehicle should be remembered once gone");
+            Assert.That(contact.State, Is.Not.EqualTo(NpcContactState.Visible), "precondition: no longer in sight");
+
+            SetDriving(scene, false);
+            perceptionSystem.UpdateNow(scene.ObserverUid);
+            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out _), Is.False,
+                "emptied, it should be forgotten wherever it is");
         });
     }
 
@@ -129,34 +133,6 @@ public sealed class KsNpcVehicleTargetTest : GameTest
             SetDriving(scene, true);
             perceptionSystem.UpdateNow(scene.ObserverUid);
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out _), Is.False, "a friend drives it");
-        });
-    }
-
-    /// <summary>
-    ///     A hostile vehicle lost from sight is remembered, as any hostile is; emptied while out of sight, it is forgotten,
-    ///         as there is nobody in it left to hunt.
-    /// </summary>
-    [Test]
-    public async Task TestLostVehicleForgottenWhenEmptied()
-    {
-        var scene = await SetUpScene(DriverNanoTrasen);
-        var perceptionSystem = SEntMan.System<NpcPerceptionSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            SetDriving(scene, true);
-            perceptionSystem.UpdateNow(scene.ObserverUid);
-            Assert.That(perceptionSystem.IsVisible(scene.ObserverUid, scene.VehicleUid), "precondition: seen");
-
-            SEntMan.System<SharedTransformSystem>().SetCoordinates(scene.VehicleUid, new EntityCoordinates(scene.GridUid, -FarAway));
-            perceptionSystem.UpdateNow(scene.ObserverUid);
-            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out var contact), "precondition: remembered once gone");
-            Assert.That(contact.State, Is.Not.EqualTo(NpcContactState.Visible), "precondition: no longer in sight");
-
-            SetDriving(scene, false);
-            perceptionSystem.UpdateNow(scene.ObserverUid);
-            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.VehicleUid, out _), Is.False,
-                "emptied, it should be forgotten wherever it is");
         });
     }
 

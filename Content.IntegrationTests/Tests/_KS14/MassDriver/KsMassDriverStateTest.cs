@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.MassDriver.EntitySystems;
+using Content.Server.Power.Components;
 using Content.Server.Wires;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.MassDriver.EntitySystems;
@@ -13,35 +14,26 @@ namespace Content.IntegrationTests.Tests._KS14.MassDriver;
 public sealed class KsMassDriverStateTest : GameTest
 {
     private static readonly EntProtoId Driver = "MassDriver";
-    private readonly EntProtoId _testDriver = "KsMassDriverStateTestDriver";
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    [TestPrototypes]
-    private const string Prototypes = @"
-- type: entity
-  id: KsMassDriverStateTestDriver
-  components:
-  - type: MassDriver
-";
-
+    /// <summary>
+    ///     Content check: the live driver draws its idle load from the start, not only once it has launched.
+    /// </summary>
     [Test]
-    public async Task SetHackedReplicatesToTheClient()
+    public async Task IdleLoadIsDrawnFromSpawn()
     {
         var map = await Pair.CreateTestMap();
         EntityUid uid = default;
-        await Server.WaitPost(() => uid = SEntMan.SpawnEntity(_testDriver, map.GridCoords));
+        await Server.WaitPost(() => uid = SEntMan.SpawnEntity(Driver, map.GridCoords));
         await RunTicksSync(5);
-        var clientUid = ToClientUid(uid);
 
-        await Server.WaitPost(() => SEntMan.System<SharedMassDriverSystem>().SetHacked((uid, SEntMan.GetComponent<MassDriverComponent>(uid)), true));
-        await AssertClientHacked(clientUid, true);
-
-        await Server.WaitPost(() => SEntMan.System<SharedMassDriverSystem>().SetHacked((uid, SEntMan.GetComponent<MassDriverComponent>(uid)), false));
-        await AssertClientHacked(clientUid, false);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<ApcPowerReceiverComponent>(uid).Load,
+            Is.EqualTo(SEntMan.GetComponent<MassDriverComponent>(uid).MassDriverPowerLoad)));
     }
 
     /// <summary>
-    ///     Content check: the live driver's security wire reaches <see cref="SharedMassDriverSystem.SetHacked"/>.
+    ///     Content check: the live driver's security wire reaches <see cref="SharedMassDriverSystem.SetHacked"/>, and the
+    ///         hacked state reaches the client both ways.
     /// </summary>
     [Test]
     public async Task SecurityWireSynchronizesWhileDriverIsInactive()
@@ -53,7 +45,6 @@ public sealed class KsMassDriverStateTest : GameTest
         await Server.WaitPost(() =>
         {
             uid = SEntMan.SpawnEntity(Driver, map.GridCoords);
-            SEntMan.RemoveComponent<ActiveMassDriverComponent>(uid);
             wire = SEntMan.GetComponent<WiresComponent>(uid).WiresList.Single(w => w.Action is MassDriverSecurityWireAction);
             action = (MassDriverSecurityWireAction)wire.Action!;
         });
@@ -91,9 +82,9 @@ public sealed class KsMassDriverStateTest : GameTest
     }
 
     /// <summary>Lets five ticks pass for the server's change to replicate, then checks the client's copy.</summary>
-    private async Task AssertClientHacked(EntityUid clientUid, bool expected, string step = "")
+    private async Task AssertClientHacked(EntityUid clientUid, bool expected, string step)
     {
         await RunTicksSync(5);
-        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.EqualTo(expected), step));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.GetComponent<MassDriverComponent>(clientUid).Hacked, Is.EqualTo(expected), $"the client's copy of the hacked state after: {step}"));
     }
 }

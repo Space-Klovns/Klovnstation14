@@ -30,7 +30,7 @@ Defaults are `Self`/`Friend` = `ReadWriteExecute` and `Other` = `Read`; tighten 
 2. Register a VV path named after the field whose setter calls yours; `vvread`/`vvwrite` resolve a registered path first. Remove it in `Shutdown`: the VV manager outlives the system.
 
 ```csharp
-[DataField, AutoNetworkedField, Access(typeof(KsPortalTravelSystem)), ViewVariables(VVAccess.ReadOnly)]
+[DataField, AutoNetworkedField, Access(typeof(KsPortalViewSystem)), ViewVariables(VVAccess.ReadOnly)]
 public float Width = 1f;
 
 _viewVariablesManager.GetTypeHandler<KsPortalViewComponent>().AddPath(
@@ -119,7 +119,7 @@ A map save writes a component's `[DataField]`s and nothing else, so a `[ViewVari
 **`PrototypeSaveTest.UninitializedSaveTest`** spawns every map-savable prototype on an **uninitialised** map, saves each component and diffs it against the prototype; nothing else checks this. Run it after adding or changing a component or prototype:
 
 ```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'UninitializedSaveTest'"
 ```
 
 It fails with `modifies component on spawn: <Comp>. Modified yaml: ...`. Fixes:

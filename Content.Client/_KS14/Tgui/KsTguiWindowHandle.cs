@@ -8,8 +8,9 @@ namespace Content.Client._KS14.Tgui;
 
 /// <summary>
 ///     Gives a <see cref="DefaultWindow"/> tgui's drag behaviour. Its drag rules are the engine's and can't be overridden from
-///         out here: moves in a fixed 25px, resizes from all four sides. So this sits over the window's empty space, takes
-///         the presses that would've reached those rules, and does the moving itself.
+///         out here: it moves by a fixed 25px, and has small corners. So this sits over the window's empty space, takes the
+///         presses on the title bar and the bottom right corner, and does the dragging itself. The other edges and corners are
+///         left to the engine, which resizes from all four sides.
 /// </summary>
 /// <remarks>
 ///     Goes beneath the header row and contents, so that anything they hold is hit first, and a press lands here only on
@@ -18,7 +19,7 @@ namespace Content.Client._KS14.Tgui;
 public sealed class KsTguiWindowHandle : Control
 {
     /// <summary>
-    ///     The engine's resize margin. Presses here have to be stopped or they'd resize from the west.
+    ///     The engine's resize margin, which it works the sides to. Wider than tgui's, but contents start 6px in.
     /// </summary>
     private const float EngineEdge = 7f;
 
@@ -36,17 +37,16 @@ public sealed class KsTguiWindowHandle : Control
 
     protected override bool HasPoint(Vector2 point)
     {
-        // The zones are thresholds from the edges, so anywhere past the bottom right corner classifies as that corner and
-        //      anywhere left of the west edge as the engine's margin. Hit testing asks a control about points far outside it,
-        //      so without this the handle took the mouse from anywhere diagonally out from the corner or left of the window.
+        // The zones are thresholds from the edges, so anywhere past the bottom right corner classifies as that corner. Hit
+        //      testing asks a control about points far outside it, so without this the handle took the mouse from anywhere
+        //      diagonally out from the corner.
         if (!base.HasPoint(point))
             return false;
 
-        // The south and east handles stay with the engine. Its 7px are wider than tgui's, but contents start 6px in.
         return KsTguiWindowZones.Classify(point, Size, _window.Resizable) switch
         {
-            KsTguiDragZone.Move or KsTguiDragZone.BottomRight => true,
-            KsTguiDragZone.None => _window.Resizable && point.X < EngineEdge,
+            KsTguiDragZone.BottomRight => true,
+            KsTguiDragZone.Move => !_window.Resizable || point.X >= EngineEdge,
             _ => false,
         };
     }

@@ -32,7 +32,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcLightShooterTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { ServerLightTree = true };
+    public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Shooter = "KsLightShooterTestShooter";
     private const string Plain = "KsLightShooterTestPlain";
@@ -99,14 +99,31 @@ public sealed class KsNpcLightShooterTest : GameTest
 
     /// <summary>
     ///     The whole of it, live: the shooter has lost a hostile that stands by a lit light, picks the light, and the shot it
-    ///         takes with the pistol in its hand puts the light out.
+    ///         takes with the pistol in its hand puts the light out. One beside it that did not opt in, armed the same and having
+    ///         lost the same hostile, picks nothing.
     /// </summary>
     [Test]
     public async Task TestShootsOutTheLightByTheHostile()
     {
-        var scene = await SetUp(Shooter);
+        var scene = await SetUp();
         var entManager = scene.EntManager;
         var shooterSystem = entManager.System<NpcLightShooterSystem>();
+
+        // Before the shooter loses the hostile and may pick by itself: a light another has picked is left alone by everyone else.
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var (plainUid, _) = SpawnArmed(entManager, Plain, scene.GridUid, 3, Pistol);
+            SetContact(entManager, scene with { ShooterUid = plainUid }, NpcContactState.Lost);
+            shooterSystem.UpdateNow(plainUid);
+            Assert.That(shooterSystem.TryGetPick(plainUid, out _), Is.False, "one that did not opt in should pick no light");
+
+            // Nothing else held it back: opted in, it picks the light at once. Deleted, it leaves the light to the other.
+            entManager.AddComponent<NpcLightShooterComponent>(plainUid);
+            shooterSystem.UpdateNow(plainUid);
+            Assert.That(shooterSystem.TryGetPick(plainUid, out var plainPick), "control: opted in, the same one should pick a light");
+            Assert.That(plainPick, Is.EqualTo(scene.LightUid), "control: the one by the hostile");
+            entManager.DeleteEntity(plainUid);
+        });
 
         await LoseHostile(scene);
 
@@ -149,7 +166,7 @@ public sealed class KsNpcLightShooterTest : GameTest
     [TestCase("friend in the way")]
     public async Task TestLeavesTheLightAlone(string how)
     {
-        var scene = await SetUp(Shooter, lightY: how == "out of range" ? 7 : 2);
+        var scene = await SetUp(lightY: how == "out of range" ? 7 : 2);
         var entManager = scene.EntManager;
         var shooterSystem = entManager.System<NpcLightShooterSystem>();
 
@@ -207,34 +224,13 @@ public sealed class KsNpcLightShooterTest : GameTest
     }
 
     /// <summary>
-    ///     A shooter that did not opt in does nothing, for the same scene as the one that does.
-    /// </summary>
-    [Test]
-    public async Task TestOrdinaryOperativeDoesNotShootLights()
-    {
-        var scene = await SetUp(Plain);
-        var entManager = scene.EntManager;
-        var shooterSystem = entManager.System<NpcLightShooterSystem>();
-
-        await LoseHostile(scene);
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            shooterSystem.UpdateNow(scene.ShooterUid);
-
-            Assert.That(entManager.HasComponent<NpcLightShooterComponent>(scene.ShooterUid), Is.False);
-            Assert.That(shooterSystem.TryGetPick(scene.ShooterUid, out _), Is.False);
-        });
-    }
-
-    /// <summary>
     ///     One light at a time and a pause between: after one goes out the next waits for its cooldown, and one that
     ///         is not shot out in time is given up on for longer.
     /// </summary>
     [Test]
     public async Task TestOneLightAtATimeWithACooldown()
     {
-        var scene = await SetUp(Shooter);
+        var scene = await SetUp();
         var entManager = scene.EntManager;
         var shooterSystem = entManager.System<NpcLightShooterSystem>();
         EntityUid secondLightUid = default;
@@ -299,7 +295,7 @@ public sealed class KsNpcLightShooterTest : GameTest
     [Test]
     public async Task TestStagingPicksTheRoomsLights()
     {
-        var scene = await SetUp(Shooter);
+        var scene = await SetUp();
         var entManager = scene.EntManager;
         var shooterSystem = entManager.System<NpcLightShooterSystem>();
 
@@ -365,9 +361,28 @@ public sealed class KsNpcLightShooterTest : GameTest
     }
 
     /// <summary>
+    ///     An NPC with a gun in its hand, on the row of tiles the shooter stands on.
+    /// </summary>
+    private static (EntityUid Uid, EntityUid GunUid) SpawnArmed(IEntityManager entManager, string prototype, EntityUid gridUid, int x, string gun)
+    {
+        var uid = SpawnAt(entManager, prototype, gridUid, x, -5);
+
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        handsSystem.AddHand(uid, "right", HandLocation.Right);
+        var gunUid = entManager.SpawnEntity(gun, entManager.GetComponent<TransformComponent>(uid).Coordinates);
+        Assert.That(handsSystem.TryPickup(uid, gunUid, "right"), $"the test needs {prototype} holding its gun");
+
+        // What it believes is the test's to say: its own look, every perception interval from a random start, would see the hostile three
+        //      tiles off in plain view and undo a staged loss, sometimes before the pick and sometimes after.
+        entManager.System<NpcPerceptionSystem>().HoldUpdates(uid);
+
+        return (uid, gunUid);
+    }
+
+    /// <summary>
     ///     A shooter with a pistol, five tiles south of a lit light at the middle of the grid, and a hostile standing by it.
     /// </summary>
-    private async Task<Scene> SetUp(string shooter, int lightY = 2, string gun = Pistol)
+    private async Task<Scene> SetUp(int lightY = 2, string gun = Pistol)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -383,16 +398,7 @@ public sealed class KsNpcLightShooterTest : GameTest
             entManager.System<SharedPowerReceiverSystem>().SetNeedsPower(lightUid, false);
 
             var hostileUid = SpawnAt(entManager, Hostile, gridUid, 3, lightY);
-            var shooterUid = SpawnAt(entManager, shooter, gridUid, 0, -5);
-
-            var handsSystem = entManager.System<SharedHandsSystem>();
-            handsSystem.AddHand(shooterUid, "right", HandLocation.Right);
-            var gunUid = entManager.SpawnEntity(gun, entManager.GetComponent<TransformComponent>(shooterUid).Coordinates);
-            Assert.That(handsSystem.TryPickup(shooterUid, gunUid, "right"));
-
-            // What it believes is the test's to say: its own look, every 0.2s from a random start, would see the hostile three
-            //      tiles off in plain view and undo a staged loss, sometimes before the pick and sometimes after.
-            entManager.System<NpcPerceptionSystem>().HoldUpdates(shooterUid);
+            var (shooterUid, gunUid) = SpawnArmed(entManager, Shooter, gridUid, 0, gun);
 
             scene = new Scene(entManager, gridUid, shooterUid, gunUid, hostileUid, lightUid);
         });

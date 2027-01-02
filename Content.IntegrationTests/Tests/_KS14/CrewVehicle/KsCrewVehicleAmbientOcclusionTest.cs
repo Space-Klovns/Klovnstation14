@@ -13,8 +13,6 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 [TestOf(typeof(KsAmbientOcclusionCasterSystem))]
 public sealed class KsCrewVehicleAmbientOcclusionTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
     private static readonly EntProtoId[] Hulls = ["KsCrewVehicleHumvee", "KsCrewVehicleTank"];
 
     [Test]

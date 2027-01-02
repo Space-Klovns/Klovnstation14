@@ -34,7 +34,7 @@ public sealed partial class DoAfterOnTriggerSystem : EntitySystem
         {
             if (args.User is { } userUid &&
                 entity.Comp.DuplicatePopupLoc is { } duplicatePopupLoc)
-                _popupSystem.PopupClient(KsPopupMessage.Create(duplicatePopupLoc), userUid, userUid);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(duplicatePopupLoc), userUid, userUid);
 
             return;
         }
@@ -46,7 +46,7 @@ public sealed partial class DoAfterOnTriggerSystem : EntitySystem
                 entity.Comp.CooldownPopupLoc is { } cooldownPopupLoc)
             {
                 var timeLeftSeconds = (float)(entity.Comp.NextAllowedTime - curTime).TotalSeconds;
-                _popupSystem.PopupClient(KsPopupMessage.Create(cooldownPopupLoc, ("time", $"{timeLeftSeconds:0.#}")), userUid, userUid);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(cooldownPopupLoc, ("time", $"{timeLeftSeconds:0.#}")), userUid, userUid);
             }
 
             return;
@@ -84,7 +84,9 @@ public sealed partial class DoAfterOnTriggerSystem : EntitySystem
 
         if (args.Cancelled)
         {
-            _triggerSystem.Trigger(entity, user: args.User, key: entity.Comp.CancelledKeyOut, predicted: true);
+            // With no key it would set off everything on the entity, this do-after included, in the middle of cancelling it.
+            if (entity.Comp.CancelledKeyOut is { } cancelledKeyOut)
+                _triggerSystem.Trigger(entity, user: args.User, key: cancelledKeyOut, predicted: true);
             return;
         }
 

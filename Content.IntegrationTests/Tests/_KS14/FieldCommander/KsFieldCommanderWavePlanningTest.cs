@@ -28,6 +28,8 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
     private readonly EntProtoId _doctrineRule = "KsTestFcPlanningDoctrineRule";
     private readonly EntProtoId _hoardRule = "KsTestFcPlanningHoardRule";
     private readonly EntProtoId _queueRule = "KsTestFcPlanningQueueRule";
+    private readonly EntProtoId _writtenQueueRule = "KsTestFcPlanningWrittenQueueRule";
+    private readonly EntProtoId _strandedRule = "KsTestFcPlanningStrandedRule";
     private readonly EntProtoId _defender = "KsTestFcPlanningDefender";
     private readonly EntProtoId _unit = "KsTestFcPlanningUnit";
 
@@ -117,6 +119,21 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
 
 - type: entity
   parent: KsTestFcPlanningBaseRule
+  id: KsTestFcPlanningWrittenQueueRule
+  components:
+  - type: KsFieldCommanderRule
+    assets:
+    - entity: KsTestFcPlanningUnit
+    queuedWaves:
+    - announcement: First.
+      purchases:
+      - asset: 0
+    - announcement: Second.
+      purchases:
+      - asset: 0
+
+- type: entity
+  parent: KsTestFcPlanningBaseRule
   id: KsTestFcPlanningHoardRule
   components:
   - type: KsFieldCommanderRule
@@ -138,6 +155,30 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
       minPhase: 1
     assets:
     - entity: KsTestFcPlanningUnit
+
+# Nowhere is far enough from the objective for a pod.
+- type: entity
+  parent: KsTestFcPlanningBaseRule
+  id: KsTestFcPlanningStrandedRule
+  components:
+  - type: KsFieldCommanderRule
+    minPodObjectiveDistance: 1000
+    phases:
+    - name: ks-fieldcommander-phase-probing
+      start: 1000
+      waveInterval: 1000
+      firstWaveDelay: 1000
+      budget: 10
+      budgetPerExtraDefender: 0
+    assets:
+    - entity: KsTestFcPlanningUnit
+      maxAlive: 1
+      intel: ks-fieldcommander-intel-sniper
+    - entity: KsTestFcPlanningUnit
+      cost: 4
+      maxAlive: 1
+      delivery: Pod
+      intel: ks-fieldcommander-intel-tank
 
 - type: entity
   parent: KsTestFcPlanningBaseRule
@@ -292,6 +333,25 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Waves the rule's own YAML queues can be told apart as those queued later can.
+    /// </summary>
+    [Test]
+    public async Task WavesQueuedInYamlAreTakenOutOneByOne()
+    {
+        var server = Pair.Server;
+        var ruleUid = await SetUp(_writtenQueueRule);
+
+        await server.WaitAssertion(() =>
+        {
+            var component = GetRule(ruleUid).Comp1;
+            Assert.That(component.QueuedWaves, Has.Count.EqualTo(2), "precondition: the YAML queues two");
+
+            Assert.That(server.System<KsFieldCommanderRuleSystem>().TryRemoveQueuedWave((ruleUid, component), component.QueuedWaves[1].Id), Is.True);
+            Assert.That(component.QueuedWaves.Select(wave => wave.Announcement), Is.EqualTo(new[] { "First." }));
+        });
+    }
+
     [Test]
     public async Task QueuedWaveIsSentInPlaceOfTheBudgetsAndOnlyOnce()
     {
@@ -426,16 +486,45 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
             Assert.That(component.QueuedWaves, Has.Count.EqualTo(KsFieldCommanderRuleSystem.MaxQueuedWaves));
 
             Assert.That(system.TryRemoveQueuedWave(entity, -1), Is.False);
-            Assert.That(system.TryRemoveQueuedWave(entity, component.QueuedWaves.Count), Is.False);
-            Assert.That(system.TryRemoveQueuedWave(entity, 1), Is.True);
+            Assert.That(system.TryRemoveQueuedWave(entity, component.NextQueuedWaveId), Is.False);
+            var secondId = component.QueuedWaves[1].Id;
+            Assert.That(system.TryRemoveQueuedWave(entity, secondId), Is.True);
             Assert.That(component.QueuedWaves.Select(wave => wave.Announcement).Take(2), Is.EqualTo(new[] { "0", "2" }),
                 "only the wave asked for is taken out");
+            Assert.That(system.TryRemoveQueuedWave(entity, secondId), Is.False, "once it is gone, no other is taken out in its place");
 
             for (var i = 0; i < KsFieldCommanderRuleSystem.MaxAssets * 2 && system.TryAddAsset(entity, new KsFieldCommanderAssetEdit(Entity: _unit)) >= 0; i++)
             {
             }
 
             Assert.That(component.Assets, Has.Count.EqualTo(KsFieldCommanderRuleSystem.MaxAssets), "assets are added only up to the cap");
+        });
+    }
+
+    [Test]
+    public async Task WhatFindsNowhereToArriveIsRefundedAndNotAnnounced()
+    {
+        var server = Pair.Server;
+        var ruleUid = await SetUp(_strandedRule);
+
+        await server.WaitAssertion(() =>
+        {
+            var rule = GetRule(ruleUid);
+            server.System<KsFieldCommanderRuleSystem>().SetPhase(rule, 0);
+            var budget = KsFieldCommanderRuleSystem.GetWaveBudget(rule.Comp1.Phases[0], 1, rule.Comp1.AdaptiveMultiplier);
+            var assets = rule.Comp1.Assets;
+            Assert.That(budget, Is.GreaterThanOrEqualTo(assets[0].Cost + assets[1].Cost), "precondition: the budget buys both");
+
+            var sent = SendWave(ruleUid, new HashSet<EntityUid>());
+            Assert.That(sent, Is.EqualTo(new[] { 0 }), "precondition: the one on foot came, the one by pod had nowhere to land");
+
+            Assert.That(rule.Comp1.CarriedBudget, Is.EqualTo(budget - assets[0].Cost).Within(0.001f),
+                "what never arrived should not be paid for");
+
+            var intel = rule.Comp1.PendingIntel.Select(pending => pending.Message).ToList();
+            var localisation = server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>();
+            Assert.That(intel, Does.Contain(localisation.GetString(assets[0].Intel!.Value)), "what came should be reported");
+            Assert.That(intel, Does.Not.Contain(localisation.GetString(assets[1].Intel!.Value)), "what never arrived should not be");
         });
     }
 }
