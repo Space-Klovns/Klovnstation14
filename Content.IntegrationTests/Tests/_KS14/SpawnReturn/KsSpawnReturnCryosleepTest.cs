@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.SpawnReturn;
+using Content.Server.Preferences.Managers;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Bed.Cryostorage;
 using Content.Shared.Hands.EntitySystems;
@@ -10,6 +11,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Preferences;
 using Content.Client.UserInterface.Systems.Chat;
 using NUnit.Framework;
 using Robust.Client.UserInterface;
@@ -216,6 +218,48 @@ public sealed class KsSpawnReturnCryosleepTest : KsSpawnReturnTestBase
             SEntMan.RemoveComponent<CanEnterCryostorageComponent>(bodyUid);
 
             Assert.That(Return(bodyUid), Is.EqualTo(KsSpawnReturnDestination.Arrivals), "not one for pods");
+            Assert.That(IsIn(bodyUid, podUid), Is.False);
+        });
+    }
+
+    private async Task SaveSpawnPriority(SpawnPriorityPreference priority)
+    {
+        var preferencesManager = Server.ResolveDependency<IServerPreferencesManager>();
+        var userId = ServerSession!.UserId;
+
+        var profile = (HumanoidCharacterProfile)preferencesManager.GetPreferences(userId).SelectedCharacter;
+        await Server.WaitPost(() =>
+            preferencesManager.SetProfile(userId, 0, profile.WithSpawnPriorityPreference(priority)).Wait());
+    }
+
+    [TestCase(SpawnPriorityPreference.Arrivals, "cryosleep", KsSpawnReturnDestination.Cryosleep)]
+    [TestCase(SpawnPriorityPreference.Cryosleep, "arrivals", KsSpawnReturnDestination.Arrivals)]
+    public async Task TheForcedPriorityOverridesTheSavedOne(
+        SpawnPriorityPreference saved,
+        string forced,
+        KsSpawnReturnDestination expected)
+    {
+        await SetUpRound();
+        await Server.WaitPost(() => SpawnOnStation(PodPrototype, 1));
+        var bodyUid = await SpawnPlayerBody();
+        await SaveSpawnPriority(saved);
+        await OverrideCVar(Side.Server, KsCCVars.ForcedSpawnPriority, forced);
+
+        await Server.WaitAssertion(() => Assert.That(Return(bodyUid), Is.EqualTo(expected)));
+    }
+
+    [Test]
+    public async Task ABodyWithNoPlayerGoesByShuttle()
+    {
+        await SetUpRound();
+        await OverrideCVar(Side.Server, KsCCVars.ForcedSpawnPriority, "cryosleep");
+
+        await Server.WaitAssertion(() =>
+        {
+            var podUid = SpawnOnStation(PodPrototype, 1);
+            var bodyUid = SpawnAwayBody();
+
+            Assert.That(Return(bodyUid), Is.EqualTo(KsSpawnReturnDestination.Arrivals));
             Assert.That(IsIn(bodyUid, podUid), Is.False);
         });
     }
