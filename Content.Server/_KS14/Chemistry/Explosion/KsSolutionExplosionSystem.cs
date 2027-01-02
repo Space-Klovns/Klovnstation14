@@ -1,3 +1,4 @@
+using Content.Server._KS14.Fluids;
 using Content.Server.Explosion.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared.Chemistry.Components;
@@ -23,6 +24,7 @@ public sealed partial class KsSolutionExplosionSystem : EntitySystem
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private PuddleSystem _puddleSystem = default!;
     [Dependency] private ExplosionSystem _explosionSystem = default!;
+    [Dependency] private KsWallMountSpillSystem _wallMountSpillSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<ExplosiveComponent> _explosiveQuery = default!;
 
@@ -103,7 +105,7 @@ public sealed partial class KsSolutionExplosionSystem : EntitySystem
         //      spilling only copies what it's given, and the container's own destruction would then spill it all again.
         var coordinates = Transform(uid).Coordinates;
         var spilled = _solutionContainerSystem.SplitSolution(solutionEntity.Value, solution.Volume);
-        _puddleSystem.TrySpillAt(coordinates, spilled, out _);
+        _puddleSystem.TrySpillAt(_wallMountSpillSystem.GetSpillCoordinates(uid), spilled, out _);
 
         // Not deleted here: the explosion's own damage cleans the container up.
         if (_explosiveQuery.TryComp(uid, out var explosiveComponent))

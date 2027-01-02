@@ -30,7 +30,7 @@ public sealed partial class SpillBehavior : IThresholdBehavior
     {
         var puddleSystem = system.EntityManager.System<PuddleSystem>();
         var solutionContainer = system.EntityManager.System<SharedSolutionContainerSystem>();
-        var coordinates = system.EntityManager.GetComponent<TransformComponent>(owner).Coordinates;
+        var coordinates = system.EntityManager.System<Content.Server._KS14.Fluids.KsWallMountSpillSystem>().GetSpillCoordinates(owner); // KS14: GetComponent<TransformComponent>(owner).Coordinates -> in front of wall mounts
 
         // Spill the solution that was drained/split
         // TODO: ??? Top 10 reasons for solution entity prototypes right here bruh.
