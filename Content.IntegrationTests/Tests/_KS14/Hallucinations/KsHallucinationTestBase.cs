@@ -7,6 +7,7 @@ using Content.Server._KS14.Hallucinations;
 using Content.Shared._KS14.Hallucinations;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -102,6 +103,26 @@ public abstract class KsHallucinationTestBase : GameTest
         {
             var zoneComponent = new KsHallucinationZoneComponent { Profile = Profile };
             SEntMan.AddComponent(Zone.MapUid, zoneComponent);
+        });
+        await Pair.RunTicksSync(3);
+    }
+
+    /// <summary>
+    ///     Makes every tile up to <paramref name="radius"/> from the map's first one a <paramref name="tile"/>.
+    /// </summary>
+    protected async Task LayFloorAsync(TestMapData map, int radius, string tile = "Plating")
+    {
+        await Server.WaitPost(() =>
+        {
+            var tileId = new Tile(Server.ResolveDependency<ITileDefinitionManager>()[tile].TileId);
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = -radius; x <= radius; x++)
+            {
+                for (var y = -radius; y <= radius; y++)
+                {
+                    mapSystem.SetTile(map.Grid, new Vector2i(x, y), tileId);
+                }
+            }
         });
         await Pair.RunTicksSync(3);
     }
