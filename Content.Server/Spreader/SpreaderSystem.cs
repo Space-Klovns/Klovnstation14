@@ -217,6 +217,9 @@ public sealed partial class SpreaderSystem : EntitySystem
                 continue;
             }
 
+            // KS14 start: block every direction of everything airtight here, not only the first direction of the first
+            blockedAtmosDirs |= airtight.AirBlockedDirection;
+            /*
             foreach (var value in new[] { AtmosDirection.North, AtmosDirection.East, AtmosDirection.South, AtmosDirection.West })
             {
                 if ((value & airtight.AirBlockedDirection) == 0x0)
@@ -226,6 +229,8 @@ public sealed partial class SpreaderSystem : EntitySystem
                 break;
             }
             break;
+            */
+            // KS14 end
         }
 
         // Add the normal neighbors.

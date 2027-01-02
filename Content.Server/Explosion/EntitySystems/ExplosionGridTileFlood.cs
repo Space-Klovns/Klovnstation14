@@ -10,7 +10,7 @@ namespace Content.Server.Explosion.EntitySystems;
 /// <summary>
 ///     See <see cref="ExplosionTileFlood"/>. Each instance of this class corresponds to a seperate grid.
 /// </summary>
-public sealed class ExplosionGridTileFlood : ExplosionTileFlood
+public sealed partial /* KS14: made partial, see ExplosionGridTileFlood.Klovn.Reach.cs */ class ExplosionGridTileFlood : ExplosionTileFlood
 {
     private readonly ExplosionSystem _explosionSystem;
 
@@ -171,6 +171,8 @@ public sealed class ExplosionGridTileFlood : ExplosionTileFlood
 
             return;
         }
+
+        KsAddReachedSides(tile, entryDirections); // KS14: added, for what is mounted on walls
 
         // If the explosion is entering this new tile from an unblocked direction, we add it directly. Note that because
         // for space -> grid jumps, we don't have a direction from which the explosion came, we will only assume it is

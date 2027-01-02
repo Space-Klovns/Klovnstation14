@@ -212,10 +212,17 @@ public sealed partial class ExplosionSystem
         float? fireStacks,
         float? temperature,
         float currentIntensity,
-        EntityUid? cause)
+        EntityUid? cause,
+        ExplosionGridTileFlood ksFlood /* KS14: added param */)
     {
         var size = grid.Comp.TileSize;
         var gridBox = new Box2(tile * size, (tile + 1) * size);
+
+        // KS14 start: ported from wizden (#44214), the anchored entities here are processed on their own, below, and only there
+        _anchored.Clear();
+        _map.GetAnchoredEntities(grid, tile, _anchored);
+        processed.UnionWith(_anchored);
+        // KS14 end
 
         // get the entities on a tile. Note that we cannot process them directly, or we get
         // enumerator-changed-while-enumerating errors.
@@ -224,25 +231,55 @@ public sealed partial class ExplosionSystem
 
         // get entities:
         lookup.DynamicTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
-        lookup.StaticTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
+        lookup.StaticTree.QueryAabb(ref state, GridQueryCallback, ksFlood.KsEnters(tile) ? gridBox : gridBox.Enlarged(-KsStaticTileInset) /* KS14: was always gridBox, which takes in the walls around a wall that it didn't get through */, true);
         lookup.SundriesTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
         lookup.StaticSundriesTree.QueryAabb(ref state, GridQueryCallback, gridBox, true);
 
         // process those entities
         foreach (var (uid, xform) in list)
         {
+            // KS14 start: what is anchored to another tile of the explosion is hurt there, and only there
+            if (KsIsHurtOnAnotherTile((uid, xform), grid, ksFlood))
+            {
+                processed.Remove(uid);
+                continue;
+            }
+
+            if (KsIsShieldedByWall(uid, grid, ksFlood))
+                continue;
+            // KS14 end
+
             ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause);
         }
 
         // process anchored entities
         var tileBlocked = false;
+        /* KS14: moved up
         _anchored.Clear();
         _map.GetAnchoredEntities(grid, tile, _anchored);
+        */
+        List<EntityUid>? ksShielded = null; // KS14: added
         foreach (var entity in _anchored)
         {
             processed.Add(entity);
+            // KS14 start
+            if (KsIsShieldedByWall(entity, grid, ksFlood))
+            {
+                (ksShielded ??= new()).Add(entity);
+                continue;
+            }
+            // KS14 end
+
             ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause);
         }
+
+        // KS14 start: the wall may have just been broken, by an explosion that had nothing left to go on with
+        if (ksShielded != null && !KsIsBlockerStanding(grid, tile))
+        {
+            foreach (var entity in ksShielded)
+                ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause);
+        }
+        // KS14 end
 
         // heat the atmosphere
         if (temperature != null)
@@ -644,11 +681,14 @@ sealed class Explosion
         ///     The actual grid that this corresponds to. If null, this implies space.
         /// </summary>
         public Entity<MapGridComponent, TileHistoryComponent?>? MapGrid;
+
+        public ExplosionGridTileFlood? KsFlood; // KS14: added, null in space
     }
 
     private readonly List<ExplosionData> _explosionData = new();
 
     private Entity<MapGridComponent, TileHistoryComponent?>? _currentGrid;
+    private ExplosionGridTileFlood? _ksCurrentFlood; // KS14: that of _currentGrid
     private (TileHistoryChunk? Chunk, Vector2i Indices)? _currentChunk;
 
     /// <summary>
@@ -800,6 +840,7 @@ sealed class Explosion
                 TileLists = grid.TileLists,
                 Lookup = (grid.Grid, entMan.GetComponent<BroadphaseComponent>(grid.Grid)),
                 MapGrid = (grid.Grid, entMan.GetComponent<MapGridComponent>(grid.Grid), history),
+                KsFlood = grid, // KS14: added
             });
         }
 
@@ -848,6 +889,7 @@ sealed class Explosion
                 _currentEnumerator = tileList.GetEnumerator();
                 _currentLookup = _explosionData[_currentDataIndex].Lookup;
                 _currentGrid = _explosionData[_currentDataIndex].MapGrid;
+                _ksCurrentFlood = _explosionData[_currentDataIndex].KsFlood; // KS14: added
                 _currentChunk = null;
                 _currentDataIndex++;
 
@@ -930,7 +972,8 @@ sealed class Explosion
                     ExplosionType.FireStacks,
                     ExplosionType.Temperature,
                     _currentIntensity,
-                    Cause);
+                    Cause,
+                    _ksCurrentFlood! /* KS14: added, every grid has one */);
 
                 // If the floor is not blocked by some dense object, damage the floor tiles.
                 if (canDamageFloor)

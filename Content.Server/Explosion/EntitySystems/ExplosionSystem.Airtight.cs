@@ -124,6 +124,7 @@ public sealed partial class ExplosionSystem
             if (prevEntry.Values == cacheKey)
             {
                 // No change.
+                tileEntry.BlockedDirections = blockedDirections; // KS14: added, what blocks the tile may have turned
                 return;
             }
 
@@ -241,6 +242,14 @@ public sealed partial class ExplosionSystem
             if (!ProtoMan.Resolve(id, out ExplosionPrototype? explosionType))
                 continue;
 
+            // KS14 start: what it can't damage it doesn't break, whatever it would take
+            if (KsIsUndamageable(uid, id))
+            {
+                explosionTolerance[index] = ToleranceValues.Invulnerable;
+                continue;
+            }
+            // KS14 end
+
             // evaluate the damage that this damage type would do to this entity
             var damagePerIntensity = FixedPoint2.Zero;
             foreach (var (type, value) in explosionType.DamagePerIntensity.DamageDict)
@@ -263,7 +272,7 @@ public sealed partial class ExplosionSystem
                 ? MathF.Max(0f /* KS14: never negative, as broken blockers may still stand */, (float) ((totalDamageTarget - _damageableSystem.GetTotalDamage(uid)) / damagePerIntensity))
                 : ToleranceValues.Invulnerable;
 
-            explosionTolerance[index] = toleranceValue;
+            explosionTolerance[index] = FixedPoint2.Max(explosionTolerance[index], toleranceValue); // KS14: toleranceValue -> the largest on the tile, not the last
         }
     }
 
