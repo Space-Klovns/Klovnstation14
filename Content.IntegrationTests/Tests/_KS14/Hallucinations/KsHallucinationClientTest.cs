@@ -38,6 +38,9 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
     private readonly ProtoId<KsHallucinationPrototype> _loop = "KsHallucinationTestLoop";
     private readonly ProtoId<KsHallucinationPrototype> _line = "KsHallucinationTestLine";
     private readonly ProtoId<KsHallucinationPrototype> _figureLine = "KsHallucinationTestFigureLine";
+    private readonly ProtoId<KsHallucinationPrototype> _soundedLine = "KsHallucinationTestSoundedLine";
+    private readonly ProtoId<KsHallucinationPrototype> _soundedFigureLine = "KsHallucinationTestSoundedFigureLine";
+    private readonly ProtoId<KsHallucinationPrototype> _soundedCreditedLine = "KsHallucinationTestSoundedCredited";
     private readonly ProtoId<LocalizedDatasetPrototype> _lines = "SpaceVillainVerbsFight";
 
     [TestPrototypes]
@@ -99,6 +102,41 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
     figure:
       figure: KsHallucinationTestFigureEntity
       lifetime: 1000
+
+- type: ksHallucination
+  id: KsHallucinationTestSoundedLine
+  kind: !type:KsSpeechHallucination
+    lines: SpaceVillainVerbsFight
+    sound:
+      path: {LoopPath}
+      params:
+        loop: true
+
+- type: ksHallucination
+  id: KsHallucinationTestSoundedFigureLine
+  kind: !type:KsSpeechHallucination
+    lines: SpaceVillainVerbsFight
+    source: Figure
+    figure:
+      figure: KsHallucinationTestFigureEntity
+      lifetime: 1000
+      placement:
+        minDistance: 2
+        maxDistance: 4
+    sound:
+      path: {LoopPath}
+      params:
+        loop: true
+
+- type: ksHallucination
+  id: KsHallucinationTestSoundedCredited
+  kind: !type:KsSpeechHallucination
+    lines: SpaceVillainVerbsFight
+    source: RealPlayer
+    sound:
+      path: {LoopPath}
+      params:
+        loop: true
 ";
 
     private List<ChatMessageSeen> ChatLines => Client.ResolveDependency<IUserInterfaceManager>()
@@ -170,6 +208,7 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
         var before = ChatLines.Count;
         await SendLineAsync(new NetEntity(int.MaxValue / 2));
         await Client.WaitAssertion(() => Assert.That(LinesSince(before), Is.Empty, "credited to nobody known"));
+        await AssertPerceivedAsync(figures: 0, sounds: 0, "a dropped line was heard");
 
         await SendLineAsync(SEntMan.GetNetEntity(player));
         await Client.WaitAssertion(() =>
@@ -178,11 +217,12 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
             Assert.That(seen, Has.Count.EqualTo(1), "the control: a speaker the client knows");
             Assert.That(seen[0].Sender, Is.EqualTo(SEntMan.GetNetEntity(player)));
         });
+        await AssertPerceivedAsync(figures: 0, sounds: 1, "the control: the shown line's sound");
 
         async Task SendLineAsync(NetEntity speaker)
         {
             await Server.WaitPost(() => SEntMan.EntityNetManager!.SendSystemNetworkMessage(
-                new KsPrivateHallucinationEvent(CreditedLine, line, speaker),
+                new KsPrivateHallucinationEvent(_soundedCreditedLine, line, speaker),
                 ServerSession!.Channel));
             await Pair.RunTicksSync(5);
         }
@@ -205,6 +245,53 @@ public sealed class KsHallucinationClientTest : KsHallucinationTestBase
             Assert.That(seen, Has.Count.EqualTo(1));
             Assert.That(seen[0].Sender, Is.EqualTo(CEntMan.GetNetEntity(figureUid)));
         });
+    }
+
+    [Test]
+    public async Task LineSoundWithoutASpeakerHasNoPositionAndIsCleanedUp()
+    {
+        await SetUpMapsAsync();
+        var player = await SpawnAsync(At(Zone), ServerSession);
+
+        await SendAsync(ServerSession!, _soundedLine);
+        await AssertPerceivedAsync(figures: 0, sounds: 1, "the line's sound");
+        await Client.WaitAssertion(() => Assert.That(LineSounds().Single().Comp.Global, Is.True, "has a position"));
+
+        await MoveAsync(player, At(Outside));
+        await AssertPerceivedAsync(figures: 0, sounds: 0, "the line's sound was left behind");
+    }
+
+    [Test]
+    public async Task LineSoundComesFromTheSpeaker()
+    {
+        await SetUpMapsAsync();
+        await LayFloorAsync(Zone, FloorRadius);
+        await SpawnAsync(At(Zone), ServerSession);
+
+        await SendAsync(ServerSession!, _soundedFigureLine);
+
+        await Client.WaitAssertion(() =>
+        {
+            var transformSystem = CEntMan.System<SharedTransformSystem>();
+            var sound = LineSounds().Single();
+            Assert.That(sound.Comp.Global, Is.False, "has no position");
+
+            var offset = transformSystem.GetWorldPosition(sound.Owner) - transformSystem.GetWorldPosition(Figures().Single());
+            Assert.That(offset.Length(), Is.LessThan(0.01f), "not where the speaker is");
+        });
+    }
+
+    private List<Entity<AudioComponent>> LineSounds()
+    {
+        var sounds = new List<Entity<AudioComponent>>();
+        var query = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
+        while (query.MoveNext(out var uid, out var audioComponent))
+        {
+            if (audioComponent.FileName == LoopPath)
+                sounds.Add((uid, audioComponent));
+        }
+
+        return sounds;
     }
 
     [Test]
