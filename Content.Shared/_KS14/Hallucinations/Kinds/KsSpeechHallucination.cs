@@ -1,4 +1,5 @@
 using Content.Shared.Dataset;
+using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Hallucinations.Kinds;
@@ -35,6 +36,12 @@ public sealed partial class KsSpeechHallucination : KsHallucinationKindBase<KsSp
 
     [DataField]
     public KsSpeechChannel Channel = KsSpeechChannel.Local;
+
+    /// <summary>
+    ///     Played with the line, in place of a voice. Lines are never voiced.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? Sound;
 }
 
 public enum KsSpeechSource : byte

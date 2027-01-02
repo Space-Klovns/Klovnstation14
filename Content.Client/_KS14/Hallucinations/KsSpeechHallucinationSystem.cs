@@ -18,6 +18,7 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IUserInterfaceManager _userInterfaceManager = default!;
     [Dependency] private KsFigureHallucinationSystem _figureSystem = default!;
+    [Dependency] private KsSoundHallucinationSystem _soundSystem = default!;
     [Dependency] private SharedChatSystem _chatSystem = default!;
 
     private static readonly LocId SayWrapMessage = "chat-manager-entity-say-wrap-message";
@@ -33,6 +34,9 @@ public sealed partial class KsSpeechHallucinationSystem : EntitySystem
             return;
 
         Show(args.Kind.Channel, speakerUid, name, Loc.GetString(line));
+
+        if (args.Kind.Sound is { } sound)
+            _soundSystem.Play(sound, playerUid, speakerUid.IsValid() ? Transform(speakerUid).Coordinates : null);
     }
 
     /// <summary>
