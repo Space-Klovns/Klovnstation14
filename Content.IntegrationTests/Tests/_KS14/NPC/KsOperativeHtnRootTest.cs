@@ -2971,7 +2971,8 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     ///     In combat, with nothing in its own sight but a hostile a squadmate is calling out round the corner - outside
     ///         the room, seen only through its open doorway, and not from where the operative stands - it goes to peek
     ///         it: to a spot that sees where it was called out. Without this it held back behind the corner, guarding,
-    ///         while the squadmate fought alone.
+    ///         while the squadmate fought alone. It only looks for a moment: done before its next peek is due, it goes on to
+    ///         push up. It used to stay for a squad hold's time, seeing nothing, for most of the fight.
     /// </summary>
     [Test]
     public async Task TestCalledOutHostileIsPeeked()
@@ -2991,6 +2992,13 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var peekIndex = plan.Tasks.FindIndex(task => task.Operator is TacticalPositionOperator { Key: "PeekPosition" });
         Assert.That(peekIndex, Is.Not.Negative, $"expected the operative to look for a spot to peek from, got: {Describe(plan)}");
         Assert.That(plan.Effects[peekIndex]?.TryGetValue("PeekPositionCoordinates", out var peekObject) == true, "the peek spot should be on the blackboard");
+
+        Assert.That(plan.Tasks[^1].Operator, Is.TypeOf<WaitOperator>(), $"and then it should look for a moment, got: {Describe(plan)}");
+        var lookTime = TimeSpan.FromSeconds(GetEffect<float>(((WaitOperator) plan.Tasks[^1].Operator).Key));
+        Assert.That(lookTime, Is.GreaterThan(TimeSpan.Zero), "it should look at all");
+        Assert.That(GetEffect<TimeSpan>("PeekDueAt") - Pair.Server.Timing.CurTime, Is.GreaterThan(lookTime), "and be done before the next peek is due");
+
+        T GetEffect<T>(string key) => (T) plan.Effects.Last(effects => effects?.ContainsKey(key) == true)![key];
 
         await Pair.Server.WaitAssertion(() =>
         {
