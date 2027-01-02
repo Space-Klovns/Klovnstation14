@@ -13,6 +13,7 @@ using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Orders;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Squad;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Suppression;
+using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Time;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Squad;
@@ -2734,7 +2735,32 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         {
             Assert.That(peeks, Is.EqualTo(expectPeek), $"peek: got {Describe(plan)}");
             Assert.That(pushes, Is.EqualTo(!pinned && !expectPeek), $"push: got {Describe(plan)}");
+
+            if (expectPeek)
+            {
+                Assert.That(plan.Tasks[^1].Operator is StaticWaitOperator { DelayKey: "HoldTime" }, Is.EqualTo(pinned),
+                    $"only pinned down should it stay at the corner after looking: got {Describe(plan)}");
+            }
         });
+    }
+
+    /// <summary>
+    ///     An operative that holds rather than pushes (<c>PeekHoldTime</c> on its blackboard) stays at the corner it looked round
+    ///         for a squadmate.
+    /// </summary>
+    [Test]
+    public async Task TestOneThatHoldsStaysAtItsPeekSpot()
+    {
+        var plan = await PlanOperative(pendingSensorData: false, recentlyFought: true, mobPrototype: HandsMob,
+            stage: (entManager, mobUid, gridUid) =>
+            {
+                StageArmed(entManager, mobUid);
+                StageCalledOutRoundTheCorner(entManager, mobUid, gridUid);
+                entManager.GetComponent<HTNComponent>(mobUid).Blackboard.SetValue("PeekHoldTime", 12f);
+            });
+
+        Assert.That(plan.Tasks[^1].Operator, Is.TypeOf<StaticWaitOperator>(), $"got: {Describe(plan)}");
+        Assert.That(((StaticWaitOperator) plan.Tasks[^1].Operator).DelayKey, Is.EqualTo("PeekHoldTime"));
     }
 
     /// <summary>
@@ -2997,6 +3023,8 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var lookTime = TimeSpan.FromSeconds(GetEffect<float>(((WaitOperator) plan.Tasks[^1].Operator).Key));
         Assert.That(lookTime, Is.GreaterThan(TimeSpan.Zero), "it should look at all");
         Assert.That(GetEffect<TimeSpan>("PeekDueAt") - Pair.Server.Timing.CurTime, Is.GreaterThan(lookTime), "and be done before the next peek is due");
+        Assert.That(plan.Tasks.FindLastIndex(task => task.Operator is SetTimeOperator { Key: "PeekDueAt" }),
+            Is.GreaterThan(plan.Tasks.FindLastIndex(task => task.Operator is MoveToOperator)), "counted from when it gets there, or the walk uses up the time to push");
 
         T GetEffect<T>(string key) => (T) plan.Effects.Last(effects => effects?.ContainsKey(key) == true)![key];
 
