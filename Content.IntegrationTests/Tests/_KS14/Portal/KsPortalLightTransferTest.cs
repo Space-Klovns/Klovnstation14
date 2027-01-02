@@ -64,16 +64,51 @@ public sealed class KsPortalLightTransferMathTest
         }
     }
 
+    /// <summary>
+    ///     Aims a mask the way the engine reads one: a cone at direction zero, as upstream's own is, shines along the
+    ///         light's own rotation as <see cref="Angle.ToWorldVec"/> gives it, which is south unturned.
+    /// </summary>
     [Test]
-    public void MaskRotationTurnsTheMasksTopOntoTheExitDirection()
+    public void MaskRotationTurnsTheBeamOntoTheExitDirection()
     {
         using (Assert.EnterMultipleScope())
         {
             foreach (var exit in new[] { Vector2.UnitY, Vector2.UnitX, -Vector2.UnitY, Vector2.Normalize(new Vector2(-1f, 2f)) })
             {
-                var rotation = KsPortalLightTransfer.GetMaskRotation(exit);
-                var top = rotation.RotateVec(Vector2.UnitY);
-                Assert.That(Vector2.Distance(top, exit), Is.LessThan(1e-4f), $"exit {exit}");
+                var beam = KsPortalLightTransfer.GetMaskRotation(exit).ToWorldVec();
+                Assert.That(Vector2.Distance(beam, exit), Is.LessThan(1e-4f), $"The beam for {exit} shines towards {beam}.");
+            }
+        }
+    }
+
+    [Test]
+    public void LightCarriesStraightOnThroughTheDoorway()
+    {
+        var sample = new Vector2(0.25f, 0f);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var light in new[] { new Vector2(0.25f, 3f), new Vector2(-1f, -2f), new Vector2(2f, 4f) })
+            {
+                var exit = KsPortalLightTransfer.GetExitDirection(light, sample);
+                Assert.That(Vector2.Distance(exit, Vector2.Normalize(sample - light)), Is.LessThan(1e-4f), $"light at {light}");
+            }
+        }
+    }
+
+    [Test]
+    public void LightAlongTheDoorwayIsStillAimedOutOfIt()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var light in new[] { new Vector2(6f, 0.1f), new Vector2(-6f, 0.1f), new Vector2(6f, -0.1f) })
+            {
+                var exit = KsPortalLightTransfer.GetExitDirection(light, Vector2.Zero);
+                var fromSquare = Math.Atan2(Math.Abs(exit.X), Math.Abs(exit.Y));
+
+                Assert.That(fromSquare, Is.EqualTo(KsPortalLightTransfer.MaximumExitAngle.Theta).Within(1e-3), $"light at {light}");
+                Assert.That(MathF.Sign(exit.Y), Is.EqualTo(-MathF.Sign(light.Y)), $"Light at {light} comes back out on its own side.");
+                Assert.That(MathF.Sign(exit.X), Is.EqualTo(-MathF.Sign(light.X)), $"Light at {light} turns back along the doorway.");
             }
         }
     }
@@ -192,9 +227,9 @@ public sealed class KsPortalLightTransferTest : GameTest
                 Assert.That(Vector2.Distance(position, PortalB), Is.LessThanOrEqualTo(0.5f + 1e-3f),
                     "A stand-in was placed off the linked portal's doorway.");
 
-                var exit = rotation.RotateVec(Vector2.UnitY);
-                Assert.That(Vector2.Distance(exit, -Vector2.UnitY), Is.LessThan(1e-3f),
-                    "A stand-in faces out of the side the light went in on.");
+                // The lamp is straight north of the doorway, so its beams go south, give or take how far aside each is.
+                Assert.That(rotation.ToWorldVec().Y, Is.LessThan(-0.9f),
+                    "A stand-in does not shine out of the side opposite the one the light went in on.");
             }
         }
 

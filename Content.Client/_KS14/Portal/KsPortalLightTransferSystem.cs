@@ -21,7 +21,7 @@ namespace Content.Client._KS14.Portal;
 ///         engine cannot be handed a light that starts partway along its own beam, so each point sampled along
 ///         the far doorway gets a client-side stand-in point light, sized and dimmed by
 ///         <see cref="KsPortalLightTransfer"/> to carry on from where the real light reaches the near doorway.
-///         Each stand-in wears a half-plane mask facing out of the exit side, so nothing behind the far portal
+///         Each stand-in wears a beam mask aimed the way the real light was going, so nothing behind the far portal
 ///         is lit, and casts shadows on its own side, so the far side's walls still shade it.
 ///     Stand-ins are never carried through again, so two portals facing each other cannot feed each other
 ///         light, and neither are z-level stand-ins, so the two features cannot chain.
@@ -44,7 +44,7 @@ public sealed partial class KsPortalLightTransferSystem : EntitySystem
     [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
 
     private static readonly EntProtoId StandInPrototype = "KsPortalLeakedLight";
-    private static readonly ProtoId<LightMaskPrototype> HalfPlaneMask = "KsPortalHalfPlane";
+    private static readonly ProtoId<LightMaskPrototype> BeamMask = "KsPortalBeam";
 
     /// <summary>
     ///     How far from a doorway, in tiles, lights are looked for. A light whose radius reaches further than
@@ -272,10 +272,6 @@ public sealed partial class KsPortalLightTransferSystem : EntitySystem
             if (MathF.Abs(lightLocal.Y) < MinimumSideDistance)
                 continue;
 
-            // Out of the opposite side to the one the light is on, as if the doorway were a hole.
-            var exitDirection = destinationDoorwayRotation.RotateVec(new Vector2(0f, -MathF.Sign(lightLocal.Y)));
-            var maskRotation = KsPortalLightTransfer.GetMaskRotation(exitDirection);
-
             for (var index = 0; index < _samples; index++)
             {
                 var sampleOffset = KsPortalLightTransfer.GetSampleOffset(index, _samples, width);
@@ -301,10 +297,13 @@ public sealed partial class KsPortalLightTransferSystem : EntitySystem
                         predicate: null))
                     continue;
 
+                var exitDirection = destinationDoorwayRotation.RotateVec(
+                    KsPortalLightTransfer.GetExitDirection(lightLocal, sampleOffset));
+
                 _wantedStandIns.Add(new WantedStandIn(
                     light.Owner,
                     destinationPosition + destinationDoorwayRotation.RotateVec(sampleOffset),
-                    maskRotation,
+                    KsPortalLightTransfer.GetMaskRotation(exitDirection),
                     transferredRadius,
                     transferredEnergy * _energyMultiplier));
             }
@@ -347,7 +346,7 @@ public sealed partial class KsPortalLightTransferSystem : EntitySystem
         //      portal it stands at is placed by this system every frame anyway.
         _transformQuery.GetComponent(standInUid).GridTraversal = false;
 
-        _pointLightSystem.SetMask(HalfPlaneMask, _pointLightQuery.GetComponent(standInUid));
+        _pointLightSystem.SetMask(BeamMask, _pointLightQuery.GetComponent(standInUid));
 
         return standInUid;
     }

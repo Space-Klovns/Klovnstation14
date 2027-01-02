@@ -1,14 +1,14 @@
 # Experimental light transfer through view portals (klovn.portal.light_transfer).
 
-# Lit only on the side the mask's top faces, brightest straight out and fading to nothing along the doorway
-# line, so a stand-in at a doorway never lights what is behind its portal.
+# A beam about as wide as a doorway, lit only ahead of the light, so a stand-in at a doorway neither lights what is
+# behind its portal nor fans out past where the real light would go.
 - type: lightMask
-  id: KsPortalHalfPlane
-  maskPath: /Textures/_KS14/Effects/LightMasks/portal_half_plane.png
+  id: KsPortalBeam
+  maskPath: /Textures/_KS14/Effects/LightMasks/portal_beam.png
   lightCones:
-  - direction: 180
-    innerWidth: 90
-    outerWidth: 180
+  - direction: 0
+    innerWidth: 5
+    outerWidth: 20
 
 - type: entity
   id: KsPortalLeakedLight

@@ -24,6 +24,11 @@ public static class KsPortalLightTransfer
     public const float MinimumReach = 0.25f;
 
     /// <summary>
+    ///     The furthest from square to its doorway that a stand-in is aimed.
+    /// </summary>
+    public static readonly Angle MaximumExitAngle = Angle.FromDegrees(60);
+
+    /// <summary>
     ///     Where along a doorway sample <paramref name="index"/> of <paramref name="count"/> sits, in the
     ///         portal's own frame: evenly spread, each in the middle of its share of the width.
     /// </summary>
@@ -33,16 +38,28 @@ public static class KsPortalLightTransfer
     }
 
     /// <summary>
-    ///     The rotation to give a stand-in light so that its mask - lit above its middle, dark below, as
-    ///         drawn - faces <paramref name="exitDirection"/>.
+    ///     Which way light from <paramref name="lightLocal"/> leaves a doorway at <paramref name="sampleOffset"/>, both
+    ///         in the portal's own frame: straight on, but never nearer than <see cref="MaximumExitAngle"/> to the
+    ///         doorway's line, or half the beam would come out on the side it went in on.
+    /// </summary>
+    public static Vector2 GetExitDirection(Vector2 lightLocal, Vector2 sampleOffset)
+    {
+        var direction = sampleOffset - lightLocal;
+        var furthestAside = MathF.Abs(direction.Y) * (float)Math.Tan(MaximumExitAngle.Theta);
+
+        return new Vector2(Math.Clamp(direction.X, -furthestAside, furthestAside), direction.Y).Normalized();
+    }
+
+    /// <summary>
+    ///     The rotation to give a stand-in light so that its mask shines towards <paramref name="exitDirection"/>.
     /// </summary>
     /// <remarks>
-    ///     The engine draws a mask with its top along world +Y at rotation zero, turning counter-clockwise from
-    ///         there, so +Y is rotated onto the exit direction.
+    ///     The engine draws a mask with the top of its picture along world -Y at rotation zero, so a mask drawn
+    ///         shining upwards turns with its entity as a sprite does.
     /// </remarks>
     public static Angle GetMaskRotation(Vector2 exitDirection)
     {
-        return new Angle(exitDirection) - Angle.FromDegrees(90);
+        return exitDirection.ToWorldAngle();
     }
 
     /// <summary>
