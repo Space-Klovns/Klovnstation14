@@ -10,6 +10,11 @@ namespace Content.Client._KS14.McqDialogue.UI;
 [GenerateTypedNameReferences]
 public sealed partial class McqDialogueWindow : FancyWindow
 {
+    /// <summary>
+    ///     Where the question and the options wrap, rather than widening the window further.
+    /// </summary>
+    public const float MaxTextWidth = 400f;
+
     private HashSet<string> _addedOptions = [];
 
     /// <summary>
@@ -25,6 +30,8 @@ public sealed partial class McqDialogueWindow : FancyWindow
         // Never cut short: the minimum size makes room for all of it instead. A clipped label also measures as zero
         //      wide, which would leave nothing to make room for.
         WindowTitle.ClipText = false;
+
+        PromptLabel.MaxWidth = MaxTextWidth;
     }
 
     protected override void Resized()
@@ -34,8 +41,9 @@ public sealed partial class McqDialogueWindow : FancyWindow
     }
 
     /// <summary>
-    ///     Keeps the window from being resized small enough to cut off the title, the question or an option. None of
-    ///         them wrap, so what they need at any width is what they need unconstrained.
+    ///     Keeps the window from being resized small enough to cut off the title, the question or an option. The title
+    ///         doesn't wrap and the others only wrap at <see cref="MaxTextWidth"/>, which the window is never narrower
+    ///         than they need for, so what they need at any size is what they need unconstrained.
     /// </summary>
     private void UpdateMinimumSize()
     {
@@ -74,7 +82,7 @@ public sealed partial class McqDialogueWindow : FancyWindow
             Title = Loc.GetString(titleId);
 
         if (prompt is { } promptId)
-            PromptLabel.Text = Loc.GetString(promptId);
+            PromptLabel.SetMessage(Loc.GetString(promptId));
 
         UpdateMinimumSize();
     }
@@ -95,11 +103,16 @@ public sealed partial class McqDialogueWindow : FancyWindow
         if (!_addedOptions.Add(datum.Id))
             return;
 
-        var button = new Button
+        // A button's own label can't wrap, so the text is a child of its own
+        var label = new RichTextLabel
         {
-            Text = Loc.GetString(datum.LocId),
-            //StyleClasses = { "OpenBoth" }
+            MaxWidth = MaxTextWidth,
+            HorizontalAlignment = HAlignment.Center,
         };
+        label.SetMessage(Loc.GetString(datum.LocId));
+
+        var button = new Button();
+        button.AddChild(label);
 
         OptionsContainer.AddChild(button);
         button.OnPressed += (args) => { handler(); };

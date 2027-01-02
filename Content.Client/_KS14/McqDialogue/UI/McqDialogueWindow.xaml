@@ -8,9 +8,9 @@
                   SeparationOverride="10">
 
         <controls:StripeBack>
-            <Label Name="PromptLabel"
-                   Text="{Loc 'ks-mcqdialogue-default-prompt'}"
-                   HorizontalAlignment="Center"/>
+            <RichTextLabel Name="PromptLabel"
+                           Text="{Loc 'ks-mcqdialogue-default-prompt'}"
+                           HorizontalAlignment="Center"/>
         </controls:StripeBack>
 
         <BoxContainer Name="OptionsContainer"
