@@ -271,7 +271,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         // Process everyone who holds a PendingClockInComponent
         // Note, due to way DumpChildren works, anyone who doesn't have a PendingClockInComponent gets left in space
         // and will not warp. This is intended behavior.
-        while (pendingQuery.MoveNext(out var pUid, out _, out var xform))
+        while (pendingQuery.MoveNext(out var pUid, out var pendingComponent /* KS14: out _ -> out var */, out var xform))
         {
             if (xform.GridUid == shuttleUid)
             {
@@ -291,7 +291,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             if (ArrivalsGodmode)
                 RemCompDeferred<GodmodeComponent>(pUid);
 
-            if (_actor.TryGetSession(pUid, out var session) && session is not null)
+            if (_actor.TryGetSession(pUid, out var session) && session is not null && pendingComponent.KsRollsLateJoinAntag /* KS14: returners don't roll */)
                 _antag.TryMakeLateJoinAntag(session);
         }
     }
