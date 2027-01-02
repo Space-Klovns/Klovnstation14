@@ -13,8 +13,9 @@ namespace Content.IntegrationTests.Tests._KS14.Weapons;
 /// </summary>
 public sealed class KsAimRecoilPrototypeTest : GameTest
 {
-    private static readonly EntProtoId Rifle = "WeaponRifleAk";
-    private static readonly EntProtoId SubMachineGun = "WeaponSubMachineGunAtreides";
+    // One under each base the partials change, and those of the same classes that stand alone.
+    private static readonly EntProtoId[] Guns =
+        ["WeaponRifleAk", "WeaponSubMachineGunAtreides", "WeaponRifleAR2", "WeaponSubMachineGunC20rROW"];
 
     /// <summary>
     ///     Rounds a second from which holding the trigger is a spray.
@@ -29,7 +30,7 @@ public sealed class KsAimRecoilPrototypeTest : GameTest
     {
         foreach (var (protoMan, factory) in new[] { (SProtoMan, SEntMan.ComponentFactory), (CProtoMan, CEntMan.ComponentFactory) })
         {
-            foreach (var id in new[] { Rifle, SubMachineGun })
+            foreach (var id in Guns)
             {
                 var prototype = protoMan.Index(id);
                 Assert.That(prototype.TryComp<KsAimRecoilComponent>(out var aimRecoilComponent, factory), $"{id} has no recoil");

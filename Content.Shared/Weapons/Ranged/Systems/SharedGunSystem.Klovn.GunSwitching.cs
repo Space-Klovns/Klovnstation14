@@ -34,22 +34,38 @@ public abstract partial class SharedGunSystem
         => KsGetSwitchedGun((gunUid, gunComponent));
 
     /// <summary>
-    ///     Whether <paramref name="gunUid"/> has a round left to fire. Unlike <see cref="GetAmmoCount"/>, it doesn't count
+    ///     Whether <paramref name="gunUid"/> has a round left to fire.
+    /// </summary>
+    /// <seealso cref="KsGetLiveAmmoCount"/>
+    public bool KsHasLiveAmmo(EntityUid gunUid)
+        => KsGetLiveAmmoCount(gunUid) > 0;
+
+    /// <summary>
+    ///     How many rounds <paramref name="gunUid"/> has left to fire. Unlike <see cref="GetAmmoCount"/>, it doesn't count
     ///         spent ones a gun keeps until they are ejected.
     /// </summary>
-    public bool KsHasLiveAmmo(EntityUid gunUid)
+    public int KsGetLiveAmmoCount(EntityUid gunUid)
     {
         if (TryComp<RevolverAmmoProviderComponent>(gunUid, out var revolverComponent))
-            return GetRevolverUnspentCount(revolverComponent) > 0;
+            return GetRevolverUnspentCount(revolverComponent);
 
         if (TryComp<BallisticAmmoProviderComponent>(gunUid, out var ballisticComponent))
-            return ballisticComponent.UnspawnedCount > 0 || ballisticComponent.Entities.Exists(roundUid => !KsIsSpent(roundUid));
+        {
+            var liveCount = ballisticComponent.UnspawnedCount;
+            foreach (var roundUid in ballisticComponent.Entities)
+            {
+                if (!KsIsSpent(roundUid))
+                    liveCount++;
+            }
+
+            return liveCount;
+        }
 
         var count = GetAmmoCount(gunUid);
         if (HasComp<ChamberMagazineAmmoProviderComponent>(gunUid) && GetChamberEntity(gunUid) is { } chamberedUid && KsIsSpent(chamberedUid))
             count--;
 
-        return count > 0;
+        return count;
     }
 
     private bool KsIsSpent(EntityUid roundUid)

@@ -6,6 +6,8 @@ using Content.Shared.Throwing;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Projectiles;
@@ -18,6 +20,7 @@ public sealed class KsTargetDeletedByHitTest : GameTest
 {
     private readonly EntProtoId _bullet = "KsTargetDeletedByHitTestBullet";
     private readonly EntProtoId _thrown = "KsTargetDeletedByHitTestThrown";
+    private readonly EntProtoId _embedding = "KsTargetDeletedByHitTestEmbedding";
     private readonly EntProtoId _target = "KsTargetDeletedByHitTestTarget";
 
     [TestPrototypes]
@@ -73,11 +76,19 @@ public sealed class KsTargetDeletedByHitTest : GameTest
   id: KsTargetDeletedByHitTestThrown
   components:
   - type: Physics
+    bodyType: Dynamic
   - type: ThrownItem
   - type: DamageOtherOnHit
     damage:
       types:
         Structural: 10
+
+# as a spear is
+- type: entity
+  parent: KsTargetDeletedByHitTestThrown
+  id: KsTargetDeletedByHitTestEmbedding
+  components:
+  - type: EmbeddableProjectile
 ";
 
     [Test]
@@ -103,7 +114,7 @@ public sealed class KsTargetDeletedByHitTest : GameTest
     }
 
     [Test]
-    public async Task ThrownItemThatDeletesItsTargetIsHarmless()
+    public async Task ThrownItemThatDeletesItsTargetIsHarmless([Values] bool embeds)
     {
         var testMap = await Pair.CreateTestMap();
         var coordinates = new MapCoordinates(Vector2.Zero, testMap.MapId);
@@ -111,11 +122,12 @@ public sealed class KsTargetDeletedByHitTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var targetUid = SEntMan.SpawnEntity(_target, coordinates);
-            var thrownUid = SEntMan.SpawnEntity(_thrown, coordinates);
+            var thrownUid = SEntMan.SpawnEntity(embeds ? _embedding : _thrown, coordinates);
             var ev = new ThrowDoHitEvent(thrownUid, targetUid, SEntMan.GetComponent<ThrownItemComponent>(thrownUid));
 
             Assert.DoesNotThrow(() => SEntMan.EventBus.RaiseLocalEvent(thrownUid, ref ev), "the hit threw");
             Assert.That(SEntMan.Deleted(targetUid), "the hit did not delete its target, so nothing was tested");
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(thrownUid).BodyType, Is.Not.EqualTo(BodyType.Static), "it is stuck in mid-air, in what it broke");
         });
     }
 }

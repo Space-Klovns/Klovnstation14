@@ -50,6 +50,12 @@
         variation: 0.1
     soundEmpty:
       path: /Audio/_Battlefield14/Weapons/Guns/pulse/empty.ogg
+  # As every other rifle's (Partials/aim_recoil.yml, movement_spread.yml), which it does not inherit.
+  - type: KsAimRecoil
+    pattern: [ 0.3, 0.6, 1.0, 1.4, 1.5, 1.2, -0.6, -1.2, -1.6, -1.6, -1.0 ]
+  - type: KsMovementSpread
+    toward: 3
+    away: 6
   - type: MagazineAmmoProvider
     autoEject: true
   - type: ItemSlots

@@ -45,3 +45,12 @@
   components:
   - type: Gun
     maxAngle: 10
+
+# A cyborg's, which stands alone rather than on BaseWeaponSubMachineGun: as above.
+- type: !PartialOnly entity
+  id: WeaponSubMachineGunC20rROW
+  components:
+  - type: Gun
+    maxAngle: 10
+  - type: KsAimRecoil
+    pattern: [ 0.3, 0.5, 0.8, 0.9, 0.9, 0.7, -0.5, -0.9, -1.0, -1.0, -0.7 ]

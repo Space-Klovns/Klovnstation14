@@ -18,6 +18,7 @@ public sealed class KsAmmoHudTest : InteractionTest
 
     private const string TestGun = "KsAmmoHudTestGun";
     private const string TestUncountedGun = "KsAmmoHudTestUncountedGun";
+    private const string TestRevolver = "KsAmmoHudTestRevolver";
     private const string TestGlasses = "KsAmmoHudTestGlasses";
     private const string EyesSlot = "eyes";
 
@@ -44,6 +45,22 @@ public sealed class KsAmmoHudTest : InteractionTest
   parent: {TestUncountedGun}
   id: {TestGun}
   components:
+  - type: AmmoCounter
+
+- type: entity
+  id: {TestRevolver}
+  components:
+  - type: Item
+  - type: Gun
+    fireRate: 4
+  - type: RevolverAmmoProvider
+    capacity: 3
+    chambers: [ True, True, True ]
+    ammoSlots: [ null, null, null ]
+    proto: CartridgePistol
+  - type: ContainerContainer
+    containers:
+      revolver-ammo: !type:Container
   - type: AmmoCounter
 
 - type: entity
@@ -100,6 +117,31 @@ public sealed class KsAmmoHudTest : InteractionTest
         Assert.That(await Shown(), Is.Not.Null);
         await Server.WaitAssertion(() => Assert.That(SEntMan.System<InventorySystem>().TryUnequip(SPlayer, EyesSlot, silent: true, force: true)));
         Assert.That(await Shown(), Is.Null, "rounds are still counted with the eyewear off");
+    }
+
+    /// <summary>
+    ///     A round that has been fired is not one left, though its case is still in the gun.
+    /// </summary>
+    [Test]
+    public async Task SpentRoundsAreNotCounted()
+    {
+        var gunNetEntity = await PlaceInHands(TestRevolver);
+        await SetCombatMode(true);
+        await RunSeconds(2f); // the pickup cooldown
+        await Server.WaitAssertion(() =>
+        {
+            var glassesUid = SEntMan.SpawnEntity(TestGlasses, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(SPlayer, glassesUid, EyesSlot, silent: true, force: true));
+        });
+        Assert.That(await Shown(), Is.EqualTo((3, 3)));
+
+        await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new RequestShootEvent
+        {
+            Gun = gunNetEntity,
+            Coordinates = SEntMan.GetNetCoordinates(new EntityCoordinates(MapData.MapUid, 40f, 0f)),
+        }));
+        await RunSeconds(1f);
+        Assert.That(await Shown(), Is.EqualTo((2, 3)), "the case of a fired round counts as a round");
     }
 
     /// <summary>

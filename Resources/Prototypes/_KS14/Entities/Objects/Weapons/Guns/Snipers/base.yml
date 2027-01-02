@@ -15,6 +15,9 @@
     - Back
     - suitStorage
   - type: KsGunFiringSmoke
+  - type: KsMovementSpread # as BaseWeaponSniper's, Partials/movement_spread.yml
+    toward: 5
+    away: 10
   - type: ChamberMagazineAmmoProvider
     soundRack:
       path: /Audio/Weapons/Guns/Cock/sf_rifle_cock.ogg

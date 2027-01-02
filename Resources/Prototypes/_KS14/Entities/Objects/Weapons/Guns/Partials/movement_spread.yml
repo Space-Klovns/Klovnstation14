@@ -72,3 +72,32 @@
   - type: KsMovementSpread
     toward: 6
     away: 10
+
+# Guns that stand alone rather than on their class's base, each as its class above.
+- type: !PartialOnly entity
+  id: WeaponPistolEchis
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: WeaponSubMachineGunC20rROW
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: WeaponShotgunBulldog
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: WeaponLightMachineGunL6C
+  components:
+  - type: KsMovementSpread
+    toward: 6
+    away: 10

@@ -85,6 +85,7 @@ public sealed partial class KsAmmoHudSystem : EquipmentHudSystem<KsShowAmmoHudCo
 
         var ev = new GetAmmoCountEvent();
         RaiseLocalEvent(gun, ref ev);
-        return (ev.Count, ev.Capacity);
+        // Not the event's count: it has the spent rounds a gun keeps in it as well.
+        return (_gunSystem.KsGetLiveAmmoCount(gun), ev.Capacity);
     }
 }

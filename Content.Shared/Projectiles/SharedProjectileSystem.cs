@@ -99,6 +99,11 @@ public abstract partial class SharedProjectileSystem : EntitySystem
 
     private void EmbedAttach(EntityUid uid, EntityUid target, EntityUid? user, EmbeddableProjectileComponent component)
     {
+        // KS14 start: the same hit's damage can have deleted it, as it does an unfinished machine frame
+        if (TerminatingOrDeleted(target))
+            return;
+        // KS14 end
+
         TryComp<PhysicsComponent>(uid, out var physics);
         _physics.SetLinearVelocity(uid, Vector2.Zero, body: physics);
         _physics.SetBodyType(uid, BodyType.Static, body: physics);
